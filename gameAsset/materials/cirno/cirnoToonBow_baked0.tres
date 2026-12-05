@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dku37jpycqui"]
+
+[ext_resource type="Material" uid="uid://clxcttf5450vh" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0Outline.tres" id="1_au4l5"]
+[ext_resource type="Shader" uid="uid://cgnay6in1chh5" path="res://gameAsset/shaders/cirnoToon.gdshader" id="1_ei3bf"]
+
+[resource]
+resource_name = "cirnoToonBow_baked0"
+render_priority = 0
+next_pass = ExtResource("1_au4l5")
+shader = ExtResource("1_ei3bf")
+shader_parameter/base_color = Color(0.47196066, 0.5171917, 0.99999994, 1)
+shader_parameter/shade_color = Color(0.21239802, 0.21714392, 0.62000686, 1)
+shader_parameter/light_direction = Vector3(0.17991906, 0.41981113, 0.88959974)
+shader_parameter/shade_threshold = 0.0
+shader_parameter/shade_softness = 0.05
+shader_parameter/shade_strength = 1.0
+shader_parameter/alpha_scissor = 0.5
+shader_parameter/rim_color = Color(0.8, 0.93, 1, 1)
+shader_parameter/rim_strength = 0.12
+shader_parameter/rim_power = 3.0
+shader_parameter/edge_color = Color(0.5, 0.47, 0.58, 1)
+shader_parameter/edge_darken = 0.0
+shader_parameter/edge_power = 3.0

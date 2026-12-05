@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://j3s4dt63ooy7"]
+
+[ext_resource type="Material" uid="uid://ciyqjpupvvars" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0Outline.tres" id="1_3i1kr"]
+[ext_resource type="Shader" uid="uid://dvinsmr76385w" path="res://gameAsset/shaders/cirnoToonTransparent.gdshader" id="1_s5l06"]
+
+[resource]
+resource_name = "cirnoToonCirno_IceWings0"
+render_priority = 0
+next_pass = ExtResource("1_3i1kr")
+shader = ExtResource("1_s5l06")
+shader_parameter/base_color = Color(0.55002546, 0.7800112, 0.99999994, 0.42)
+shader_parameter/shade_color = Color(0.26006746, 0.44994456, 0.8200095, 1)
+shader_parameter/light_direction = Vector3(0.17991906, 0.41981113, 0.88959974)
+shader_parameter/shade_threshold = 0.0
+shader_parameter/shade_softness = 0.05
+shader_parameter/shade_strength = 1.0
+shader_parameter/rim_color = Color(0.8, 0.93, 1, 1)
+shader_parameter/rim_strength = 0.12
+shader_parameter/rim_power = 3.0

@@ -1,0 +1,25 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bd0r7arxcigky"]
+
+[ext_resource type="Material" uid="uid://bxnx02qq2hy6a" path="res://gameAsset/materials/cirno/cirnoToonFace1Outline.tres" id="1_3f66p"]
+[ext_resource type="Shader" uid="uid://cgnay6in1chh5" path="res://gameAsset/shaders/cirnoToon.gdshader" id="1_k2k0j"]
+[ext_resource type="Texture2D" uid="uid://bkc257hki2v4s" path="res://gameAsset/models/character/cirno/cirno__02.png" id="2_3f66p"]
+
+[resource]
+resource_name = "cirnoToonFace1"
+render_priority = 0
+next_pass = ExtResource("1_3f66p")
+shader = ExtResource("1_k2k0j")
+shader_parameter/albedo_texture = ExtResource("2_3f66p")
+shader_parameter/base_color = Color(0.99999994, 0.99999994, 0.99999994, 1)
+shader_parameter/shade_color = Color(0.99999994, 0.99999994, 0.99999994, 1)
+shader_parameter/light_direction = Vector3(0.17991906, 0.41981113, 0.88959974)
+shader_parameter/shade_threshold = 0.0
+shader_parameter/shade_softness = 0.05
+shader_parameter/shade_strength = 1.0
+shader_parameter/alpha_scissor = 0.5
+shader_parameter/rim_color = Color(0.8, 0.93, 1, 1)
+shader_parameter/rim_strength = 0.0
+shader_parameter/rim_power = 3.0
+shader_parameter/edge_color = Color(0.5, 0.47, 0.58, 1)
+shader_parameter/edge_darken = 0.0
+shader_parameter/edge_power = 3.0

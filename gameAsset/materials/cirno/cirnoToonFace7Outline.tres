@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bt211qw3m7o4l"]
+
+[ext_resource type="Shader" uid="uid://dkt55g2wm5rf5" path="res://gameAsset/shaders/cirnoToonOutline.gdshader" id="1_gv0gb"]
+[ext_resource type="Texture2D" uid="uid://jvpiuwyg0mu5" path="res://gameAsset/models/character/cirno/cirno__09.png" id="2_8b5h4"]
+
+[resource]
+resource_name = "cirnoToonFace7Outline"
+render_priority = 0
+shader = ExtResource("1_gv0gb")
+shader_parameter/albedo_texture = ExtResource("2_8b5h4")
+shader_parameter/alpha_cutoff = 0.1
+shader_parameter/outline_color = Color(0.4, 0.37, 0.44, 1)
+shader_parameter/outline_pixels = 1.5
+shader_parameter/max_pixels = 3.0

@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://xpu0tib14mas"]
+
+[ext_resource type="PackedScene" uid="uid://duh8ox5bnxf25" path="res://scenes/characters/cirno.tscn" id="1_cirno"]
+
+[sub_resource type="Environment" id="Environment_li2vq"]
+background_mode = 1
+background_color = Color(0.9137255, 0.92156863, 0.9372549, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.7254902, 0.7764706, 0.8627451, 1)
+ambient_light_energy = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5fmpi"]
+albedo_color = Color(0.8745098, 0.8862745, 0.9098039, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_gk6la"]
+material = SubResource("StandardMaterial3D_5fmpi")
+size = Vector2(8, 8)
+
+[node name="CirnoToonPreview" type="Node3D" unique_id=435850156]
+
+[node name="Cirno" parent="." unique_id=1622585297 instance=ExtResource("1_cirno")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=802478745]
+environment = SubResource("Environment_li2vq")
+
+[node name="MainCamera" type="Camera3D" parent="." unique_id=158357554]
+transform = Transform3D(1, 0, 0, 0, 0.9975641, 0.06975647, 0, -0.06975647, 0.9975641, 0, 1.15, 3.4)
+fov = 30.0
+
+[node name="KeyLight" type="DirectionalLight3D" parent="." unique_id=2085837892]
+transform = Transform3D(0.81915206, -0.35312894, 0.45198444, 0, 0.7880108, 0.6156615, -0.57357645, -0.5043204, 0.64550066, 0, 0, 0)
+light_color = Color(1, 0.9647059, 0.91764706, 1)
+light_energy = 1.6
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=8680781]
+transform = Transform3D(0.49999997, 0.18005683, -0.84710073, 0, 0.9781476, 0.2079117, 0.86602545, -0.10395584, 0.48907378, 0, 0, 0)
+light_color = Color(0.8117647, 0.8784314, 1, 1)
+light_energy = 0.35
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1588641462]
+mesh = SubResource("PlaneMesh_gk6la")

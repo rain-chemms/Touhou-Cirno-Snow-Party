@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://duh8ox5bnxf25"]
+
+[ext_resource type="PackedScene" uid="uid://bjs680501mq5s" path="res://gameAsset/models/character/cirno/cirno.glb" id="1_model"]
+[ext_resource type="Material" uid="uid://dku37jpycqui" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0.tres" id="2_x3256"]
+[ext_resource type="Material" uid="uid://j3s4dt63ooy7" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0.tres" id="3_ki65k"]
+[ext_resource type="Material" uid="uid://bc8vvg4j3eao8" path="res://gameAsset/materials/cirno/cirnoToonBody0.tres" id="4_ed8vl"]
+[ext_resource type="Material" uid="uid://dgqif1me2do7c" path="res://gameAsset/materials/cirno/cirnoToonBody1.tres" id="5_esdbt"]
+[ext_resource type="Material" uid="uid://dbvxbywgkw8ix" path="res://gameAsset/materials/cirno/cirnoToonCloth0.tres" id="6_id2df"]
+[ext_resource type="Material" uid="uid://4pn68haijxb" path="res://gameAsset/materials/cirno/cirnoToonCloth1.tres" id="7_a7ja4"]
+[ext_resource type="Material" uid="uid://baky78gmrlhe6" path="res://gameAsset/materials/cirno/cirnoToonCloth2.tres" id="8_dgf1u"]
+[ext_resource type="Material" uid="uid://b0l10b3dw72u2" path="res://gameAsset/materials/cirno/cirnoToonFace0.tres" id="9_3oti1"]
+[ext_resource type="Material" uid="uid://bd0r7arxcigky" path="res://gameAsset/materials/cirno/cirnoToonFace1.tres" id="10_bclei"]
+[ext_resource type="Material" uid="uid://bqv23vki4h7id" path="res://gameAsset/materials/cirno/cirnoToonFace2.tres" id="11_41a5c"]
+[ext_resource type="Material" uid="uid://bscopoi24w0qu" path="res://gameAsset/materials/cirno/cirnoToonFace3.tres" id="12_mvopi"]
+[ext_resource type="Material" uid="uid://bedesks0mqqpc" path="res://gameAsset/materials/cirno/cirnoToonFace4.tres" id="13_1qbrp"]
+[ext_resource type="Material" uid="uid://dm3gm75ejgdhb" path="res://gameAsset/materials/cirno/cirnoToonFace5.tres" id="14_l13jh"]
+[ext_resource type="Material" uid="uid://dcjt032idem4" path="res://gameAsset/materials/cirno/cirnoToonFace6.tres" id="15_6ppk3"]
+[ext_resource type="Material" uid="uid://c72ctaeybkvsj" path="res://gameAsset/materials/cirno/cirnoToonFace7.tres" id="16_f5118"]
+[ext_resource type="Material" uid="uid://byxdy8u1tgvnq" path="res://gameAsset/materials/cirno/cirnoToonHair0.tres" id="17_yhu6u"]
+[ext_resource type="Material" uid="uid://cc5n0rhryr8d3" path="res://gameAsset/materials/cirno/cirnoToonOther0.tres" id="18_y3ybr"]
+
+[node name="Cirno" type="Node3D" unique_id=1029038900]
+
+[node name="Model" parent="." unique_id=446183417 instance=ExtResource("1_model")]
+
+[node name="Bow_baked" parent="Model/Armature/Skeleton3D/J_Bip_C_Head" parent_id_path=PackedInt32Array(446183417, 1902377735) index="0" unique_id=1902742033]
+surface_material_override/0 = ExtResource("2_x3256")
+
+[node name="Cirno_IceWings" parent="Model/Armature/Skeleton3D/J_Bip_C_Chest" parent_id_path=PackedInt32Array(446183417, 681847803) index="0" unique_id=830464416]
+surface_material_override/0 = ExtResource("3_ki65k")
+
+[node name="Body" parent="Model/Armature/Skeleton3D" parent_id_path=PackedInt32Array(446183417, 1795890704) index="2" unique_id=580576990]
+surface_material_override/0 = ExtResource("4_ed8vl")
+surface_material_override/1 = ExtResource("5_esdbt")
+
+[node name="Cloth" parent="Model/Armature/Skeleton3D" parent_id_path=PackedInt32Array(446183417, 1795890704) index="3" unique_id=1243519247]
+surface_material_override/0 = ExtResource("6_id2df")
+surface_material_override/1 = ExtResource("7_a7ja4")
+surface_material_override/2 = ExtResource("8_dgf1u")
+
+[node name="Face" parent="Model/Armature/Skeleton3D" parent_id_path=PackedInt32Array(446183417, 1795890704) index="4" unique_id=42591112]
+surface_material_override/0 = ExtResource("9_3oti1")
+surface_material_override/1 = ExtResource("10_bclei")
+surface_material_override/2 = ExtResource("11_41a5c")
+surface_material_override/3 = ExtResource("12_mvopi")
+surface_material_override/4 = ExtResource("13_1qbrp")
+surface_material_override/5 = ExtResource("14_l13jh")
+surface_material_override/6 = ExtResource("15_6ppk3")
+surface_material_override/7 = ExtResource("16_f5118")
+
+[node name="Hair" parent="Model/Armature/Skeleton3D" parent_id_path=PackedInt32Array(446183417, 1795890704) index="5" unique_id=1140786943]
+surface_material_override/0 = ExtResource("17_yhu6u")
+
+[node name="Other" parent="Model/Armature/Skeleton3D" parent_id_path=PackedInt32Array(446183417, 1795890704) index="6" unique_id=1215299537]
+surface_material_override/0 = ExtResource("18_y3ybr")
+
+[node name="AnimationPlayer" parent="Model" index="1" unique_id=1473952262]
+autoplay = &"Idle"
+
+[editable path="Model"]
