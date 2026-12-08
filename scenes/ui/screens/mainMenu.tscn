@@ -12,6 +12,7 @@
 [ext_resource type="Shader" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
 [ext_resource type="Script" path="res://scripts/ui/TitleGlowFx.cs" id="tw"]
 [ext_resource type="Script" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
 [ext_resource type="Script" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
 [ext_resource type="Script" path="res://scripts/ui/SliderFx.cs" id="sf"]
 [ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbox_on.png" id="cb1"]
@@ -30,6 +31,17 @@ shader_parameter/gradient_height = 126.0
 shader_parameter/glow_radius = 150.0
 shader_parameter/glow_strength = 1.0
 shader_parameter/mouse_local = Vector2(700, 70)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_curve"]
+texture = ExtResource("curveTex")
+texture_margin_left = 186.0
+texture_margin_top = 24.0
+texture_margin_right = 20.0
+texture_margin_bottom = 24.0
+content_margin_left = 202.0
+content_margin_top = 30.0
+content_margin_right = 44.0
+content_margin_bottom = 30.0
 
 [node name="mainMenu" type="Control"]
 layout_mode = 3
@@ -171,11 +183,11 @@ offset_bottom = 1080.0
 
 [node name="Panel" type="PanelContainer" parent="SelectLayer"]
 layout_mode = 0
-offset_left = 1180.0
-offset_top = 80.0
-offset_right = 1860.0
-offset_bottom = 840.0
-theme_type_variation = &"HudPanel"
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
+offset_left = 1120.0
+offset_top = 0.0
+offset_right = 1920.0
+offset_bottom = 1080.0
 
 [node name="Content" type="VBoxContainer" parent="SelectLayer/Panel"]
 layout_mode = 2
@@ -198,9 +210,27 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
 text = "R: snowball   M: snowSword   Spell: iceShardBurst"
 
-[node name="Spacer" type="Control" parent="SelectLayer/Panel/Content"]
+[node name="YinRow" type="HBoxContainer" parent="SelectLayer/Panel/Content"]
 layout_mode = 2
-size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="RangedYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="MeleeYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Spacer" type="Control" parent="SelectLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
 
 [node name="SwitchButton" type="Button" parent="SelectLayer/Panel/Content"]
 custom_minimum_size = Vector2(0, 62)
@@ -258,6 +288,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 52)
 layout_mode = 2
 text = "UI_SETTINGS_VIDEO"
+
+[node name="KeyTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "键位映射"
 
 [node name="AudioTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow"]
 unique_name_in_owner = true
@@ -408,6 +444,23 @@ max_value = 1.0
 step = 0.01
 value = 0.8
 
+[node name="KeyPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 596.0
+offset_bottom = 440.0
+
+[node name="KeyScroll" type="ScrollContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="KeyList" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage/KeyScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
 [node name="Spacer" type="Control" parent="SettingsLayer/Panel/Content"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -470,6 +523,51 @@ custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "UI_BACK"
 
+[node name="WeaponLayer" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="Dim" type="ColorRect" parent="WeaponLayer"]
+layout_mode = 0
+mouse_filter = 2
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.058824, 0.109804, 0.168627, 0.55)
+
+[node name="Panel" type="PanelContainer" parent="WeaponLayer"]
+layout_mode = 0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
+offset_left = 1120.0
+offset_top = 0.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="Content" type="VBoxContainer" parent="WeaponLayer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="WeaponTitle" type="Label" parent="WeaponLayer/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 36
+text = "选择攻击方式"
+
+[node name="WeaponList" type="VBoxContainer" parent="WeaponLayer/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="WeaponSpacer" type="Control" parent="WeaponLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+
+[node name="WeaponBack" type="Button" parent="WeaponLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "UI_BACK"
+
 [node name="Fade" type="ColorRect" parent="."]
 layout_mode = 0
 mouse_filter = 2
@@ -490,3 +588,8 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 
 [connection signal="pressed" from="ModeLayer/Panel/Content/TrainingButton" to="." method="OnTrainingPressed"]
 [connection signal="pressed" from="ModeLayer/Panel/Content/ModeBack" to="." method="OnModeBack"]
+
+[connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]
+
+[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/RangedYin" to="." method="OnRangedYin"]
+[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/MeleeYin" to="." method="OnMeleeYin"]

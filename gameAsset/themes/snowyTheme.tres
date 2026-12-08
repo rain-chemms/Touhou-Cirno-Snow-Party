@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://5kmyaldw23pu" path="res://gameAsset/textures/ui/buttons/button_primary_hover.png" id="3_5w5j0"]
 [ext_resource type="Texture2D" uid="uid://dt2645ba3cyqo" path="res://gameAsset/textures/ui/buttons/button_primary_normal.png" id="4_w247d"]
 [ext_resource type="Texture2D" uid="uid://c8etgw7vaqhif" path="res://gameAsset/textures/ui/buttons/button_primary_pressed.png" id="5_58je0"]
+[ext_resource type="Texture2D" uid="uid://dnbk7htoessh6" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="6_7k3wm"]
 [ext_resource type="Texture2D" uid="uid://dqvqddpwfj86b" path="res://gameAsset/textures/ui/panels/panel_card.png" id="6_bymfq"]
 [ext_resource type="Texture2D" uid="uid://dvh3367iehjc7" path="res://gameAsset/textures/ui/hud/hud_panel_frame.png" id="6_ewyij"]
 [ext_resource type="Texture2D" uid="uid://bquextbqhnuh" path="res://gameAsset/textures/ui/sliders_progress/slider_grabber.png" id="7_3ymd0"]
@@ -76,6 +77,17 @@ texture_margin_left = 24.0
 texture_margin_top = 20.0
 texture_margin_right = 24.0
 texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_3tr4c"]
+content_margin_left = 118.0
+content_margin_top = 46.0
+content_margin_right = 44.0
+content_margin_bottom = 46.0
+texture = ExtResource("6_7k3wm")
+texture_margin_left = 96.0
+texture_margin_top = 24.0
+texture_margin_right = 20.0
+texture_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ewyij"]
 content_margin_left = 34.0
@@ -256,6 +268,8 @@ Button/styles/focus = SubResource("StyleBoxTexture_hi2ni")
 Button/styles/hover = SubResource("StyleBoxTexture_as8f6")
 Button/styles/normal = SubResource("StyleBoxTexture_3ymd0")
 Button/styles/pressed = SubResource("StyleBoxTexture_7k3wm")
+CurvePanel/base_type = &"PanelContainer"
+CurvePanel/styles/panel = SubResource("StyleBoxTexture_3tr4c")
 DialogPanel/base_type = &"PanelContainer"
 DialogPanel/styles/panel = SubResource("StyleBoxTexture_ewyij")
 HSlider/icons/grabber = ExtResource("7_3ymd0")

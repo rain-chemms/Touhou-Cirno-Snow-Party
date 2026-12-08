@@ -1,154 +1,55 @@
-[gd_scene format=3 uid="uid://duh8ox5bnxf25"]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="PackedScene" uid="uid://bjs680501mq5s" path="res://gameAsset/models/character/cirno/cirno.glb" id="1_model"]
-[ext_resource type="Material" uid="uid://dku37jpycqui" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0.tres" id="2_x3256"]
-[ext_resource type="Material" uid="uid://j3s4dt63ooy7" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0.tres" id="3_ki65k"]
-[ext_resource type="Material" uid="uid://bc8vvg4j3eao8" path="res://gameAsset/materials/cirno/cirnoToonBody0.tres" id="4_ed8vl"]
-[ext_resource type="Material" uid="uid://dgqif1me2do7c" path="res://gameAsset/materials/cirno/cirnoToonBody1.tres" id="5_esdbt"]
-[ext_resource type="Material" uid="uid://dbvxbywgkw8ix" path="res://gameAsset/materials/cirno/cirnoToonCloth0.tres" id="6_id2df"]
-[ext_resource type="Material" uid="uid://4pn68haijxb" path="res://gameAsset/materials/cirno/cirnoToonCloth1.tres" id="7_a7ja4"]
-[ext_resource type="Material" uid="uid://baky78gmrlhe6" path="res://gameAsset/materials/cirno/cirnoToonCloth2.tres" id="8_dgf1u"]
-[ext_resource type="Material" uid="uid://b0l10b3dw72u2" path="res://gameAsset/materials/cirno/cirnoToonFace0.tres" id="9_3oti1"]
-[ext_resource type="Material" uid="uid://bd0r7arxcigky" path="res://gameAsset/materials/cirno/cirnoToonFace1.tres" id="10_bclei"]
-[ext_resource type="Material" uid="uid://bqv23vki4h7id" path="res://gameAsset/materials/cirno/cirnoToonFace2.tres" id="11_41a5c"]
-[ext_resource type="Material" uid="uid://bscopoi24w0qu" path="res://gameAsset/materials/cirno/cirnoToonFace3.tres" id="12_mvopi"]
-[ext_resource type="Material" uid="uid://bedesks0mqqpc" path="res://gameAsset/materials/cirno/cirnoToonFace4.tres" id="13_1qbrp"]
-[ext_resource type="Material" uid="uid://dm3gm75ejgdhb" path="res://gameAsset/materials/cirno/cirnoToonFace5.tres" id="14_l13jh"]
-[ext_resource type="Material" uid="uid://dcjt032idem4" path="res://gameAsset/materials/cirno/cirnoToonFace6.tres" id="15_6ppk3"]
-[ext_resource type="Material" uid="uid://c72ctaeybkvsj" path="res://gameAsset/materials/cirno/cirnoToonFace7.tres" id="16_f5118"]
-[ext_resource type="Material" uid="uid://byxdy8u1tgvnq" path="res://gameAsset/materials/cirno/cirnoToonHair0.tres" id="17_yhu6u"]
-[ext_resource type="Material" uid="uid://cc5n0rhryr8d3" path="res://gameAsset/materials/cirno/cirnoToonOther0.tres" id="18_y3ybr"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/character/cirno/cirno.glb" id="1_glb"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0.tres" id="m1"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBody0.tres" id="m2"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBody1.tres" id="m3"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0.tres" id="m4"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth0.tres" id="m5"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth1.tres" id="m6"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth2.tres" id="m7"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace0.tres" id="m8"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace1.tres" id="m9"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace2.tres" id="m10"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace3.tres" id="m11"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace4.tres" id="m12"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace5.tres" id="m13"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace6.tres" id="m14"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace7.tres" id="m15"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonHair0.tres" id="m16"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonOther0.tres" id="m17"]
 
-[node name="Cirno" type="Node3D" unique_id=1029038900]
+[node name="Cirno" type="Node3D"]
 
-[node name="Model" parent="." unique_id=446183417 instance=ExtResource("1_model")]
+[node name="Model" parent="." instance=ExtResource("1_glb")]
 
-[node name="Skeleton3D" parent="Model/Armature" parent_id_path=PackedInt32Array(446183417, 1823342890) index="0" unique_id=1314327267]
-bones/1/position = Vector3(-1.2240428e-10, 0.86631906, 0.0035761083)
-bones/1/rotation = Quaternion(0.089001864, 2.0058714e-08, 4.8387845e-09, 0.99603146)
-bones/2/rotation = Quaternion(0.02588436, -2.2344265e-08, 1.3499678e-09, 0.999665)
-bones/3/rotation = Quaternion(-0.12757158, 5.5422763e-08, -1.0930541e-08, 0.99182934)
-bones/4/rotation = Quaternion(0.12038501, -3.8668308e-08, 1.2352629e-08, 0.9927273)
-bones/5/rotation = Quaternion(-0.071755365, 1.898049e-07, 5.768978e-09, 0.9974223)
-bones/17/rotation = Quaternion(0.008018312, 0.08949001, 0.99198174, -0.08887902)
-bones/19/rotation = Quaternion(0.0009454504, 0.11537467, 0.9932883, -0.008139072)
-bones/23/rotation = Quaternion(0.010279453, 0.06773824, 0.98635805, -0.14967914)
-bones/25/rotation = Quaternion(0.00033180128, 0.117771074, 0.99303675, -0.0028129197)
-bones/27/rotation = Quaternion(0.0071689263, 0.09979018, 0.99242425, -0.07130647)
-bones/31/rotation = Quaternion(0.006401615, 0.031218862, 0.9791191, -0.20077391)
-bones/35/rotation = Quaternion(0.0026445598, 0.010903578, 0.9717587, -0.23570994)
-bones/37/rotation = Quaternion(0.009875086, 0.10591371, 0.99003303, -0.092300855)
-bones/43/rotation = Quaternion(0.013327226, 0.06573054, 0.9778522, -0.19825962)
-bones/45/rotation = Quaternion(0.060733516, 0.25268412, 0.938902, -0.22566622)
-bones/51/rotation = Quaternion(0.0023247285, 0.042827744, 0.9976106, -0.054160707)
-bones/53/rotation = Quaternion(0.0015361591, 0.022615159, 0.9974543, -0.067611076)
-bones/63/rotation = Quaternion(-0.019173589, -0.43030167, 0.90158695, -0.040173106)
-bones/66/rotation = Quaternion(-0.082205765, -0.43230957, 0.88216287, -0.16774778)
-bones/69/rotation = Quaternion(-0.0030454346, -0.064852975, 0.9967903, -0.04684048)
-bones/75/rotation = Quaternion(-0.07983919, -0.28029785, 0.9199949, -0.26204634)
-bones/86/rotation = Quaternion(-0.06058256, -0.36716074, 0.9157996, -0.1511093)
-bones/89/rotation = Quaternion(-0.10062958, -0.23220862, 0.8876782, -0.3846821)
-bones/92/rotation = Quaternion(0.023338841, 0.053455014, 0.91489655, -0.39945236)
-bones/100/rotation = Quaternion(0.004157123, 0.20280834, 0.97900265, -0.020132665)
-bones/102/rotation = Quaternion(-6.126534e-09, 1.4658413e-16, 1, -2.220446e-15)
-bones/103/rotation = Quaternion(5.0657867e-08, -7.450581e-09, 1, 1.8255403e-14)
-bones/104/rotation = Quaternion(0.037852716, 0.047671527, -0.78169155, 0.6206875)
-bones/105/rotation = Quaternion(5.088244e-08, 1.0501513e-07, -0.45322332, 0.89139694)
-bones/106/rotation = Quaternion(0.1305261, -3.2211472e-10, 2.2544597e-08, 0.9914449)
-bones/108/rotation = Quaternion(-0.009686771, 0.0006774255, -0.06975319, 0.99751705)
-bones/109/rotation = Quaternion(-0.009517836, 0.0031640043, -0.11883646, 0.9928632)
-bones/110/rotation = Quaternion(0.0025325073, 0.0025048864, -0.07263485, 0.9973523)
-bones/111/rotation = Quaternion(6.4676175e-07, -2.1674265e-07, -0.069756515, 0.99756414)
-bones/112/rotation = Quaternion(-6.1496786e-07, 1.1223218e-07, -0.10452851, 0.994522)
-bones/113/rotation = Quaternion(0.009586194, -0.00067213236, -0.06200254, 0.99802977)
-bones/114/rotation = Quaternion(-1.4529104e-07, -1.6787642e-06, -0.06975821, 0.99756396)
-bones/115/rotation = Quaternion(-8.489918e-08, 1.690245e-06, -0.104526795, 0.9945221)
-bones/116/rotation = Quaternion(-8.506343e-08, 4.98887e-09, -0.06975651, 0.99756414)
-bones/117/rotation = Quaternion(4.737476e-09, 1.8327391e-06, -0.06975469, 0.9975642)
-bones/118/rotation = Quaternion(3.7184782e-07, -1.7960954e-06, -0.10453032, 0.99452174)
-bones/119/rotation = Quaternion(-0.011406526, 0.0007975404, -0.07595204, 0.99704593)
-bones/131/rotation = Quaternion(0.037852652, -0.047671635, 0.7816916, 0.6206875)
-bones/132/rotation = Quaternion(5.1211664e-08, -5.1826802e-08, 0.45322332, 0.89139694)
-bones/133/rotation = Quaternion(0.13052613, -1.8766357e-09, -2.1487828e-08, 0.9914449)
-bones/135/rotation = Quaternion(-0.0096867075, -0.00067748706, 0.0697532, 0.99751705)
-bones/136/rotation = Quaternion(-0.009517852, -0.0031638732, 0.11883648, 0.9928632)
-bones/137/rotation = Quaternion(0.0025324791, -0.002504939, 0.072634846, 0.9973523)
-bones/138/rotation = Quaternion(6.4013983e-07, 3.3566153e-07, 0.06975653, 0.99756414)
-bones/139/rotation = Quaternion(-6.245021e-07, -2.31959e-07, 0.10452848, 0.9945219)
-bones/140/rotation = Quaternion(0.009586414, 0.0006721473, 0.062002536, 0.99802977)
-bones/141/rotation = Quaternion(-1.4902541e-07, 1.6778306e-06, 0.06975821, 0.99756396)
-bones/142/rotation = Quaternion(-8.501614e-08, -1.690245e-06, 0.104526795, 0.9945221)
-bones/143/rotation = Quaternion(-8.483003e-08, -3.821875e-09, 0.06975651, 0.99756414)
-bones/144/rotation = Quaternion(4.7374833e-09, -1.8364735e-06, 0.06975468, 0.9975642)
-bones/145/rotation = Quaternion(3.7559374e-07, 1.7984365e-06, 0.10453032, 0.99452174)
-bones/146/rotation = Quaternion(-0.011406528, -0.00079754204, 0.07595204, 0.99704593)
-bones/150/rotation = Quaternion(-0.50000006, 0.49999994, 0.50000006, -0.5)
-bones/166/rotation = Quaternion(-7.7294224e-08, 0.05245462, 0.9986233, 2.8971108e-08)
-bones/166/scale = Vector3(1, 1, 1.0000302)
-bones/167/rotation = Quaternion(-0.022808116, -8.946365e-09, -1.9641655e-08, 0.99973994)
-bones/171/rotation = Quaternion(0.0010491859, 0.00019072846, -5.084095e-05, 0.9999995)
-bones/172/rotation = Quaternion(-0.018938972, -0.003576914, -0.002605445, 0.9998109)
-bones/173/rotation = Quaternion(1.05239444e-07, -6.239861e-08, 4.0978193e-08, 1)
-bones/174/rotation = Quaternion(-0.21873933, -0.10624907, 0.96783054, -0.064562805)
-bones/175/rotation = Quaternion(5.7002544e-05, -0.0003709962, 0.9999999, -0.000317297)
-bones/176/rotation = Quaternion(3.5390194e-08, -1.3509768e-05, -7.5437086e-08, 1)
-bones/177/rotation = Quaternion(-2.0768495e-07, 1, 5.587938e-09, 3.1432137e-07)
-bones/181/rotation = Quaternion(-1.03861346e-07, 0.05245462, 0.9986233, -1.6465796e-08)
-bones/181/scale = Vector3(1, 1, 1.0000302)
-bones/182/rotation = Quaternion(-0.022808123, -3.6862254e-08, -6.427214e-08, 0.99973994)
-bones/183/rotation = Quaternion(2.5665347e-06, 0.6851925, 0.728362, 2.5021698e-06)
-bones/186/rotation = Quaternion(-0.00042826435, 0.0010490518, 0.99999934, -5.0019513e-05)
-bones/187/rotation = Quaternion(-0.018938838, 0.0035774626, 0.002605522, 0.9998109)
-bones/188/rotation = Quaternion(-2.2351743e-07, 1.2014061e-07, 3.725294e-09, 1)
-bones/190/rotation = Quaternion(-0.00037566826, 0.00100761, -0.70666116, 0.7075513)
-bones/191/rotation = Quaternion(-5.401671e-08, 9.5460564e-08, -3.7252903e-08, 1)
-bones/192/rotation = Quaternion(5.587935e-09, -1.1315571e-07, -1.3038519e-08, 1)
-bones/197/rotation = Quaternion(-0.00031351243, -0.00031372602, -0.7078495, 0.7063632)
-bones/198/rotation = Quaternion(-0.04045068, -0.0012079149, -0.0027318406, 0.9991771)
-bones/199/rotation = Quaternion(2.7909482e-07, 1, -3.6078563e-07, -1.3890312e-06)
-bones/200/rotation = Quaternion(0.6010925, 0.4092201, 0.57665074, -0.3724255)
-bones/201/rotation = Quaternion(-8.3743e-05, -0.70704716, 0.7071665, -1.9700026e-05)
-bones/202/rotation = Quaternion(-0.040450625, 0.0012077435, 0.0027318827, 0.9991771)
-bones/203/rotation = Quaternion(-6.4319474e-09, -2.9103886e-11, -1.2005323e-09, 1)
+[node name="Bow_baked" parent="Model/Armature/Skeleton3D/J_Bip_C_Head"]
+surface_material_override/0 = ExtResource("m1")
 
-[node name="J_Bip_C_Head" parent="Model/Armature/Skeleton3D" index="0" unique_id=223903182]
-transform = Transform3D(1, -4.785927e-08, 4.408056e-07, 7.940002e-08, 0.99741673, -0.07183297, -4.36229e-07, 0.071833, 0.9974166, 1.6015105e-10, 1.3288351, 0.016445309)
+[node name="Body" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m2")
+surface_material_override/1 = ExtResource("m3")
 
-[node name="Bow_baked" parent="Model/Armature/Skeleton3D/J_Bip_C_Head" index="0" unique_id=582856012]
-surface_material_override/0 = ExtResource("2_x3256")
+[node name="Cirno_IceWings" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m4")
 
-[node name="J_Bip_C_Chest" parent="Model/Armature/Skeleton3D" index="1" unique_id=842156618]
-transform = Transform3D(1, -8.881784e-16, 1.4156097e-07, -3.655595e-09, 0.99966645, 0.025823474, -1.4151377e-07, -0.025823474, 0.99966645, -1.373901e-15, 1.0245258, 0.02978715)
+[node name="Cloth" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m5")
+surface_material_override/1 = ExtResource("m6")
+surface_material_override/2 = ExtResource("m7")
 
-[node name="Cirno_IceWings" parent="Model/Armature/Skeleton3D/J_Bip_C_Chest" index="0" unique_id=1995683154]
-surface_material_override/0 = ExtResource("3_ki65k")
+[node name="Face" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m8")
+surface_material_override/1 = ExtResource("m9")
+surface_material_override/2 = ExtResource("m10")
+surface_material_override/3 = ExtResource("m11")
+surface_material_override/4 = ExtResource("m12")
+surface_material_override/5 = ExtResource("m13")
+surface_material_override/6 = ExtResource("m14")
+surface_material_override/7 = ExtResource("m15")
 
-[node name="Body" parent="Model/Armature/Skeleton3D" index="2" unique_id=283247451]
-surface_material_override/0 = ExtResource("4_ed8vl")
-surface_material_override/1 = ExtResource("5_esdbt")
+[node name="Hair" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m16")
 
-[node name="Cloth" parent="Model/Armature/Skeleton3D" index="3" unique_id=444090063]
-surface_material_override/0 = ExtResource("6_id2df")
-surface_material_override/1 = ExtResource("7_a7ja4")
-surface_material_override/2 = ExtResource("8_dgf1u")
-
-[node name="Face" parent="Model/Armature/Skeleton3D" index="4" unique_id=111516776]
-surface_material_override/0 = ExtResource("9_3oti1")
-surface_material_override/1 = ExtResource("10_bclei")
-surface_material_override/2 = ExtResource("11_41a5c")
-surface_material_override/3 = ExtResource("12_mvopi")
-surface_material_override/4 = ExtResource("13_1qbrp")
-surface_material_override/5 = ExtResource("14_l13jh")
-surface_material_override/6 = ExtResource("15_6ppk3")
-surface_material_override/7 = ExtResource("16_f5118")
-
-[node name="Hair" parent="Model/Armature/Skeleton3D" index="5" unique_id=2107523548]
-surface_material_override/0 = ExtResource("17_yhu6u")
-
-[node name="Other" parent="Model/Armature/Skeleton3D" index="6" unique_id=143685668]
-surface_material_override/0 = ExtResource("18_y3ybr")
-
-[node name="AnimationPlayer" parent="Model" index="1" unique_id=1370160940]
-autoplay = &"Idle"
-
-[editable path="Model"]
+[node name="Other" parent="Model/Armature/Skeleton3D"]
+surface_material_override/0 = ExtResource("m17")

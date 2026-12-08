@@ -28,6 +28,10 @@ namespace CirnoSnowParty.UI
         private HSlider _master;
         private HSlider _music;
         private HSlider _sfx;
+        private Button _keyTab;
+        private Control _keyPage;
+        private VBoxContainer _keyList;
+        private string _listeningAction;
 
         public override void _Ready()
         {
@@ -43,7 +47,12 @@ namespace CirnoSnowParty.UI
             _music = GetNodeOrNull<HSlider>("%MusicSlider");
             _sfx = GetNodeOrNull<HSlider>("%SfxSlider");
 
+            _keyTab = GetNodeOrNull<Button>("%KeyTab");
+            _keyPage = GetNodeOrNull<Control>("%KeyPage");
+            _keyList = GetNodeOrNull<VBoxContainer>("%KeyList");
+
             BuildResolutionOptions();
+            BuildKeyRows();
             BuildLocaleOptions();
             LoadCurrentValues();
             ShowTab(true);
@@ -56,6 +65,11 @@ namespace CirnoSnowParty.UI
             if (_audioTab != null)
             {
                 _audioTab.Pressed += () => ShowTab(false);
+            }
+
+            if (_keyTab != null)
+            {
+                _keyTab.Pressed += ShowKeys;
             }
 
             if (_resolution != null)
@@ -122,6 +136,52 @@ namespace CirnoSnowParty.UI
                 button.ButtonUp += () => Play(baseScale);
                 button.MouseExited += () => Play(baseScale);
             }
+        }
+
+        private void ShowKeys()
+        {
+            if (_videoPage != null) _videoPage.Visible = false;
+            if (_audioPage != null) _audioPage.Visible = false;
+            if (_keyPage != null) _keyPage.Visible = true;
+            if (_videoTab != null) _videoTab.Disabled = false;
+            if (_audioTab != null) _audioTab.Disabled = false;
+            if (_keyTab != null) _keyTab.Disabled = true;
+        }
+
+        private void BuildKeyRows()
+        {
+            if (_keyList == null) return;
+            foreach (var child in _keyList.GetChildren()) child.QueueFree();
+
+            foreach (var (action, _, label) in CirnoSnowParty.Core.InputBindings.Defaults)
+            {
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 12);
+                var name = new Label { Text = label, CustomMinimumSize = new Vector2(200, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                var button = new Button { Text = CirnoSnowParty.Core.InputBindings.KeyName(CirnoSnowParty.Core.InputBindings.GetBinding(action)), CustomMinimumSize = new Vector2(160, 44) };
+                var captured = action;
+                button.Pressed += () =>
+                {
+                    _listeningAction = captured;
+                    button.Text = "按键…";
+                };
+                row.AddChild(name);
+                row.AddChild(button);
+                _keyList.AddChild(row);
+            }
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (string.IsNullOrEmpty(_listeningAction) || @event is not InputEventKey { Pressed: true } keyEvent)
+            {
+                return;
+            }
+
+            CirnoSnowParty.Core.InputBindings.SetBinding(_listeningAction, keyEvent.PhysicalKeycode);
+            _listeningAction = null;
+            BuildKeyRows();
+            GetViewport().SetInputAsHandled();
         }
 
         private void ShowTab(bool video)

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cmtjdqfws5rf7"]
 
 [ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_theme"]
-[ext_resource type="Script" uid="uid://clhwce533hhgw" path="res://scripts/ui/SettingsScreen.cs" id="2_script"]
 
 [node name="settingsScreen" type="Control" unique_id=1230761597]
 layout_mode = 3
@@ -11,7 +10,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_theme")
-script = ExtResource("2_script")
 
 [node name="Background" type="ColorRect" parent="." unique_id=248659414]
 layout_mode = 1

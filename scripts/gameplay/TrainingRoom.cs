@@ -10,11 +10,51 @@ namespace CirnoSnowParty.Gameplay
 
         public override void _Ready()
         {
+            BuildMeshColliders();
             _loadoutLabel = GetNodeOrNull<Label>("%LoadoutLabel");
             if (_loadoutLabel != null && GameState.Instance != null)
             {
                 _loadoutLabel.Text =
                     $"R: {GameState.Instance.RangedWeapon}   M: {GameState.Instance.MeleeWeapon}   Spell: {string.Join(", ", GameState.Instance.Spells)}";
+            }
+        }
+
+        /// <summary>用装饰物自身网格生成 MeshCollider（三角网碰撞），替换掉粗略的圆柱/球体。</summary>
+        private void BuildMeshColliders()
+        {
+            foreach (var child in GetChildren())
+            {
+                // 移除旧的粗略碰撞
+                var old = child.GetNodeOrNull<Node3D>("PropCol");
+                if (old != null)
+                {
+                    old.QueueFree();
+                }
+
+                if (!child.Name.ToString().StartsWith("Prop"))
+                {
+                    continue;
+                }
+
+                var body = new StaticBody3D { Name = "MeshBody" };
+                child.AddChild(body);
+
+                foreach (var node in child.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (node is not MeshInstance3D meshInstance || meshInstance.Mesh == null)
+                    {
+                        continue;
+                    }
+
+                    var shape = meshInstance.Mesh.CreateTrimeshShape();
+                    if (shape == null)
+                    {
+                        continue;
+                    }
+
+                    var collision = new CollisionShape3D { Shape = shape };
+                    body.AddChild(collision);
+                }
             }
         }
 

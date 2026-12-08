@@ -39,6 +39,7 @@ namespace CirnoSnowParty.UI
         private Tween _driftTween;
         private Tween _uiTween;
         private ulong _deadline;
+        private static readonly Vector2 PanelHome = new(1120f, 0f);
 
         public override void _Ready()
         {
@@ -49,6 +50,7 @@ namespace CirnoSnowParty.UI
             _settingsLayer = GetNodeOrNull<Control>("SettingsLayer");
 
             ApplyLayers();
+            RefreshYin();
             ApplyCameraPose(CameraPoseFor(Screen.Menu));
             StartDrift();
 
@@ -160,6 +162,142 @@ namespace CirnoSnowParty.UI
             CirnoSnowParty.Core.GameState.GoTo("res://scenes/rooms/trainingRoom.tscn");
         }
 
+        private static readonly (string id, string label, string texture)[] RangedWeapons =
+        {
+            ("snowball", "雪球", "ranged_snowball"),
+            ("snowMissile", "冰锥弹", "ranged_snowMissile"),
+            ("snowOfuda", "雪符", "ranged_snowOfuda"),
+        };
+
+        private static readonly (string id, string label, string texture)[] MeleeWeapons =
+        {
+            ("snowSword", "雪剑", "melee_snowSword"),
+            ("snowKnife", "冰刃", "melee_snowKnife"),
+        };
+
+        /// <summary>打开攻击方式选择面板：kind = "ranged" / "melee"。</summary>
+        public void OpenWeaponPanel(string kind)
+        {
+            var layer = GetNodeOrNull<Control>("WeaponLayer");
+            var list = layer?.GetNodeOrNull<VBoxContainer>("%WeaponList");
+            if (layer == null || list == null)
+            {
+                return;
+            }
+
+            foreach (var child in list.GetChildren())
+            {
+                child.QueueFree();
+            }
+
+            var options = kind == "ranged" ? RangedWeapons : MeleeWeapons;
+            var state = CirnoSnowParty.Core.GameState.Instance;
+            var current = state == null ? "" : (kind == "ranged" ? state.RangedWeapon : state.MeleeWeapon);
+
+            foreach (var (id, label, texture) in options)
+            {
+                var row = new Button { Text = (id == current ? "★ " : "") + label, CustomMinimumSize = new Vector2(0, 70) };
+                var icon = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/{texture}.png");
+                if (icon != null)
+                {
+                    row.Icon = icon;
+                    row.ExpandIcon = false;
+                }
+
+                var captured = id;
+                row.Pressed += () =>
+                {
+                    if (CirnoSnowParty.Core.GameState.Instance != null)
+                    {
+                        if (kind == "ranged")
+                        {
+                            CirnoSnowParty.Core.GameState.Instance.RangedWeapon = captured;
+                        }
+                        else
+                        {
+                            CirnoSnowParty.Core.GameState.Instance.MeleeWeapon = captured;
+                        }
+                    }
+
+                    RefreshYin();
+                    CloseWeaponPanel();
+                };
+
+                list.AddChild(row);
+            }
+
+            // 主面板收起，子面板拉出
+            SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), false, 0.3f);
+
+            layer.Visible = true;
+            layer.Modulate = new Color(1f, 1f, 1f, 0f);
+            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(layer, "modulate:a", 1f, 0.2f);
+
+            var panel = layer.GetNodeOrNull<Control>("Panel");
+            if (panel != null)
+            {
+                panel.Position = PanelHome + new Vector2(520f, 0f);
+                CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quint)
+                    .TweenProperty(panel, "position", PanelHome, 0.45f);
+            }
+        }
+
+        public void OnWeaponBack()
+        {
+            CloseWeaponPanel();
+        }
+
+        private void CloseWeaponPanel()
+        {
+            var layer = GetNodeOrNull<Control>("WeaponLayer");
+            if (layer == null)
+            {
+                return;
+            }
+
+            var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Cubic);
+            tween.TweenProperty(layer, "modulate:a", 0f, 0.18f);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                layer.Visible = false;
+                layer.Modulate = Colors.White;
+                SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), true, 0.4f);
+            }));
+        }
+
+        public void OnRangedYin()
+        {
+            OpenWeaponPanel("ranged");
+        }
+
+        public void OnMeleeYin()
+        {
+            OpenWeaponPanel("melee");
+        }
+
+        /// <summary>根据当前装备刷新两枚阴阳玉贴图。</summary>
+        private void RefreshYin()
+        {
+            var state = CirnoSnowParty.Core.GameState.Instance;
+            if (state == null)
+            {
+                return;
+            }
+
+            var ranged = GetNodeOrNull<TextureButton>("%RangedYin");
+            var melee = GetNodeOrNull<TextureButton>("%MeleeYin");
+            if (ranged != null)
+            {
+                ranged.TextureNormal = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/ranged_{state.RangedWeapon}.png");
+            }
+
+            if (melee != null)
+            {
+                melee.TextureNormal = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/melee_{state.MeleeWeapon}.png");
+            }
+        }
+
         public void OnSwitchCharacter()
         {
             _stage?.SwitchCharacter();
@@ -178,7 +316,8 @@ namespace CirnoSnowParty.UI
             _screen = target;
             _phase = Phase.Transitioning;
             SetInteractive(false);
-            CrossFade(target, 1.2f);
+            CrossFade(target, 0.45f);
+            SlideDrawer(target);
 
             if (target == Screen.Select)
             {
@@ -196,6 +335,42 @@ namespace CirnoSnowParty.UI
             }
 
             MoveCameraTo(CameraPoseFor(target), target == Screen.Select ? 1.5f : 1.4f);
+        }
+
+        /// <summary>面板滑入/滑出（show=true 弹回，false 收起）。</summary>
+        private void SlidePanelTo(Control panel, bool show, float duration)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            var target = show ? PanelHome : PanelHome + new Vector2(520f, 0f);
+            var tween = CreateTween().SetEase(show ? Tween.EaseType.Out : Tween.EaseType.In)
+                .SetTrans(show ? Tween.TransitionType.Quint : Tween.TransitionType.Cubic);
+            tween.TweenProperty(panel, "position", target, duration);
+        }
+
+        /// <summary>角色选择面板像抽屉一样从右侧拉出 / 收回（Back 缓动带 Q 弹）。</summary>
+        private void SlideDrawer(Screen target)
+        {
+            var panel = _selectLayer?.GetNodeOrNull<Control>("Panel");
+            if (panel == null)
+            {
+                return;
+            }
+
+            if (target == Screen.Select)
+            {
+                panel.Position = PanelHome + new Vector2(520f, 0f);   // 每次从同一位置开始
+                var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quint);
+                tween.TweenProperty(panel, "position", PanelHome, 0.5f);
+            }
+            else
+            {
+                var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Cubic);
+                tween.TweenProperty(panel, "position", PanelHome + new Vector2(520f, 0f), 0.35f);
+            }
         }
 
         /// <summary>界面层交叉淡化：旧层淡出、新层淡入，期间两层都保持可见。</summary>
@@ -238,6 +413,12 @@ namespace CirnoSnowParty.UI
             ApplyCameraPose(CameraPoseFor(_screen));
             _phase = Phase.Idle;
             ApplyLayers();
+
+            var drawer = _selectLayer?.GetNodeOrNull<Control>("Panel");
+            if (drawer != null && _screen == Screen.Menu)
+            {
+                drawer.Position = PanelHome + new Vector2(520f, 0f);   // 收起状态归位
+            }
             SetInteractive(true);
 
             if (_screen == Screen.Menu)
