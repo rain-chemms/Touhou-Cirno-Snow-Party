@@ -16,6 +16,8 @@ namespace CirnoSnowParty.Gameplay
         private Vector3 _cameraOffset;
         private string _currentClip = "";
 
+        private TextureRect _reticle;
+
         public override void _Ready()
         {
             _anims = FindChild("AnimationPlayer", true, false) as AnimationPlayer;
@@ -27,7 +29,37 @@ namespace CirnoSnowParty.Gameplay
                 _cameraOffset = _camera.Position - GlobalPosition;
             }
 
+            CreateReticle();
             Play("Idle");
+        }
+
+        private void CreateReticle()
+        {
+            var texture = GD.Load<Texture2D>("res://gameAsset/textures/ui/hud/hud_lockon_reticle.png");
+            if (texture == null)
+            {
+                return;
+            }
+
+            var layer = new CanvasLayer { Name = "AimLayer" };
+            AddChild(layer);
+            _reticle = new TextureRect
+            {
+                Texture = texture,
+                Size = new Vector2(64, 64),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            layer.AddChild(_reticle);
+        }
+
+        private void UpdateReticle()
+        {
+            if (_reticle == null)
+            {
+                return;
+            }
+
+            _reticle.Position = GetViewport().GetMousePosition() - _reticle.Size / 2f;
         }
 
         public override void _PhysicsProcess(double delta)
@@ -36,13 +68,23 @@ namespace CirnoSnowParty.Gameplay
             _cooldown -= dt;
 
             var input = Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down");
+            if (input.LengthSquared() < 0.01f)
+            {
+                // 兜底：直接轮询 WASD，避免动作映射缺失导致无法移动
+                var x = (Input.IsKeyPressed(Key.D) ? 1f : 0f) - (Input.IsKeyPressed(Key.A) ? 1f : 0f);
+                var y = (Input.IsKeyPressed(Key.S) ? 1f : 0f) - (Input.IsKeyPressed(Key.W) ? 1f : 0f);
+                input = new Vector2(x, y);
+            }
+
             var direction = new Vector3(input.X, 0f, input.Y);
 
             if (direction.LengthSquared() > 0.01f)
             {
                 direction = direction.Normalized();
                 Position += direction * MoveSpeed * dt;
-                Rotation = new Vector3(0f, Mathf.Atan2(direction.X, direction.Z), 0f);
+                var targetYaw = Mathf.Atan2(direction.X, direction.Z);
+                var yawDiff = Mathf.Wrap(targetYaw - Rotation.Y, -Mathf.Pi, Mathf.Pi);
+                Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 Play("Run");
             }
             else
@@ -51,6 +93,32 @@ namespace CirnoSnowParty.Gameplay
             }
 
             FollowCamera(dt);
+            UpdateReticle();
+        }
+
+        /// <summary>角色朝鼠标指向，便于 2.5D 俯视射击。</summary>
+        private void AimAtMouse()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+
+            var mouse = _camera.ProjectRayOrigin(GetViewport().GetMousePosition());
+            var normal = _camera.ProjectRayNormal(GetViewport().GetMousePosition());
+            if (Mathf.Abs(normal.Y) < 0.0001f)
+            {
+                return;
+            }
+
+            var t = -mouse.Y / normal.Y;
+            var hit = mouse + normal * t;
+            var dir = hit - GlobalPosition;
+            dir.Y = 0f;
+            if (dir.LengthSquared() > 0.01f)
+            {
+                Rotation = new Vector3(0f, Mathf.Atan2(dir.X, dir.Z), 0f);
+            }
         }
 
         private void FollowCamera(float dt)

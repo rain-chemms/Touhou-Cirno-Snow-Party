@@ -125,7 +125,32 @@ namespace CirnoSnowParty.UI
             }));
         }
 
+        /// <summary>点击出发：弹出三选一模式面板。</summary>
         public void OnGoPressed()
+        {
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer == null)
+            {
+                return;
+            }
+
+            modeLayer.Visible = true;
+            modeLayer.Modulate = new Color(1f, 1f, 1f, 0f);
+            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(modeLayer, "modulate:a", 1f, 0.2f);
+        }
+
+        public void OnModeBack()
+        {
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer != null)
+            {
+                modeLayer.Visible = false;
+            }
+        }
+
+        /// <summary>进入训练室（战斗原型）。</summary>
+        public void OnTrainingPressed()
         {
             if (CirnoSnowParty.Core.GameState.Instance != null)
             {

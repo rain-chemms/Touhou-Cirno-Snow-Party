@@ -417,6 +417,59 @@ custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 text = "UI_BACK"
 
+[node name="ModeLayer" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="Dim" type="ColorRect" parent="ModeLayer"]
+layout_mode = 0
+mouse_filter = 2
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.058824, 0.109804, 0.168627, 0.55)
+
+[node name="Panel" type="PanelContainer" parent="ModeLayer"]
+layout_mode = 0
+offset_left = 660.0
+offset_top = 300.0
+offset_right = 1260.0
+offset_bottom = 800.0
+theme_type_variation = &"DialogPanel"
+
+[node name="Content" type="VBoxContainer" parent="ModeLayer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="ModeTitle" type="Label" parent="ModeLayer/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 36
+text = "选择模式"
+
+[node name="TrainingButton" type="Button" parent="ModeLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 90)
+layout_mode = 2
+text = "训练室模式"
+
+[node name="HostButton" type="Button" parent="ModeLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 90)
+layout_mode = 2
+disabled = true
+text = "创建多人房间（待开发）"
+
+[node name="JoinButton" type="Button" parent="ModeLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 90)
+layout_mode = 2
+disabled = true
+text = "加入多人房间（待开发）"
+
+[node name="ModeBack" type="Button" parent="ModeLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "UI_BACK"
+
 [node name="Fade" type="ColorRect" parent="."]
 layout_mode = 0
 mouse_filter = 2
@@ -434,3 +487,6 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 [connection signal="pressed" from="SettingsLayer/Panel/Content/LanguageRow/PrevButton" to="." method="OnPrevLanguage"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/LanguageRow/NextButton" to="." method="OnNextLanguage"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
+
+[connection signal="pressed" from="ModeLayer/Panel/Content/TrainingButton" to="." method="OnTrainingPressed"]
+[connection signal="pressed" from="ModeLayer/Panel/Content/ModeBack" to="." method="OnModeBack"]
