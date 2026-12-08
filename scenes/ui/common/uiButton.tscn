@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://nysxhq4ig6ey"]
+
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_bp3r4"]
+[ext_resource type="Script" path="res://scripts/ui/UiButtonFx.cs" id="2_82uso"]
+
+[node name="uiButton" type="Button" unique_id=201033376]
+custom_minimum_size = Vector2(192, 64)
+theme = ExtResource("1_bp3r4")
+text = "??"
+script = ExtResource("2_82uso")

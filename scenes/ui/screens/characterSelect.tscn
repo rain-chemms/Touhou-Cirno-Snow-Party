@@ -1,0 +1,221 @@
+[gd_scene format=3 uid="uid://ci7mh3daxs8vw"]
+
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://mqx5b3hpf2q1" path="res://scripts/ui/CharacterSelect.cs" id="2_script"]
+[ext_resource type="PackedScene" uid="uid://c0nklwsob7ywk" path="res://scenes/ui/common/selectionPopup.tscn" id="3_popup"]
+[ext_resource type="Script" uid="uid://df5ofycfj1em" path="res://scripts/gameplay/Showroom.cs" id="4_showroom"]
+[ext_resource type="Texture2D" uid="uid://yqa5j8bedq4p" path="res://gameAsset/textures/ui/hud/hud_yinyang_ranged_normal.png" id="5_ranged"]
+[ext_resource type="Texture2D" uid="uid://b4hxvssgpkqkg" path="res://gameAsset/textures/ui/hud/hud_yinyang_melee_normal.png" id="6_melee"]
+[ext_resource type="Texture2D" uid="uid://durch0a03jmoe" path="res://gameAsset/textures/ui/icons/icon_spellcard.png" id="7_spell"]
+[ext_resource type="PackedScene" uid="uid://b11hq5clw2i15" path="res://gameAsset/models/buildingMat/snowPine/snowPineBig.gltf" id="p0"]
+[ext_resource type="PackedScene" uid="uid://c86m47wjqrflq" path="res://gameAsset/models/buildingMat/snowPine/snowPineNormal.gltf" id="p1"]
+[ext_resource type="PackedScene" uid="uid://565gryvcvyji" path="res://gameAsset/models/buildingMat/iceCrystalCluster/iceCrystalCluster.gltf" id="p2"]
+[ext_resource type="PackedScene" uid="uid://b04kvr83icim6" path="res://gameAsset/models/buildingMat/snowRock/snowRock.gltf" id="p3"]
+[ext_resource type="PackedScene" uid="uid://bcc1gncotmeox" path="res://gameAsset/models/buildingMat/snowLantern/snowLantern.gltf" id="p4"]
+[ext_resource type="PackedScene" uid="uid://4y811jpucela" path="res://gameAsset/models/buildingMat/toriiGate/toriiGate.gltf" id="p5"]
+[ext_resource type="PackedScene" uid="uid://cccsgc0vk6qdm" path="res://gameAsset/models/buildingMat/hakureiShrine/hakureiShrine.gltf" id="p6"]
+[ext_resource type="PackedScene" uid="uid://bkuhs2y1du5v7" path="res://gameAsset/models/buildingMat/stonePath/stonePath.gltf" id="p7"]
+
+[sub_resource type="Environment" id="Environment_showroom"]
+background_mode = 1
+background_color = Color(0.701961, 0.776471, 0.87451, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.752941, 0.807843, 0.898039, 1)
+ambient_light_energy = 0.85
+tonemap_mode = 2
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(60, 60)
+
+[sub_resource type="StandardMaterial3D" id="Material_floor"]
+albedo_color = Color(0.921569, 0.94902, 0.980392, 1)
+roughness = 0.95
+
+[node name="characterSelect" type="Control" unique_id=1472505868]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="World" type="SubViewportContainer" parent="." unique_id=1297091655]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="World" unique_id=1621598260]
+own_world_3d = true
+handle_input_locally = false
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+
+[node name="Stage" type="Node3D" parent="World/SubViewport" unique_id=233351484]
+script = ExtResource("4_showroom")
+SideSpot = Vector3(-2.6, 0, -0.6)
+MoveDuration = 0.85
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="World/SubViewport/Stage" unique_id=2034282013]
+environment = SubResource("Environment_showroom")
+
+[node name="Sun" type="DirectionalLight3D" parent="World/SubViewport/Stage" unique_id=957900703]
+transform = Transform3D(0.7880108, -0.41195798, 0.45752564, 0, 0.7431448, 0.6691306, -0.6156615, -0.5272821, 0.5856061, 0, 0, 0)
+light_energy = 1.5
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="World/SubViewport/Stage" unique_id=712351605]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 5.2, 9.4)
+fov = 38.0
+
+[node name="Floor" type="MeshInstance3D" parent="World/SubViewport/Stage" unique_id=686837379]
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("Material_floor")
+
+[node name="SpotCenter" type="Marker3D" parent="World/SubViewport/Stage" unique_id=338842527]
+
+[node name="SpotSide" type="Marker3D" parent="World/SubViewport/Stage" unique_id=1532097512]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, -0.6)
+
+[node name="Prop0" parent="World/SubViewport/Stage" unique_id=338194739 instance=ExtResource("p0")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, -7)
+
+[node name="Prop1" parent="World/SubViewport/Stage" unique_id=670849027 instance=ExtResource("p1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, -6.5)
+
+[node name="Prop2" parent="World/SubViewport/Stage" unique_id=922720166 instance=ExtResource("p2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, -4.5)
+
+[node name="Prop3" parent="World/SubViewport/Stage" unique_id=1869396279 instance=ExtResource("p3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -3.4)
+
+[node name="Prop4" parent="World/SubViewport/Stage" unique_id=1656610919 instance=ExtResource("p4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, -5.5)
+
+[node name="Prop5" parent="World/SubViewport/Stage" unique_id=1756642758 instance=ExtResource("p5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
+
+[node name="Shrine" parent="World/SubViewport/Stage" unique_id=183254294 instance=ExtResource("p6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14)
+
+[node name="Path0" parent="World/SubViewport/Stage" unique_id=375178710 instance=ExtResource("p7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6)
+
+[node name="Path1" parent="World/SubViewport/Stage" unique_id=1253620276 instance=ExtResource("p7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+
+[node name="Path2" parent="World/SubViewport/Stage" unique_id=688008689 instance=ExtResource("p7")]
+
+[node name="Path3" parent="World/SubViewport/Stage" unique_id=1346802335 instance=ExtResource("p7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+
+[node name="Path4" parent="World/SubViewport/Stage" unique_id=931480883 instance=ExtResource("p7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)
+
+[node name="Side" type="PanelContainer" parent="." unique_id=180732887]
+layout_mode = 0
+offset_left = 1160.0
+offset_top = 60.0
+offset_right = 1860.0
+offset_bottom = 1020.0
+theme_type_variation = &"HudPanel"
+
+[node name="Content" type="VBoxContainer" parent="Side" unique_id=924585621]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="NameLabel" type="Label" parent="Side/Content" unique_id=367030859]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 44
+text = "UI_CHAR_NAME"
+
+[node name="DescLabel" type="Label" parent="Side/Content" unique_id=771230700]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+text = "UI_CHAR_DESC"
+autowrap_mode = 3
+
+[node name="LoadoutLabel" type="Label" parent="Side/Content" unique_id=1073600829]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+text = "R: snowball   M: snowSword   Spell: iceShardBurst"
+
+[node name="SlotRow" type="HBoxContainer" parent="Side/Content" unique_id=220812310]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SpellIcon" type="TextureButton" parent="Side/Content/SlotRow" unique_id=548655334]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+texture_normal = ExtResource("7_spell")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="SpellButton" type="Button" parent="Side/Content/SlotRow" unique_id=1134989912]
+custom_minimum_size = Vector2(190, 54)
+layout_mode = 2
+text = "UI_CHAR_SPELL_SELECT"
+
+[node name="WeaponRow" type="HBoxContainer" parent="Side/Content" unique_id=136063423]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RangedButton" type="TextureButton" parent="Side/Content/WeaponRow" unique_id=1234321982]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+texture_normal = ExtResource("5_ranged")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="MeleeButton" type="TextureButton" parent="Side/Content/WeaponRow" unique_id=1829772205]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+texture_normal = ExtResource("6_melee")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Spacer" type="Control" parent="Side/Content" unique_id=2130153144]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ButtonRow" type="HBoxContainer" parent="Side/Content" unique_id=325574615]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SwitchButton" type="Button" parent="Side/Content/ButtonRow" unique_id=145749104]
+custom_minimum_size = Vector2(200, 62)
+layout_mode = 2
+text = "UI_CHAR_SWITCH"
+
+[node name="GoButton" type="Button" parent="Side/Content/ButtonRow" unique_id=1546290255]
+custom_minimum_size = Vector2(220, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "UI_CHAR_GO"
+
+[node name="BackButton" type="Button" parent="." unique_id=1848113243]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 900.0
+offset_right = 220.0
+offset_bottom = 962.0
+text = "UI_BACK"
+
+[node name="SelectionPopup" parent="." unique_id=339217109 instance=ExtResource("3_popup")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[connection signal="pressed" from="Side/Content/SlotRow/SpellButton" to="." method="OnSpellPressed"]
+[connection signal="pressed" from="Side/Content/WeaponRow/RangedButton" to="." method="OnRangedPressed"]
+[connection signal="pressed" from="Side/Content/WeaponRow/MeleeButton" to="." method="OnMeleePressed"]
+[connection signal="pressed" from="Side/Content/ButtonRow/SwitchButton" to="." method="OnSwitchCharacter"]
+[connection signal="pressed" from="Side/Content/ButtonRow/GoButton" to="." method="OnGo"]
+[connection signal="pressed" from="BackButton" to="." method="OnBack"]

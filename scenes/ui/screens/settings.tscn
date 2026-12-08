@@ -1,0 +1,88 @@
+[gd_scene format=3 uid="uid://cmtjdqfws5rf7"]
+
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://clhwce533hhgw" path="res://scripts/ui/SettingsScreen.cs" id="2_script"]
+
+[node name="settingsScreen" type="Control" unique_id=1230761597]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="Background" type="ColorRect" parent="." unique_id=248659414]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.87451, 0.905882, 0.941176, 1)
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=548804598]
+layout_mode = 0
+offset_left = 540.0
+offset_top = 240.0
+offset_right = 1380.0
+offset_bottom = 840.0
+theme_type_variation = &"HudPanel"
+
+[node name="Content" type="VBoxContainer" parent="Panel" unique_id=1981675933]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Panel/Content" unique_id=789592683]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 40
+text = "UI_SETTINGS_TITLE"
+
+[node name="Divider" type="HSeparator" parent="Panel/Content" unique_id=229783936]
+layout_mode = 2
+
+[node name="LanguageRow" type="HBoxContainer" parent="Panel/Content" unique_id=1684346475]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="LanguageLabel" type="Label" parent="Panel/Content/LanguageRow" unique_id=217218965]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+text = "UI_SETTINGS_LANGUAGE"
+
+[node name="PrevButton" type="Button" parent="Panel/Content/LanguageRow" unique_id=1149569379]
+auto_translate_mode = 2
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "<"
+
+[node name="LocaleLabel" type="Label" parent="Panel/Content/LanguageRow" unique_id=1668658692]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "English"
+horizontal_alignment = 1
+
+[node name="NextButton" type="Button" parent="Panel/Content/LanguageRow" unique_id=1337412159]
+auto_translate_mode = 2
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = ">"
+
+[node name="Spacer" type="Control" parent="Panel/Content" unique_id=33417793]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+
+[node name="BackButton" type="Button" parent="Panel/Content" unique_id=1115307310]
+custom_minimum_size = Vector2(240, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "UI_BACK"
+
+[connection signal="pressed" from="Panel/Content/LanguageRow/PrevButton" to="." method="OnPrevLanguage"]
+[connection signal="pressed" from="Panel/Content/LanguageRow/NextButton" to="." method="OnNextLanguage"]
+[connection signal="pressed" from="Panel/Content/BackButton" to="." method="OnBack"]

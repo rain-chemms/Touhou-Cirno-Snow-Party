@@ -1,0 +1,42 @@
+keys,en,zh_CN,zh_TW,ja,ko
+UI_START_TITLE,Cirno's Snowball Party,琪露诺的雪球派对,琪露諾的雪球派對,チルノの雪合戦,치르노의 눈싸움 파티
+UI_START_SUBTITLE,TOUHOU · CIRNO SNOWBALL FIGHT,TOUHOU · CIRNO SNOWBALL FIGHT,TOUHOU · CIRNO SNOWBALL FIGHT,TOUHOU · CIRNO SNOWBALL FIGHT,TOUHOU · CIRNO SNOWBALL FIGHT
+UI_MENU_START,Start,开始,開始,スタート,시작
+UI_MENU_SETTINGS,Settings,设置,設定,設定,설정
+UI_MENU_EXIT,Quit,退出,退出,終了,종료
+UI_LINK_STEAM,Steam Store,Steam 商店,Steam 商店,Steam ストア,Steam 상점
+UI_LINK_DISCORD,Discord,Discord,Discord,Discord,Discord
+UI_LINK_CREDITS,Credits,创作组,創作組,クレジット,제작진
+UI_CHAR_NAME,Cirno,琪露诺,琪露諾,チルノ,치르노
+UI_CHAR_DESC,Ice fairy · snowball expert of the Misty Lake,冰之妖精 · 雾之湖的雪球高手,冰之妖精 · 霧之湖的雪球高手,氷の妖精・霧の湖の雪合戦の達人,얼음 요정 · 안개의 호수 눈싸움 고수
+UI_CHAR_STATS,Attributes / Skill talents,基础属性 / 技能天赋,基礎屬性 / 技能天賦,基礎ステータス / スキル,기본 능력치 / 스킬 재능
+UI_CHAR_SPELL_SLOT,Ultimate,初始必杀技,初始必殺技,初期必殺技,초기 필살기
+UI_CHAR_SPELL_SELECT,Spell cards,符卡选择,符卡選擇,スペルカード選択,스펠카드 선택
+UI_CHAR_WEAPON,Base weapons,基础武器,基礎武器,基本武器,기본 무기
+UI_CHAR_GO,Let's go!,出 发,出 發,出発,출발
+UI_CHAR_SWITCH,Switch character,切换角色,切換角色,キャラ交代,캐릭터 변경
+UI_STAGE_PLACEHOLDER,3D character stage,3D 角色展示位,3D 角色展示位,3D キャラクター表示,3D 캐릭터 전시
+UI_POPUP_TITLE,Select,选择,選擇,選択,선택
+UI_POPUP_CONFIRM,Confirm,确定,確定,決定,확인
+UI_POPUP_CANCEL,Cancel,取消,取消,キャンセル,취소
+UI_HUD_KNOCKOUT,Knockouts,击晕数,擊暈數,気絶数,기절 수
+UI_HUD_TIME,Time,时间,時間,時間,시간
+UI_MODE_KNOCKOUT,Team Knockout,团队击晕赛,團隊擊暈賽,チーム気絶戦,팀 기절전
+UI_MODE_TRAINING,Training Room,训练室,訓練室,トレーニングルーム,훈련실
+UI_MODE_FFA,Snow Brawl,雪球乱斗,雪球亂鬥,雪合戦バトル,눈싸움 난투
+UI_MODE_CAPTURE,Snow Fort,据点雪仗,據點雪仗,陣地雪合戦,거점 눈싸움
+UI_ITEM_SPEED,Speed,加速,加速,スピード,가속
+UI_ITEM_SHIELD,Shield,护盾,護盾,シールド,보호막
+UI_ITEM_BARRAGE,Barrage,弹幕,彈幕,弾幕,탄막
+UI_ITEM_HEAL,Heal,回复,回復,回復,회복
+UI_SETTINGS_TITLE,Settings,设置,設定,設定,설정
+UI_SETTINGS_VIDEO,Video,视频显示,影片顯示,映像,영상
+UI_SETTINGS_AUDIO,Audio,音频设置,音訊設定,オーディオ,오디오
+UI_SETTINGS_RESOLUTION,Resolution,分辨率,解析度,解像度,해상도
+UI_SETTINGS_VSYNC,V-Sync,垂直同步,垂直同步,垂直同期,수직 동기화
+UI_SETTINGS_FULLSCREEN,Fullscreen,全屏,全螢幕,フルスクリーン,전체 화면
+UI_SETTINGS_LANGUAGE,Language,语言,語言,言語,언어
+UI_SETTINGS_MASTER,Master,主音量,主音量,マスター音量,마스터 볼륨
+UI_SETTINGS_MUSIC,Music,音乐,音樂,音楽,음악
+UI_SETTINGS_SFX,Sound FX,音效,音效,効果音,효과음
+UI_BACK,Back,返回,返回,戻る,뒤로

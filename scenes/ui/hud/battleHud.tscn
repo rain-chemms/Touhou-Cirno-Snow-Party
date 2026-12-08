@@ -1,0 +1,123 @@
+[gd_scene format=3 uid="uid://cui7qrlpafeqw"]
+
+[ext_resource type="Texture2D" uid="uid://bli3ohqr5vchi" path="res://gameAsset/textures/ui/hud/hud_portrait_frame.png" id="1_anpd7"]
+[ext_resource type="Texture2D" uid="uid://dwd2s1gmaimsa" path="res://gameAsset/textures/ui/hud/hud_spellwheel_ring.png" id="2_l2pht"]
+[ext_resource type="Texture2D" uid="uid://iqcrnkbxy6ob" path="res://gameAsset/textures/ui/hud/hud_spellwheel_slot_normal.png" id="4_i5am7"]
+[ext_resource type="Texture2D" uid="uid://c1r5lc718pgbh" path="res://gameAsset/textures/ui/icons/icon_skill_dash.png" id="5_s6mq1"]
+[ext_resource type="Texture2D" uid="uid://n40ta3b31xg1" path="res://gameAsset/textures/ui/icons/icon_skill_burst.png" id="6_gpfs7"]
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="9_cbfxg"]
+[ext_resource type="Texture2D" uid="uid://yqa5j8bedq4p" path="res://gameAsset/textures/ui/hud/hud_yinyang_ranged_normal.png" id="10_en0gx"]
+[ext_resource type="Texture2D" uid="uid://c8tnafbrnm0g7" path="res://gameAsset/textures/ui/hud/hud_yinyang_ranged_active.png" id="11_ii5op"]
+[ext_resource type="Texture2D" uid="uid://b85eeei1rof74" path="res://gameAsset/textures/ui/hud/hud_yinyang_ranged_hover.png" id="12_oo4ur"]
+[ext_resource type="Texture2D" uid="uid://b4hxvssgpkqkg" path="res://gameAsset/textures/ui/hud/hud_yinyang_melee_normal.png" id="13_vxgse"]
+[ext_resource type="Texture2D" uid="uid://0xn1yfbkse6i" path="res://gameAsset/textures/ui/hud/hud_yinyang_melee_active.png" id="14_6g7x1"]
+[ext_resource type="Texture2D" uid="uid://bwm06pnorxbyf" path="res://gameAsset/textures/ui/hud/hud_yinyang_melee_hover.png" id="15_vt4o6"]
+
+[node name="battleHud" type="Control" unique_id=2033847601]
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("9_cbfxg")
+
+[node name="@PanelContainer@51858" type="PanelContainer" parent="." unique_id=393807575]
+layout_mode = 0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = -400.0
+offset_right = 800.0
+offset_bottom = -40.0
+theme_type_variation = &"HudPanel"
+
+[node name="@VBoxContainer@51859" type="VBoxContainer" parent="@PanelContainer@51858" unique_id=8562269]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="@HBoxContainer@51860" type="HBoxContainer" parent="@PanelContainer@51858/@VBoxContainer@51859" unique_id=1667453948]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="@TextureRect@51861" type="TextureRect" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51860" unique_id=677421112]
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
+texture = ExtResource("1_anpd7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="@VBoxContainer@51862" type="VBoxContainer" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51860" unique_id=1441757053]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="@ProgressBar@51863" type="ProgressBar" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51860/@VBoxContainer@51862" unique_id=1674449883]
+custom_minimum_size = Vector2(520, 34)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="@ProgressBar@51864" type="ProgressBar" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51860/@VBoxContainer@51862" unique_id=1904980429]
+custom_minimum_size = Vector2(400, 22)
+layout_mode = 2
+value = 70.0
+show_percentage = false
+
+[node name="@HBoxContainer@51865" type="HBoxContainer" parent="@PanelContainer@51858/@VBoxContainer@51859" unique_id=1093775553]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="@TextureButton@51866" type="TextureButton" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51865" unique_id=1343010880]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+texture_normal = ExtResource("10_en0gx")
+texture_pressed = ExtResource("11_ii5op")
+texture_hover = ExtResource("12_oo4ur")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="@TextureButton@51867" type="TextureButton" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51865" unique_id=2146449685]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+texture_normal = ExtResource("13_vxgse")
+texture_pressed = ExtResource("14_6g7x1")
+texture_hover = ExtResource("15_vt4o6")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="@TextureRect@51868" type="TextureRect" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51865" unique_id=662677105]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+texture = ExtResource("5_s6mq1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="@TextureRect@51869" type="TextureRect" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51865" unique_id=376332790]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+texture = ExtResource("6_gpfs7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="@TextureRect@51870" type="TextureRect" parent="@PanelContainer@51858/@VBoxContainer@51859/@HBoxContainer@51865" unique_id=609940485]
+custom_minimum_size = Vector2(76, 76)
+layout_mode = 2
+texture = ExtResource("4_i5am7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="@TextureRect@51871" type="TextureRect" parent="." unique_id=759158078]
+layout_mode = 0
+offset_left = 1600.0
+offset_top = 40.0
+offset_right = 1880.0
+offset_bottom = 320.0
+texture = ExtResource("2_l2pht")
+
+[node name="@Label@51872" type="Label" parent="." unique_id=179553029]
+layout_mode = 0
+offset_left = 870.0
+offset_top = 36.0
+offset_right = 1050.0
+offset_bottom = 90.0
+theme_override_colors/font_color = Color(0.05490196, 0.17254902, 0.36862746, 1)
+theme_override_font_sizes/font_size = 40
+text = "00 : 00"

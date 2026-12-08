@@ -1,0 +1,89 @@
+[gd_scene format=3 uid="uid://clinl5c2qvhgj"]
+
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_theme"]
+[ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="2_button"]
+[ext_resource type="Script" uid="uid://bbpmn3o2eguq1" path="res://scripts/ui/StartScreen.cs" id="3_script"]
+
+[node name="startScreen" type="Control" unique_id=521725366]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("3_script")
+
+[node name="Background" type="ColorRect" parent="." unique_id=796018284]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.9137255, 0.93333334, 0.95686275, 0)
+
+[node name="Title" type="Label" parent="." unique_id=76667573]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 150.0
+offset_right = 1100.0
+offset_bottom = 230.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 56
+text = "UI_START_TITLE"
+
+[node name="Subtitle" type="Label" parent="." unique_id=454712398]
+layout_mode = 0
+offset_left = 134.0
+offset_top = 236.0
+offset_right = 900.0
+offset_bottom = 266.0
+theme_override_colors/font_color = Color(0.419608, 0.498039, 0.572549, 1)
+text = "UI_START_SUBTITLE"
+
+[node name="Menu" type="VBoxContainer" parent="." unique_id=91217891]
+layout_mode = 1
+offset_left = 1479.0
+offset_top = 460.0
+offset_right = 1798.0
+offset_bottom = 916.2
+theme_override_constants/separation = 18
+
+[node name="StartButton" parent="Menu" unique_id=1887820851 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+text = "UI_MENU_START"
+
+[node name="SettingsButton" parent="Menu" unique_id=199908361 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+text = "UI_MENU_SETTINGS"
+
+[node name="QuitButton" parent="Menu" unique_id=628799672 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+text = "UI_MENU_EXIT"
+
+[node name="Links" type="HBoxContainer" parent="." unique_id=151693085]
+layout_mode = 1
+theme_override_constants/separation = 12
+
+[node name="SteamButton" parent="Links" unique_id=2129914269 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(170, 46)
+layout_mode = 2
+text = "UI_LINK_STEAM"
+
+[node name="DiscordButton" parent="Links" unique_id=1668037059 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(170, 46)
+layout_mode = 2
+text = "UI_LINK_DISCORD"
+
+[node name="CreditsButton" parent="Links" unique_id=847456648 instance=ExtResource("2_button")]
+custom_minimum_size = Vector2(170, 46)
+layout_mode = 2
+text = "UI_LINK_CREDITS"
+
+[connection signal="pressed" from="Menu/StartButton" to="." method="OnStart"]
+[connection signal="pressed" from="Menu/SettingsButton" to="." method="OnSettings"]
+[connection signal="pressed" from="Menu/QuitButton" to="." method="OnQuit"]

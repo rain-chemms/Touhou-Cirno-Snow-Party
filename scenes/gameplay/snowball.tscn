@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/Snowball.cs" id="1_script"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_ball"]
+radius = 0.16
+height = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Material_snow"]
+albedo_color = Color(0.976471, 0.988235, 1, 1)
+roughness = 0.6
+
+[node name="snowball" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("SphereMesh_ball")
+surface_material_override/0 = SubResource("Material_snow")

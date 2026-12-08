@@ -1,0 +1,99 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/TrainingRoom.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud/battleHud.tscn" id="2_hud"]
+[ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="3_theme"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowPine/snowPineBig.gltf" id="p0"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowPine/snowPineNormal.gltf" id="p1"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/iceCrystalTree/iceCrystalTreeNormal.gltf" id="p2"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowRock/snowRock.gltf" id="p3"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowPile/snowPile.gltf" id="p4"]
+[ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowLantern/snowLantern.gltf" id="p5"]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/cirno.tscn" id="4_cirno"]
+[ext_resource type="Script" path="res://scripts/gameplay/PlayerController.cs" id="5_player"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.874510, 0.905882, 0.941176, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.725490, 0.776471, 0.862745, 1)
+ambient_light_energy = 0.75
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(80, 80)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dummy"]
+top_radius = 0.28
+bottom_radius = 0.34
+height = 1.4
+
+[node name="trainingRoom" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-45, 35, 0)
+light_energy = 1.4
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 6.0, 11.5)
+rotation_degrees = Vector3(-38, 0, 0)
+fov = 42.0
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="Cirno" parent="." instance=ExtResource("4_cirno")]
+script = ExtResource("5_player")
+position = Vector3(0, 0, 4)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="Dummy" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.7, 0)
+mesh = SubResource("CylinderMesh_dummy")
+
+[node name="Hud" parent="." instance=ExtResource("2_hud")]
+
+[node name="TopBar" type="HBoxContainer" parent="."]
+offset_left = 640.0
+offset_top = 984.0
+offset_right = 1200.0
+offset_bottom = 1044.0
+theme = ExtResource("3_theme")
+theme_override_constants/separation = 16
+
+[node name="LoadoutLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+text = "R: snowball   M: snowSword   Spell: iceShardBurst"
+
+[node name="ExitButton" type="Button" parent="TopBar"]
+custom_minimum_size = Vector2(160, 56)
+layout_mode = 2
+text = "UI_BACK"
+
+[connection signal="pressed" from="TopBar/ExitButton" to="." method="OnExit"]
+
+[node name="Prop0" parent="." instance=ExtResource("p0")]
+position = Vector3(-6, 0, -4)
+
+[node name="Prop1" parent="." instance=ExtResource("p1")]
+position = Vector3(6.5, 0, -6)
+
+[node name="Prop2" parent="." instance=ExtResource("p2")]
+position = Vector3(4, 0, -2)
+
+[node name="Prop3" parent="." instance=ExtResource("p3")]
+position = Vector3(-4.5, 0, 2)
+
+[node name="Prop4" parent="." instance=ExtResource("p4")]
+position = Vector3(2.5, 0, -1.5)
+
+[node name="Prop5" parent="." instance=ExtResource("p5")]
+position = Vector3(-2, 0, 6)

@@ -11,11 +11,18 @@ config_version=5
 [application]
 
 config/name="Touhou Cirno Snowball Fight"
+run/main_scene="res://scenes/ui/screens/mainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Mobile")
 config/icon="res://icon.svg"
 
+[autoload]
+
+GameState="*res://scripts/core/GameState.cs"
+
 [display]
 
+window/size/viewport_width=1920
+window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -26,6 +33,10 @@ project/assembly_name="TouhouCirnoSnowballFight"
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://data/localization/strings.en.translation", "res://data/localization/strings.zh_CN.translation", "res://data/localization/strings.zh_TW.translation", "res://data/localization/strings.ja.translation", "res://data/localization/strings.ko.translation")
 
 [physics]
 
