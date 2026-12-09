@@ -22,6 +22,10 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float RollRecoverySpeedScale { get; set; } = 0.35f;
         [Export] public float ShootCooldown { get; set; } = 0.28f;
         [Export] public float AttackLockTime { get; set; } = 0.55f;
+        [Export] public float ChargeTime { get; set; } = 0.73f;   // 蓄力满所需时间
+        [Export(PropertyHint.Range, "0,1,0.01")] public float ChargeHoldRatio { get; set; } = 0.55f;
+        [Export(PropertyHint.Range, "0,1,0.01")] public float ChargeMoveSpeedScale { get; set; } = 0.12f;
+        [Export] public float MissileManaCost { get; set; } = 25f;
         [Export] public float MeleeDamage { get; set; } = 18f;
         [Export] public float MeleeRange { get; set; } = 2.2f;
         [Export] public float AttackMoveSpeedScale { get; set; } = 0.3f;
@@ -47,6 +51,10 @@ namespace CirnoSnowParty.Gameplay
         private PackedScene _snowballScene;
         private TextureRect _reticle;
         private Tween _reticleTween;
+        private ChargeRing _chargeRing;
+        private float _chargeTimer;
+        private bool _charging;
+        private PackedScene _missileScene;
         private int _reticleState = -1;   // -1 未初始化, 0 空瞄, 1 身体, 2 头部
         private MeshInstance3D _meleeBlade;
         private Vector3 _cameraOffset;
@@ -88,6 +96,7 @@ namespace CirnoSnowParty.Gameplay
                 _camera = GetTree().CurrentScene?.GetNodeOrNull<Camera3D>("Camera3D");
             }
             _snowballScene = GD.Load<PackedScene>("res://scenes/bullets/snowball.tscn");
+            _missileScene = GD.Load<PackedScene>("res://scenes/bullets/snowMissile.tscn");
 
             if (_camera != null)
             {
@@ -150,6 +159,16 @@ namespace CirnoSnowParty.Gameplay
         {
             _cooldown -= dt;
             _attackLock = Mathf.Max(0f, _attackLock - dt);
+
+            // 蓄力进度累积与准星环刷新
+            if (_charging)
+            {
+                _chargeTimer += dt;
+                if (_chargeRing != null)
+                {
+                    _chargeRing.Progress = Mathf.Clamp(_chargeTimer / Mathf.Max(ChargeTime, 0.05f), 0f, 1f);
+                }
+            }
             _meleeTimer = Mathf.Max(0f, _meleeTimer - dt);
             _skill1Timer = Mathf.Max(0f, _skill1Timer - dt);
             _skill2Timer = Mathf.Max(0f, _skill2Timer - dt);
@@ -188,6 +207,11 @@ namespace CirnoSnowParty.Gameplay
             var direction = new Vector3(input.X, 0f, input.Y);
             var attacking = _attackLock > 0f;
             var speed = (Input.IsActionPressed("sneak") ? SneakSpeed : MoveSpeed) * _speedScale;
+            if (_charging)
+            {
+                // 蓄力完成：彻底定身；蓄力中：大幅减速
+                speed *= _chargeTimer >= ChargeTime ? 0f : ChargeMoveSpeedScale;
+            }
             if (attacking)
             {
                 speed *= AttackMoveSpeedScale;
@@ -207,7 +231,7 @@ namespace CirnoSnowParty.Gameplay
                     Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 }
 
-                if (IsOnFloor() && _attackLock <= 0f)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Run");
                 }
@@ -216,11 +240,12 @@ namespace CirnoSnowParty.Gameplay
             {
                 var slowed = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(Vector3.Zero, MoveFriction * dt);
                 Velocity = new Vector3(slowed.X, Velocity.Y, slowed.Z);
-                if (IsOnFloor() && _attackLock <= 0f)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
                 }
             }
+
 
             // 潜行动画速度跟随实际移动速度；几乎静止时定格当前帧
             if (Input.IsActionPressed("sneak") && IsOnFloor() && _attackLock <= 0f && _anims != null)
@@ -249,6 +274,11 @@ namespace CirnoSnowParty.Gameplay
                 _rollTimer = 0f;
                 _rollRecovery = RollRecoveryTime;
                 _speedScale = RollRecoverySpeedScale;
+
+                if (_charging)
+                {
+                    PlayChargeAnim();   // 翻滚滚完继续蓄力
+                }
             }
 
             HandleVertical(dt);
@@ -271,6 +301,20 @@ namespace CirnoSnowParty.Gameplay
 
         private void HandleVertical(float dt)
         {
+            // 蓄力期间禁止跳跃与悬浮，只保留重力
+            if (_charging)
+            {
+                _hovering = false;
+                _hoverBlocked = true;
+                if (IsOnFloor())
+                {
+                    _jumpsUsed = 0;
+                }
+
+                Velocity += new Vector3(0f, -Gravity * dt, 0f);
+                return;
+            }
+
             var jumpPressed = Input.IsActionJustPressed("jump");
             var jumpHeld = Input.IsActionPressed("jump");
 
@@ -430,9 +474,14 @@ namespace CirnoSnowParty.Gameplay
 
         private void PollMouse()
         {
-            if (Input.IsMouseButtonPressed(MouseButton.Left) && _cooldown <= 0f)
+            var pressed = Input.IsMouseButtonPressed(MouseButton.Left);
+            if (pressed && !_charging && _cooldown <= 0f)
             {
-                Shoot();
+                StartCharge();
+            }
+            else if (!pressed && _charging)
+            {
+                ReleaseCharge();
             }
 
             if (Input.IsMouseButtonPressed(MouseButton.Right))
@@ -449,7 +498,112 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
-        private void Shoot()
+        private void StartCharge()
+        {
+            _charging = true;
+            _chargeTimer = 0f;
+
+            PlayChargeAnim();
+
+            if (_chargeRing == null && _reticle != null)
+            {
+                _chargeRing = new ChargeRing { Radius = 36f };
+                _reticle.GetParent().AddChild(_chargeRing);
+            }
+
+            if (_chargeRing != null)
+            {
+                _chargeRing.Visible = true;
+                _chargeRing.Progress = 0f;
+            }
+        }
+
+        /// <summary>播放蓄力循环动画（翻滚/受击后恢复用）。</summary>
+        private void PlayChargeAnim()
+        {
+            if (_anims == null || !_anims.HasAnimation("Charge"))
+            {
+                PlayClip("RangedAttack");
+                return;
+            }
+
+            var charge = _anims.GetAnimation("Charge");
+            if (charge != null)
+            {
+                charge.LoopMode = Animation.LoopModeEnum.Linear;
+            }
+
+            _currentClip = "Charge";
+            _anims.SpeedScale = 1f;
+            _anims.Play("Charge", ClipBlend);
+        }
+
+        private void ReleaseCharge()
+        {
+            _charging = false;
+            var ratio = Mathf.Clamp(_chargeTimer / Mathf.Max(ChargeTime, 0.05f), 0f, 1f);
+            var full = _chargeTimer >= ChargeTime;
+            _chargeTimer = 0f;
+
+            if (_chargeRing != null)
+            {
+                _chargeRing.Visible = false;
+                _chargeRing.Progress = 0f;
+            }
+
+            if (_anims != null)
+            {
+                _anims.SpeedScale = 1f;
+            }
+
+            if (full)
+            {
+                LaunchMissile();
+            }
+            else
+            {
+                Shoot(ratio);   // 未蓄满：按蓄力量放大与增伤
+            }
+        }
+
+        /// <summary>蓄力完成：发射雪导弹（直线加速 + 尾迹 + 爆炸范围伤害）。</summary>
+        private void LaunchMissile()
+        {
+            if (_missileScene == null || Mana < MissileManaCost)
+            {
+                Shoot();
+                return;
+            }
+
+            if (!BeginAction("missile", AttackLockTime))
+            {
+                return;
+            }
+
+            Mana -= MissileManaCost;
+            _cooldown = 0.45f;
+
+            var target = AimHitboxPoint() ?? GetAimPoint();
+            var origin = GlobalPosition + new Vector3(0f, 1.05f, 0f);
+            var dir = (target - origin).Normalized();
+            FaceTarget(dir);
+
+            var missile = _missileScene.Instantiate<Node3D>();
+            GetParent().AddChild(missile);
+            missile.GlobalPosition = origin + dir * 0.8f;
+
+            if (missile is SnowMissile shot)
+            {
+                shot.Direction = dir;
+            }
+
+            // 弹体朝向飞行方向，再在此基础上绕 Y 轴自旋
+            missile.Rotation = new Vector3(0f, Mathf.Atan2(dir.X, dir.Z), 0f);
+
+            PlayAttackAnim("RangedAttack", _rangedAnimLength);
+        }
+
+        private void Shoot(float chargeRatio = 0f)
         {
             if (_snowballScene == null) return;
 
@@ -481,6 +635,17 @@ namespace CirnoSnowParty.Gameplay
 
             if (ball is Snowball shot)
             {
+                var grow = Mathf.Lerp(1f, 2.2f, chargeRatio);          // 越蓄越大，更好命中
+                shot.Scale = Vector3.One * grow;
+
+                var baseDamage = weaponId switch
+                {
+                    "snowMissile" => 16f,
+                    "snowOfuda" => 22f,
+                    _ => 10f,
+                };
+                shot.Damage = Mathf.Min(baseDamage * (1f + 1.6f * chargeRatio), 36f);   // 不超过导弹 40
+
                 // 平抛：初速只有水平分量，竖直方向交给重力
                 shot.Velocity = dir * shot.Speed;    // 沿瞄准方向直线飞出（含高度差）
             }
@@ -719,6 +884,11 @@ namespace CirnoSnowParty.Gameplay
 
             _reticle.Position = GetViewport().GetMousePosition() - _reticle.Size / 2f;
 
+            if (_chargeRing != null)
+            {
+                _chargeRing.GlobalPosition = GetViewport().GetMousePosition() - _chargeRing.Size / 2f;
+            }
+
             var state = ReticleState();
             if (state != _reticleState)
             {
@@ -792,7 +962,7 @@ namespace CirnoSnowParty.Gameplay
         {
             var material = new StandardMaterial3D
             {
-                AlbedoTexture = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png"),
+                AlbedoTexture = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake_white.png"),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,

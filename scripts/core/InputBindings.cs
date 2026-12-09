@@ -83,6 +83,15 @@ namespace CirnoSnowParty.Core
             return Key.None;
         }
 
+        /// <summary>把所有动作恢复为默认键位并保存。</summary>
+        public static void ResetDefaults()
+        {
+            foreach (var (action, key, _) in Defaults)
+            {
+                SetBinding(action, key);
+            }
+        }
+
         public static string KeyName(Key key) => OS.GetKeycodeString(key);
     }
 }

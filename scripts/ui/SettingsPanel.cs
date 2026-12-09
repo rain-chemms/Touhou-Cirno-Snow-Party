@@ -29,6 +29,8 @@ namespace CirnoSnowParty.UI
         private HSlider _music;
         private HSlider _sfx;
         private Button _keyTab;
+        private BaseButton _listeningButton;
+        private string _listeningPrev;
         private Control _keyPage;
         private VBoxContainer _keyList;
         private string _listeningAction;
@@ -53,23 +55,24 @@ namespace CirnoSnowParty.UI
 
             BuildResolutionOptions();
             BuildKeyRows();
+            BuildResetKeyButton();
             BuildLocaleOptions();
             LoadCurrentValues();
-            ShowTab(true);
+            ShowPanel(0);
 
             if (_videoTab != null)
             {
-                _videoTab.Pressed += () => ShowTab(true);
+                _videoTab.Pressed += () => ShowPanel(0);
             }
 
             if (_audioTab != null)
             {
-                _audioTab.Pressed += () => ShowTab(false);
+                _audioTab.Pressed += () => ShowPanel(1);
             }
 
             if (_keyTab != null)
             {
-                _keyTab.Pressed += ShowKeys;
+                _keyTab.Pressed += () => ShowPanel(2);
             }
 
             if (_resolution != null)
@@ -142,7 +145,7 @@ namespace CirnoSnowParty.UI
         {
             if (_videoPage != null) _videoPage.Visible = false;
             if (_audioPage != null) _audioPage.Visible = false;
-            if (_keyPage != null) _keyPage.Visible = true;
+            if (_keyPage != null) _keyPage.Visible = false;
             if (_videoTab != null) _videoTab.Disabled = false;
             if (_audioTab != null) _audioTab.Disabled = false;
             if (_keyTab != null) _keyTab.Disabled = true;
@@ -155,20 +158,145 @@ namespace CirnoSnowParty.UI
 
             foreach (var (action, _, label) in CirnoSnowParty.Core.InputBindings.Defaults)
             {
-                var row = new HBoxContainer();
-                row.AddThemeConstantOverride("separation", 12);
-                var name = new Label { Text = label, CustomMinimumSize = new Vector2(200, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-                var button = new Button { Text = CirnoSnowParty.Core.InputBindings.KeyName(CirnoSnowParty.Core.InputBindings.GetBinding(action)), CustomMinimumSize = new Vector2(160, 44) };
+                var row = new HBoxContainer
+                {
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                };
+                row.AddThemeConstantOverride("separation", 24);
+
+                var nameLabel = new Label
+                {
+                    Text = label,
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                };
+                nameLabel.AddThemeFontSizeOverride("font_size", 26);
+
+                var button = new TextureButton
+                {
+                    Name = "Keycap_" + action,
+                    CustomMinimumSize = new Vector2(96, 96),
+                    IgnoreTextureSize = true,
+                    StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
+                    TextureNormal = LoadKeyIcon(action),
+                    TooltipText = "点击后按下新按键",
+                };
+
                 var captured = action;
                 button.Pressed += () =>
                 {
+                    // 上一个监听中的按钮恢复原键帽
+                    if (_listeningButton != null && IsInstanceValid(_listeningButton))
+                    {
+                        (_listeningButton as TextureButton)!.TextureNormal = string.IsNullOrEmpty(_listeningPrev)
+                            ? LoadIconByName("empty")
+                            : LoadKeyIcon(_listeningPrev);
+                    }
+
                     _listeningAction = captured;
-                    button.Text = "按键…";
+                    _listeningButton = button;
+                    _listeningPrev = captured;
+                    button.TextureNormal = LoadIconByName("waiting");
                 };
-                row.AddChild(name);
+
+                row.AddChild(nameLabel);
                 row.AddChild(button);
+                HookKeycap(button);
                 _keyList.AddChild(row);
             }
+        }
+
+        /// <summary>键位页底部的"恢复默认"按钮。</summary>
+        private void BuildResetKeyButton()
+        {
+            if (_keyPage is not VBoxContainer box || box.GetNodeOrNull<Button>("ResetKeysButton") != null)
+            {
+                return;
+            }
+
+            var reset = new Button
+            {
+                Name = "ResetKeysButton",
+                Text = "恢复默认",
+                CustomMinimumSize = new Vector2(0, 64),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            reset.AddThemeFontSizeOverride("font_size", 24);
+            reset.Pressed += () =>
+            {
+                CirnoSnowParty.Core.InputBindings.ResetDefaults();
+                BuildKeyRows();
+            };
+            HookPress(reset);
+            box.AddChild(reset);
+        }
+
+        /// <summary>键帽悬停/按下的缩放与亮度反馈（按下有"陷下去"的重压感）。</summary>
+        private void HookKeycap(BaseButton button)
+        {
+            button.Resized += () => button.PivotOffset = button.Size / 2f;
+
+            void Animate(Vector2 scale, Color tint, float duration, Tween.TransitionType trans)
+            {
+                button.PivotOffset = button.Size / 2f;
+                var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(trans).SetParallel(true);
+                tween.TweenProperty(button, "scale", scale, duration);
+                tween.TweenProperty(button, "modulate", tint, duration);
+            }
+
+            button.MouseEntered += () => Animate(new Vector2(1.08f, 1.08f), new Color(1.12f, 1.12f, 1.12f), 0.12f, Tween.TransitionType.Quad);
+            button.MouseExited += () => Animate(Vector2.One, Colors.White, 0.14f, Tween.TransitionType.Quad);
+            button.ButtonDown += () => Animate(new Vector2(0.9f, 0.9f), new Color(0.82f, 0.88f, 0.95f), 0.06f, Tween.TransitionType.Quad);
+            button.ButtonUp += () => Animate(new Vector2(1.04f, 1.04f), new Color(1.06f, 1.06f, 1.06f), 0.1f, Tween.TransitionType.Back);
+        }
+
+        /// <summary>按动作取当前绑定的键帽贴图。</summary>
+        private static Texture2D LoadKeyIcon(string action)
+        {
+            var key = CirnoSnowParty.Core.InputBindings.GetBinding(action);
+            var name = CirnoSnowParty.Core.InputBindings.KeyName(key);
+            return LoadIconByName(NormalizeKeyName(name));
+        }
+
+        private static Texture2D LoadIconByName(string name)
+        {
+            var path = $"res://gameAsset/textures/ui/keys/{name}.png";
+            if (ResourceLoader.Exists(path))
+            {
+                return GD.Load<Texture2D>(path);
+            }
+
+            return GD.Load<Texture2D>("res://gameAsset/textures/ui/keys/empty.png");
+        }
+
+        /// <summary>把 "Space" / "Left Shift" 之类的键名归一化成贴图文件名。</summary>
+        private static string NormalizeKeyName(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return "empty";
+            }
+
+            var s = raw.Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "");
+            s = s switch
+            {
+                "space" or " " => "space",
+                "shift" or "leftshift" or "rightshift" => "shift",
+                "ctrl" or "control" or "leftctrl" or "rightctrl" => "ctrl",
+                "alt" or "leftalt" or "rightalt" => "alt",
+                "esc" or "escape" => "escape",
+                "enter" or "return" or "kenter" => "enter",
+                "backspace" => "backspace",
+                "capslock" => "capslock",
+                "up" or "arrowup" => "up",
+                "down" or "arrowdown" => "down",
+                "left" or "arrowleft" => "left",
+                "right" or "arrowright" => "right",
+                "tab" => "tab",
+                _ => s,
+            };
+
+            return s;
         }
 
         public override void _Input(InputEvent @event)
@@ -180,14 +308,55 @@ namespace CirnoSnowParty.UI
 
             CirnoSnowParty.Core.InputBindings.SetBinding(_listeningAction, keyEvent.PhysicalKeycode);
             _listeningAction = null;
+            _listeningButton = null;
+            _listeningPrev = null;
             BuildKeyRows();
+            BuildResetKeyButton();
             GetViewport().SetInputAsHandled();
+        }
+
+        /// <summary>0=视频 1=音频 2=键位，其余页面隐藏。</summary>
+        private void ShowPanel(int index)
+        {
+            if (index == 2)
+            {
+                // 键位页：视频/音频都隐藏，避免音频页被一并显示
+                if (_videoPage != null) _videoPage.Visible = false;
+                if (_audioPage != null) _audioPage.Visible = false;
+            }
+            else
+            {
+                ShowTab(index == 0);
+            }
+
+            if (_keyPage == null) return;
+
+            if (index == 2)
+            {
+                _keyPage.Visible = true;
+                _keyPage.Modulate = new Color(1f, 1f, 1f, 0f);
+                CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad)
+                    .TweenProperty(_keyPage, "modulate:a", 1f, 0.2f);
+            }
+            else if (_keyPage.Visible)
+            {
+                _keyPage.Visible = false;
+                _keyPage.Modulate = Colors.White;
+            }
+
+            if (_keyTab != null) _keyTab.Disabled = index == 2;
         }
 
         private void ShowTab(bool video)
         {
             var incoming = video ? _videoPage : _audioPage;
             var outgoing = video ? _audioPage : _videoPage;
+
+            if (_keyPage != null && _keyPage.Visible)
+            {
+                _keyPage.Visible = false;
+                _keyPage.Modulate = Colors.White;
+            }
 
             if (incoming != null)
             {

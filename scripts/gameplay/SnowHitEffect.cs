@@ -37,7 +37,8 @@ namespace CirnoSnowParty.Gameplay
 
             if (GetNodeOrNull<AnimationPlayer>("AnimationPlayer") is { } player)
             {
-                player.Play("pop");
+                var gold = GetNodeOrNull<SnowEffectTint>("Tint")?.Gold ?? false;
+                player.Play(gold && player.HasAnimation("gold/pop_gold") ? "gold/pop_gold" : "pop");
             }
 
             foreach (var node in FindChildren("*", "GpuParticles3D", true, false))
