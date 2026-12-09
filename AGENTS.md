@@ -104,7 +104,59 @@ Start-Process -FilePath "$dir\gamedev-mcp-server.exe" -WorkingDirectory $dir -Wi
 
 `KeepConnected=true` 时插件会自动连上已启动的服务端，无需再点连接。
 
-## 4. 开发环境
+## 4. 武器（半阴阳玉）音效扩展约定
+
+> 所有与武器（半阴阳玉）相关的音效必须放在 `gameAsset/audios/sfx/weapon/` 下，按武器分子文件夹。
+
+### 4.1 目录结构
+
+```text
+gameAsset/audios/sfx/weapon/
+├── snowball/                     # 基础远程：雪球
+│   ├── snowball_throw.ogg
+│   ├── snowball_hit.ogg
+│   ├── snowball_special_missileThrow.ogg
+│   ├── snowball_special_missileBlast.ogg
+│   └── snowball_special_missileBoom.ogg
+├── snowMissile/                  # 基础远程：冰锥弹（示例，待补）
+├── snowOfuda/                    # 基础远程：雪符（示例，待补）
+├── snowSword/                    # 基础近战：雪剑（示例，待补）
+└── snowKnife/                    # 基础近战：冰刃（示例，待补）
+```
+
+**子文件夹名 = `GameState.RangedWeapon` / `GameState.MeleeWeapon` 的武器 id**（与 `gameAsset/textures/ui/hud/yinyang/{类别}_{名称}.png` 保持一致）。
+
+### 4.2 命名规范
+
+```text
+{武器id}_{动作}.ogg            # 普通动作
+{武器id}_special_{动作}.ogg    # 蓄力 / 必杀相关动作
+```
+
+| 动作名 | 含义 |
+| --- | --- |
+| `throw` | 非蓄力发射（普攻投射） |
+| `hit` | 弹体命中目标 |
+| `special_missileThrow` | 蓄力发射导弹 |
+| `special_missileBlast` | 导弹尾焰（只播一次，不循环） |
+| `special_missileBoom` | 导弹爆炸 |
+
+新增动作时沿用同样方式追加，**不要**把武器音效放到 `sfx/` 根目录或 `ui/` 里。
+
+### 4.3 播放约定
+
+- **常驻动作音**（投掷、发射）：在角色节点下建常驻 `AudioStreamPlayer3D` 复用；
+- **一次性世界音**（命中、爆炸）：在命中点临时建 `AudioStreamPlayer3D`，`Finished` 后 `QueueFree`，可在同一帧叠加多个；
+- 音量参考：命中 / 爆炸 `+4 dB`，投掷类 `+2 dB`，`UnitSize 6~10`、`MaxDistance 30~60`；
+- 所有武器音效均为**单次播放**，不要设置 `AudioStreamWav.LoopMode`。
+
+### 4.4 已接入清单
+
+| 武器 | 音效 | 接入位置 |
+| --- | --- | --- |
+| `snowball` | throw / hit / special_missileThrow / special_missileBlast / special_missileBoom | `PlayerController` / `Snowball` / `SnowMissile` |
+
+## 5. 开发环境
 
 - Godot：`D:\Godot\4.7.2\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`（.NET / mono 版）
 - 打开项目：
@@ -116,7 +168,7 @@ Start-Process -FilePath "$dir\gamedev-mcp-server.exe" -WorkingDirectory $dir -Wi
 - 构建 C#：`dotnet build TouhouCirnoSnowballFight.csproj`
 - 渲染后端：`mobile` + D3D12；物理：Jolt Physics；工程特性：`4.7 / C# / Mobile`。
 
-## 5. 当前进度
+## 6. 当前进度
 
 - [x] 目录骨架、C# 工程、Godot-MCP 接入（编辑器 ↔ DSH 已打通）
 - [ ] 策划案（`策划案/策划案文档.docx` 目前只有标题）

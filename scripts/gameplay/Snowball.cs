@@ -28,7 +28,7 @@ namespace CirnoSnowParty.Gameplay
 
             if (_age >= Lifetime)
             {
-                Die(false);
+                Die(false, false);   // 自然消散：不发声
                 return;
             }
 
@@ -76,6 +76,30 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
+        /// <summary>命中音效：一次性播放，播完自动回收。</summary>
+        private void PlayHitSfx()
+        {
+            var stream = GD.Load<AudioStream>("res://gameAsset/audios/sfx/weapon/snowball/snowball_hit.ogg");
+            if (stream == null)
+            {
+                return;
+            }
+
+            var player = new AudioStreamPlayer3D
+            {
+                Name = "HitSfx",
+                Bus = "SFX",
+                Stream = stream,
+                UnitSize = 6f,
+                MaxDistance = 32f,
+                VolumeDb = 10f + Mathf.LinearToDb(Mathf.Max(Scale.X, 0.5f)),   // 体积越大越响
+            };
+            GetParent().AddChild(player);
+            player.GlobalPosition = GlobalPosition;
+            player.Play();
+            player.Finished += () => { if (IsInstanceValid(player)) player.QueueFree(); };
+        }
+
         private static TrainingDummy FindDummy(Node node)
         {
             while (node != null)
@@ -92,7 +116,7 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>消失：生成特效 + 缩小淡出。</summary>
-        private void Die(bool headshot)
+        private void Die(bool headshot, bool withSound = true)
         {
             if (_dying)
             {
@@ -101,6 +125,12 @@ namespace CirnoSnowParty.Gameplay
 
             _dying = true;
             Velocity = Vector3.Zero;
+
+            if (withSound)
+            {
+                PlayHitSfx();   // 命中敌人 / 障碍物 / 落地都触发
+            }
+
             SpawnHitEffect(headshot);
 
             var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Back);

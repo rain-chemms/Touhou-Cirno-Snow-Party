@@ -22,14 +22,19 @@ namespace CirnoSnowParty.UI
         private Button _videoTab;
         private Button _audioTab;
         private OptionButton _resolution;
-        private CheckBox _vsync;
-        private CheckBox _fullscreen;
+        private ToggleSwitch _vsync;
+        private ToggleSwitch _fullscreen;
         private OptionButton _locale;
         private HSlider _master;
         private HSlider _music;
         private HSlider _sfx;
         private Button _keyTab;
         private BaseButton _listeningButton;
+        private AudioStreamPlayer _uiAudio;
+        private AudioStream _hoverSound;
+        private AudioStream _pressSound;
+        private const float HoverScale = 1.05f;          // 设置面板按钮只轻微放大，避免溢出面框
+        private const float HoverTiltDegrees = 1.2f;     // 倾斜幅度压小
         private string _listeningPrev;
         private Control _keyPage;
         private VBoxContainer _keyList;
@@ -37,13 +42,16 @@ namespace CirnoSnowParty.UI
 
         public override void _Ready()
         {
+            CirnoSnowParty.Core.AudioBusSetup.EnsureBuses();
+            CirnoSnowParty.Core.InputBindings.EnsureDefaults();
+
             _videoPage = GetNodeOrNull<Control>("%VideoPage");
             _audioPage = GetNodeOrNull<Control>("%AudioPage");
             _videoTab = GetNodeOrNull<Button>("%VideoTab");
             _audioTab = GetNodeOrNull<Button>("%AudioTab");
             _resolution = GetNodeOrNull<OptionButton>("%ResolutionOption");
-            _vsync = GetNodeOrNull<CheckBox>("%VsyncCheck");
-            _fullscreen = GetNodeOrNull<CheckBox>("%FullscreenCheck");
+            _vsync = ReplaceWithToggle("%VsyncCheck");
+            _fullscreen = ReplaceWithToggle("%FullscreenCheck");
             _locale = GetNodeOrNull<OptionButton>("%LocaleOption");
             _master = GetNodeOrNull<HSlider>("%MasterSlider");
             _music = GetNodeOrNull<HSlider>("%MusicSlider");
@@ -78,6 +86,7 @@ namespace CirnoSnowParty.UI
             if (_resolution != null)
             {
                 _resolution.ItemSelected += OnResolutionSelected;
+                _resolution.GetPopup().AboutToPopup += () => { };
             }
 
             if (_vsync != null)
@@ -95,10 +104,15 @@ namespace CirnoSnowParty.UI
                 _locale.ItemSelected += OnLocaleSelected;
             }
 
+            _hoverSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_hover.ogg");
+            _pressSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_press.ogg");
+
             HookPress(_videoTab);
             HookPress(_audioTab);
-            HookPress(_vsync);
-            HookPress(_fullscreen);
+            HookPress(_keyTab);
+            HookPress(_resolution);
+            HookPress(_locale);
+            HookPress(GetNodeOrNull<Control>("Panel/Content/BackButton"));   // Back 按钮
 
             if (_master != null)
             {
@@ -116,29 +130,119 @@ namespace CirnoSnowParty.UI
             }
         }
 
-        /// <summary>给按钮/勾选框加按下回弹动效（直接在脚本里做，避免改节点类型）。</summary>
+        /// <summary>把场景里的 CheckBox 换成只让图标可点的拨动开关。</summary>
+        private ToggleSwitch ReplaceWithToggle(string uniqueName)
+        {
+            var old = GetNodeOrNull<CheckBox>(uniqueName);
+            if (old == null)
+            {
+                return null;
+            }
+
+            var parent = old.GetParent();
+            var toggle = new ToggleSwitch
+            {
+                Name = old.Name + "Switch",
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,   // 各占半行
+            };
+
+            var text = old.Text;
+            var index = old.GetIndex();
+            var pressed = old.ButtonPressed;
+
+            parent.AddChild(toggle);
+            parent.MoveChild(toggle, index);
+            toggle.Text = text;
+            toggle.ButtonPressed = pressed;
+
+            old.QueueFree();
+            return toggle;
+        }
+
+        /// <summary>与主菜单一致的果冻动效：悬停放大 + 随机倾斜，按下回弹，配 UI 音效。</summary>
         private void HookPress(Control control)
         {
-            if (control == null)
+            if (control == null || control.HasMeta("_fxHooked"))
             {
                 return;
             }
 
-            control.PivotOffset = control.Size / 2f;
-            var baseScale = control.Scale;
+            control.SetMeta("_fxHooked", true);
 
-            void Play(Vector2 target)
+            var restScale = control.Scale;
+            var restRotation = control.RotationDegrees;
+            Tween scaleTween = null;
+            Tween tiltTween = null;
+
+            void SyncPivot()
             {
-                var tween = control.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
-                tween.TweenProperty(control, "scale", target, 0.1f);
+                control.PivotOffset = control.Size / 2f;
             }
 
-            if (control is BaseButton button)
+            SyncPivot();
+            control.Resized += SyncPivot;
+
+            void AnimateScale(Vector2 target, float duration, Tween.TransitionType trans)
             {
-                button.ButtonDown += () => Play(baseScale * 0.96f);
-                button.ButtonUp += () => Play(baseScale);
-                button.MouseExited += () => Play(baseScale);
+                SyncPivot();
+                scaleTween?.Kill();
+                scaleTween = control.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(trans);
+                scaleTween.TweenProperty(control, "scale", target, duration);
             }
+
+            void AnimateTilt(float target, float duration, Tween.TransitionType trans, float delay = 0f)
+            {
+                tiltTween?.Kill();
+                tiltTween = control.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(trans);
+                tiltTween.TweenProperty(control, "rotation_degrees", target, duration).SetDelay(delay);
+            }
+
+            if (control is not BaseButton button)
+            {
+                return;
+            }
+
+            button.MouseEntered += () =>
+            {
+                PlayUiSound(_hoverSound);
+                AnimateScale(restScale * HoverScale, 0.2f, Tween.TransitionType.Back);
+                var direction = GD.Randf() > 0.5f ? 1f : -1f;
+                AnimateTilt(restRotation + direction * HoverTiltDegrees, 0.1f, Tween.TransitionType.Back);
+            };
+
+            button.MouseExited += () =>
+            {
+                AnimateScale(restScale, 0.2f, Tween.TransitionType.Quad);
+                AnimateTilt(restRotation, 0.1f, Tween.TransitionType.Quad, 0.1f);
+            };
+
+            button.ButtonDown += () =>
+            {
+                PlayUiSound(_pressSound);
+                AnimateScale(restScale * 0.95f, 0.08f, Tween.TransitionType.Quad);
+            };
+
+            button.ButtonUp += () =>
+            {
+                AnimateScale(restScale * HoverScale, 0.15f, Tween.TransitionType.Quad);
+            };
+        }
+
+        private void PlayUiSound(AudioStream stream)
+        {
+            if (stream == null)
+            {
+                return;
+            }
+
+            if (_uiAudio == null)
+            {
+                _uiAudio = new AudioStreamPlayer { Bus = "SFX", VolumeDb = -6f };
+                AddChild(_uiAudio);
+            }
+
+            _uiAudio.Stream = stream;
+            _uiAudio.Play();
         }
 
         private void ShowKeys()
@@ -156,56 +260,92 @@ namespace CirnoSnowParty.UI
             if (_keyList == null) return;
             foreach (var child in _keyList.GetChildren()) child.QueueFree();
 
-            foreach (var (action, _, label) in CirnoSnowParty.Core.InputBindings.Defaults)
+            // 关闭键位列表的横向滚动
+            if (GetNodeOrNull<ScrollContainer>("Panel/Content/Pages/KeyPage/KeyScroll") is { } scroll)
             {
-                var row = new HBoxContainer
-                {
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                };
+                scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
+            }
+
+            var entries = CirnoSnowParty.Core.InputBindings.Defaults;
+            const int Columns = 2;
+
+            for (var i = 0; i < entries.Length; i += Columns)
+            {
+                var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 row.AddThemeConstantOverride("separation", 24);
 
-                var nameLabel = new Label
+                for (var c = 0; c < Columns; c++)
                 {
-                    Text = label,
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                };
-                nameLabel.AddThemeFontSizeOverride("font_size", 26);
-
-                var button = new TextureButton
-                {
-                    Name = "Keycap_" + action,
-                    CustomMinimumSize = new Vector2(96, 96),
-                    IgnoreTextureSize = true,
-                    StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
-                    TextureNormal = LoadKeyIcon(action),
-                    TooltipText = "点击后按下新按键",
-                };
-
-                var captured = action;
-                button.Pressed += () =>
-                {
-                    // 上一个监听中的按钮恢复原键帽
-                    if (_listeningButton != null && IsInstanceValid(_listeningButton))
+                    var index = i + c;
+                    if (index < entries.Length)
                     {
-                        (_listeningButton as TextureButton)!.TextureNormal = string.IsNullOrEmpty(_listeningPrev)
-                            ? LoadIconByName("empty")
-                            : LoadKeyIcon(_listeningPrev);
+                        row.AddChild(BuildKeyEntry(entries[index].action, entries[index].label));
                     }
+                    else
+                    {
+                        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+                    }
+                }
 
-                    _listeningAction = captured;
-                    _listeningButton = button;
-                    _listeningPrev = captured;
-                    button.TextureNormal = LoadIconByName("waiting");
-                };
-
-                row.AddChild(nameLabel);
-                row.AddChild(button);
-                HookKeycap(button);
                 _keyList.AddChild(row);
             }
         }
 
+        /// <summary>单个「名称 + 键帽」条目，内部居中。</summary>
+        private Control BuildKeyEntry(string action, string label)
+        {
+            var entry = new HBoxContainer
+            {
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            entry.AddThemeConstantOverride("separation", 14);
+
+            var nameLabel = new Label
+            {
+                Text = label,
+                CustomMinimumSize = new Vector2(150, 0),
+                SizeFlagsHorizontal = SizeFlags.ShrinkBegin | SizeFlags.ShrinkCenter,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            nameLabel.AddThemeFontSizeOverride("font_size", 20);
+
+            var button = new TextureButton
+            {
+                Name = "Keycap_" + action,
+                CustomMinimumSize = new Vector2(64, 64),
+                IgnoreTextureSize = true,
+                StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
+                TextureNormal = LoadKeyIcon(action),
+                TooltipText = "点击后按下新按键",
+            };
+
+            button.Pressed += () =>
+            {
+                // 上一个监听中的按钮恢复原键帽
+                if (_listeningButton != null && IsInstanceValid(_listeningButton))
+                {
+                    (_listeningButton as TextureButton)!.TextureNormal = string.IsNullOrEmpty(_listeningPrev)
+                        ? LoadIconByName("empty")
+                        : LoadKeyIcon(_listeningPrev);
+                }
+
+                _listeningAction = action;
+                _listeningButton = button;
+                _listeningPrev = action;
+                button.TextureNormal = LoadIconByName("waiting");
+            };
+
+            // 名称固定在左侧，剩余空间里把键帽居中
+            entry.AddChild(nameLabel);
+            entry.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            entry.AddChild(button);
+            entry.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            HookKeycap(button);
+            return entry;
+        }
+
+        /// <summary>按动作取当前绑定的键帽贴图。</summary>
         /// <summary>键位页底部的"恢复默认"按钮。</summary>
         private void BuildResetKeyButton()
         {
@@ -231,7 +371,7 @@ namespace CirnoSnowParty.UI
             box.AddChild(reset);
         }
 
-        /// <summary>键帽悬停/按下的缩放与亮度反馈（按下有"陷下去"的重压感）。</summary>
+        /// <summary>键帽悬停/按下的缩放与亮度反馈。</summary>
         private void HookKeycap(BaseButton button)
         {
             button.Resized += () => button.PivotOffset = button.Size / 2f;
@@ -250,7 +390,6 @@ namespace CirnoSnowParty.UI
             button.ButtonUp += () => Animate(new Vector2(1.04f, 1.04f), new Color(1.06f, 1.06f, 1.06f), 0.1f, Tween.TransitionType.Back);
         }
 
-        /// <summary>按动作取当前绑定的键帽贴图。</summary>
         private static Texture2D LoadKeyIcon(string action)
         {
             var key = CirnoSnowParty.Core.InputBindings.GetBinding(action);
@@ -344,6 +483,9 @@ namespace CirnoSnowParty.UI
                 _keyPage.Modulate = Colors.White;
             }
 
+            // 三个 Tab 的禁用状态统一在这里设定，避免上一个被选中的 Tab 一直不可点
+            if (_videoTab != null) _videoTab.Disabled = index == 0;
+            if (_audioTab != null) _audioTab.Disabled = index == 1;
             if (_keyTab != null) _keyTab.Disabled = index == 2;
         }
 
@@ -457,10 +599,15 @@ namespace CirnoSnowParty.UI
                 _locale.Selected = System.Array.IndexOf(LocaleCodes, LocaleManager.Current);
             }
 
+            _hoverSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_hover.ogg");
+            _pressSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_press.ogg");
+
             HookPress(_videoTab);
             HookPress(_audioTab);
-            HookPress(_vsync);
-            HookPress(_fullscreen);
+            HookPress(_keyTab);
+            HookPress(_resolution);
+            HookPress(_locale);
+            HookPress(GetNodeOrNull<Control>("Panel/Content/BackButton"));   // Back 按钮
 
             if (_master != null)
             {

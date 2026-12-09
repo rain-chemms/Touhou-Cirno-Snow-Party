@@ -15,8 +15,13 @@ run/main_scene="res://scenes/ui/screens/mainMenu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Mobile")
 config/icon="res://icon.svg"
 
+[audio]
+
+default_bus_layout="res://default_bus_layout.tres"
+
 [autoload]
 
+SceneTransition="*res://scripts/core/SceneTransition.cs"
 GameState="*res://scripts/core/GameState.cs"
 
 [display]

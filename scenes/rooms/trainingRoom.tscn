@@ -1,6 +1,7 @@
 [gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/TrainingRoom.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/screens/pauseMenu.tscn" id="8_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/battleHud.tscn" id="2_hud"]
 [ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="3_theme"]
 [ext_resource type="PackedScene" path="res://scenes/characters/cirno.tscn" id="4_cirno"]
@@ -132,6 +133,8 @@ position = Vector3(-2, 0, 6)
 
 [node name="ColShape" type="CollisionShape3D" parent="Prop5/PropCol"]
 shape = SubResource("Sph_small")
+
+[node name="PauseMenu" parent="." instance=ExtResource("8_pause")]
 
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
 

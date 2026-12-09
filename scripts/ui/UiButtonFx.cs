@@ -41,7 +41,7 @@ namespace CirnoSnowParty.UI
 
             _hoverSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_hover.ogg");
             _pressSound = GD.Load<AudioStream>("res://gameAsset/audios/ui/ui_press.ogg");
-            _audio = new AudioStreamPlayer { Bus = "Master", VolumeDb = -6f };
+            _audio = new AudioStreamPlayer { Bus = "SFX", VolumeDb = -6f };
             AddChild(_audio);
         }
 

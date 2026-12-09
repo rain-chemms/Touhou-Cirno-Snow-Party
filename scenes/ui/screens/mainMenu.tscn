@@ -15,10 +15,10 @@
 [ext_resource type="Texture2D" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
 [ext_resource type="Script" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
 [ext_resource type="Script" path="res://scripts/ui/SliderFx.cs" id="sf"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbox_on.png" id="cb1"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbox_off.png" id="cb2"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbox_on_hover.png" id="cb3"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbox_off_hover.png" id="cb4"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on.png" id="cb1"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off.png" id="cb2"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on_hover.png" id="cb3"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off_hover.png" id="cb4"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
 
@@ -314,25 +314,16 @@ unique_name_in_owner = true
 layout_mode = 0
 offset_right = 596.0
 offset_bottom = 420.0
-theme_override_constants/separation = 28
+theme_override_constants/separation = 72
+alignment = 1
 
-[node name="ResolutionRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="ToggleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 0
 
-[node name="ResolutionLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
-custom_minimum_size = Vector2(220, 0)
-layout_mode = 2
-size_flags_vertical = 4
-text = "UI_SETTINGS_RESOLUTION"
-
-[node name="ResolutionOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
-script = ExtResource("ob")
-unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 48)
-layout_mode = 2
-
-[node name="VsyncCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="VsyncCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow"]
+theme_override_constants/icon_max_width = 56
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxEmpty_check")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_check")
@@ -346,7 +337,9 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "UI_SETTINGS_VSYNC"
 
-[node name="FullscreenCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="FullscreenCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow"]
+theme_override_constants/icon_max_width = 56
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxEmpty_check")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_check")
@@ -360,9 +353,27 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "UI_SETTINGS_FULLSCREEN"
 
+[node name="ResolutionRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="ResolutionLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_vertical = 4
+text = "UI_SETTINGS_RESOLUTION"
+
+[node name="ResolutionOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
+script = ExtResource("ob")
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 48)
+layout_mode = 2
+
 [node name="LocaleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
 layout_mode = 2
 theme_override_constants/separation = 14
+alignment = 1
 
 [node name="LocaleLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/LocaleRow"]
 custom_minimum_size = Vector2(220, 0)
@@ -483,44 +494,21 @@ offset_right = 1920.0
 offset_bottom = 1080.0
 color = Color(0.058824, 0.109804, 0.168627, 0.55)
 
-[node name="Panel" type="PanelContainer" parent="ModeLayer"]
+[node name="CardRow" type="HBoxContainer" parent="ModeLayer"]
 layout_mode = 0
-offset_left = 660.0
+offset_left = 100.0
 offset_top = 300.0
-offset_right = 1260.0
-offset_bottom = 800.0
-theme_type_variation = &"DialogPanel"
+offset_right = 1820.0
+offset_bottom = 860.0
+theme_override_constants/separation = 28
+alignment = 1
 
-[node name="Content" type="VBoxContainer" parent="ModeLayer/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="ModeTitle" type="Label" parent="ModeLayer/Panel/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
-theme_override_font_sizes/font_size = 36
-text = "选择模式"
-
-[node name="TrainingButton" type="Button" parent="ModeLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 90)
-layout_mode = 2
-text = "训练室模式"
-
-[node name="HostButton" type="Button" parent="ModeLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 90)
-layout_mode = 2
-disabled = true
-text = "创建多人房间（待开发）"
-
-[node name="JoinButton" type="Button" parent="ModeLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 90)
-layout_mode = 2
-disabled = true
-text = "加入多人房间（待开发）"
-
-[node name="ModeBack" type="Button" parent="ModeLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 56)
-layout_mode = 2
+[node name="ModeBack" type="Button" parent="ModeLayer"]
+layout_mode = 0
+offset_left = 1580.0
+offset_top = 920.0
+offset_right = 1860.0
+offset_bottom = 1000.0
 text = "UI_BACK"
 
 [node name="WeaponLayer" type="Control" parent="."]
@@ -586,8 +574,8 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 [connection signal="pressed" from="SettingsLayer/Panel/Content/LanguageRow/NextButton" to="." method="OnNextLanguage"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
 
-[connection signal="pressed" from="ModeLayer/Panel/Content/TrainingButton" to="." method="OnTrainingPressed"]
-[connection signal="pressed" from="ModeLayer/Panel/Content/ModeBack" to="." method="OnModeBack"]
+
+[connection signal="pressed" from="ModeLayer/ModeBack" to="." method="OnModeBack"]
 
 [connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]
 

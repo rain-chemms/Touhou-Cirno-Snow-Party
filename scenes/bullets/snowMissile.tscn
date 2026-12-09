@@ -2,17 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d0ddmhgf6ncm" path="res://scripts/gameplay/SnowMissile.cs" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://ddfyghm8d4vij" path="res://gameAsset/models/bullet/snowMissile/snowMissile.gltf" id="2_model"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/icons/icon_snowflake_white.png" id="3_snow"]
-
-[sub_resource type="StandardMaterial3D" id="mat_glow"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.7, 0.92, 1, 0.55)
-
-[sub_resource type="SphereMesh" id="sphere_glow"]
-material = SubResource("mat_glow")
-radius = 0.22
-height = 0.44
+[ext_resource type="Texture2D" uid="uid://dbh8b646g4bou" path="res://gameAsset/textures/ui/icons/icon_snowflake_white.png" id="3_snow"]
 
 [sub_resource type="StandardMaterial3D" id="mat_trail"]
 transparency = 1
@@ -34,8 +24,12 @@ script = ExtResource("1_script")
 
 [node name="Model" parent="." unique_id=838688842 instance=ExtResource("2_model")]
 
-[node name="Glow" type="MeshInstance3D" parent="." unique_id=17613637]
-mesh = SubResource("sphere_glow")
+[node name="NoseLight" type="OmniLight3D" parent="." unique_id=1266890122]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.22679389)
+light_color = Color(0.72, 0.92, 1, 1)
+light_energy = 0.7
+omni_range = 1.6
+omni_attenuation = 1.4
 
 [node name="Trail" type="CPUParticles3D" parent="." unique_id=2034238906]
 amount = 26

@@ -1,0 +1,79 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/PauseMenu.cs" id="pm"]
+[ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="th"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_curve"]
+texture = ExtResource("curveTex")
+texture_margin_left = 186.0
+texture_margin_top = 24.0
+texture_margin_right = 20.0
+texture_margin_bottom = 24.0
+content_margin_left = 202.0
+content_margin_top = 30.0
+content_margin_right = 44.0
+content_margin_bottom = 30.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dim"]
+bg_color = Color(0.03, 0.1, 0.18, 1)
+
+[node name="pauseMenu" type="CanvasLayer"]
+layer = 20
+script = ExtResource("pm")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("th")
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.12, 0.2, 1)
+mouse_filter = 0
+
+[node name="Panel" type="PanelContainer" parent="Root"]
+layout_mode = 0
+offset_left = 1320.0
+offset_top = 0.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
+
+[node name="Content" type="VBoxContainer" parent="Root/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Root/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
+theme_override_font_sizes/font_size = 40
+text = "有点累了…"
+
+[node name="Options" type="VBoxContainer" parent="Root/Panel/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Root/Panel/Content/Options"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+text = "继续"
+
+[node name="MainMenuButton" type="Button" parent="Root/Panel/Content/Options"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+text = "返回主菜单"
+
+[connection signal="pressed" from="Root/Panel/Content/Options/ContinueButton" to="." method="OnContinuePressed"]
+[connection signal="pressed" from="Root/Panel/Content/Options/MainMenuButton" to="." method="OnMainMenuPressed"]

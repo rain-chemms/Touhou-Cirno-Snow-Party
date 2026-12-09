@@ -142,11 +142,36 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
+            PlayBoomSfx();
             SpawnBlastSphere();
             SpawnBurstParticles();
             SpawnExplosionVfx();
             DetachTrail();
             QueueFree();
+        }
+
+        /// <summary>爆炸音效：一次性播放。</summary>
+        private void PlayBoomSfx()
+        {
+            var stream = GD.Load<AudioStream>("res://gameAsset/audios/sfx/weapon/snowball/snowball_special_missileBoom.ogg");
+            if (stream == null)
+            {
+                return;
+            }
+
+            var player = new AudioStreamPlayer3D
+            {
+                Name = "BoomSfx",
+                Bus = "SFX",
+                Stream = stream,
+                UnitSize = 10f,
+                MaxDistance = 60f,
+                VolumeDb = 4f,
+            };
+            GetParent().AddChild(player);
+            player.GlobalPosition = GlobalPosition;
+            player.Play();
+            player.Finished += () => { if (IsInstanceValid(player)) player.QueueFree(); };
         }
 
         /// <summary>用一个快速膨胀并淡出的球体直观显示球形伤害范围。</summary>

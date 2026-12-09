@@ -9,6 +9,9 @@ namespace CirnoSnowParty.UI
     /// </summary>
     public partial class MainMenu : Control
     {
+        // 面板完全移出屏幕所需的横向位移（面板宽约 800）
+        private const float ClosedOffsetX = 880f;
+
         private enum Screen
         {
             Menu,
@@ -50,6 +53,9 @@ namespace CirnoSnowParty.UI
             _settingsLayer = GetNodeOrNull<Control>("SettingsLayer");
 
             ApplyLayers();
+            HookAllButtons(GetNodeOrNull<Control>("SelectLayer"));
+            HookAllButtons(GetNodeOrNull<Control>("WeaponLayer"));
+            HookAllButtons(GetNodeOrNull<Control>("ModeLayer"));
             RefreshYin();
             ApplyCameraPose(CameraPoseFor(Screen.Menu));
             StartDrift();
@@ -77,6 +83,99 @@ namespace CirnoSnowParty.UI
         public void OnStartPressed()
         {
             GoTo(Screen.Select);
+        }
+
+        /// <summary>为面板内所有按钮挂上主菜单同款果冻动效（含音效）。</summary>
+        private void HookAllButtons(Control root)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            foreach (var node in root.FindChildren("*", "BaseButton", true, false))
+            {
+                if (node is BaseButton button)
+                {
+                    HookMenuButton(button);
+                }
+            }
+        }
+
+        private void HookMenuButton(BaseButton button)
+        {
+            if (button.HasMeta("_menuFx"))
+            {
+                return;
+            }
+
+            button.SetMeta("_menuFx", true);
+
+            var restScale = button.Scale;
+            var restRotation = button.RotationDegrees;
+            Tween scaleTween = null;
+            Tween tiltTween = null;
+
+            void SyncPivot() => button.PivotOffset = button.Size / 2f;
+            SyncPivot();
+            button.Resized += SyncPivot;
+
+            void Scale(Vector2 target, float duration, Tween.TransitionType trans)
+            {
+                SyncPivot();
+                scaleTween?.Kill();
+                scaleTween = button.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(trans);
+                scaleTween.TweenProperty(button, "scale", target, duration);
+            }
+
+            void Tilt(float target, float duration, float delay = 0f)
+            {
+                tiltTween?.Kill();
+                tiltTween = button.CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+                tiltTween.TweenProperty(button, "rotation_degrees", target, duration).SetDelay(delay);
+            }
+
+            button.MouseEntered += () =>
+            {
+                PlayMenuSound("res://gameAsset/audios/ui/ui_hover.ogg");
+                Scale(restScale * 1.2f, 0.2f, Tween.TransitionType.Back);
+                var dir = GD.Randf() > 0.5f ? 1f : -1f;
+                Tilt(restRotation + dir * 5f, 0.1f);
+            };
+
+            button.MouseExited += () =>
+            {
+                Scale(restScale, 0.2f, Tween.TransitionType.Quad);
+                Tilt(restRotation, 0.1f, 0.1f);
+            };
+
+            button.ButtonDown += () =>
+            {
+                PlayMenuSound("res://gameAsset/audios/ui/ui_press.ogg");
+                Scale(restScale * 0.95f, 0.08f, Tween.TransitionType.Quad);
+            };
+
+            button.ButtonUp += () => Scale(restScale * 1.2f, 0.15f, Tween.TransitionType.Back);
+        }
+
+        private AudioStreamPlayer _menuAudio;
+
+        private void PlayMenuSound(string path)
+        {
+            var stream = GD.Load<AudioStream>(path);
+            if (stream == null)
+            {
+                return;
+            }
+
+            if (_menuAudio == null)
+            {
+                _menuAudio = new AudioStreamPlayer { Bus = "SFX", VolumeDb = -6f };
+                AddChild(_menuAudio);
+            }
+
+            _menuAudio.Stream = stream;
+            _menuAudio.Play();
         }
 
         public void OnBackPressed()
@@ -128,26 +227,253 @@ namespace CirnoSnowParty.UI
         }
 
         /// <summary>点击出发：弹出三选一模式面板。</summary>
+        private static readonly (string id, string title, string desc, bool enabled)[] Modes =
+        {
+            ("training", "训练室", "熟悉手感与武器的地方。\n自由练习投掷、近战与蓄力。", true),
+            ("knockout", "团队击晕赛", "分组对抗，把对手全部击晕即可获胜。\n讲究配合与集火时机。", false),
+            ("ffa", "雪球乱斗", "各自为战的无差别雪球混战。\n站到最后的就是最强妖精。", false),
+            ("capture", "据点雪仗", "争夺雪地上的据点，占领并守住它。\n推进与防守同样重要。", false),
+        };
+
+        private bool _modeCardsBuilt;
+        private bool _modeAnimating;
+
+        /// <summary>点"出发"：收起角色面板，从底部依次弹出模式卡片。</summary>
         public void OnGoPressed()
         {
+            if (_modeAnimating)
+            {
+                return;
+            }
+
             var modeLayer = GetNodeOrNull<Control>("ModeLayer");
             if (modeLayer == null)
             {
                 return;
             }
 
+            _modeAnimating = true;
+            SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), false, 0.28f);
+
             modeLayer.Visible = true;
-            modeLayer.Modulate = new Color(1f, 1f, 1f, 0f);
-            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-            tween.TweenProperty(modeLayer, "modulate:a", 1f, 0.2f);
+            var dim = modeLayer.GetNodeOrNull<Control>("Dim");
+            if (dim != null)
+            {
+                dim.Modulate = new Color(1f, 1f, 1f, 0f);
+                CreateTween().TweenProperty(dim, "modulate:a", 1f, 0.25f);
+            }
+
+            EnsureModeCards();
+            AnimateCards(true);
         }
 
+        /// <summary>模式面板返回：卡片依次收起，再弹出角色面板。</summary>
         public void OnModeBack()
         {
+            if (_modeAnimating)
+            {
+                return;
+            }
+
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer == null)
+            {
+                return;
+            }
+
+            _modeAnimating = true;
+            SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), true, 0.32f);   // 立即弹出角色面板
+            AnimateCards(false);
+        }
+
+        private void EnsureModeCards()
+        {
+            if (_modeCardsBuilt)
+            {
+                return;
+            }
+
+            var row = GetNodeOrNull<HBoxContainer>("ModeLayer/CardRow");
+            if (row == null)
+            {
+                return;
+            }
+
+            foreach (var (id, title, desc, enabled) in Modes)
+            {
+                // wrapper 固定尺寸、由 HBox 排版；卡片在 wrapper 内部做纵向动画，横向永不变
+                var wrapper = new Control
+                {
+                    Name = "Slot_" + id,
+                    CustomMinimumSize = new Vector2(300, 520),
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                };
+
+                var card = new Button
+                {
+                    Name = "Mode_" + id,
+                    Disabled = !enabled,
+                    ClipContents = true,
+                    CustomMinimumSize = new Vector2(300, 520),
+                };
+
+                var box = new VBoxContainer
+                {
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                    Alignment = BoxContainer.AlignmentMode.Center,
+                };
+                box.Position = new Vector2(24, 28);
+                box.Size = new Vector2(252, 464);
+                box.AddThemeConstantOverride("separation", 18);
+
+                var titleLabel = new Label
+                {
+                    Text = title,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                };
+                titleLabel.AddThemeFontSizeOverride("font_size", 30);
+
+                var descLabel = new Label
+                {
+                    Text = desc,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                };
+                descLabel.AddThemeFontSizeOverride("font_size", 18);
+
+                box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12), MouseFilter = Control.MouseFilterEnum.Ignore });
+                box.AddChild(titleLabel);
+                box.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+                box.AddChild(descLabel);
+                card.AddChild(box);
+
+                var modeId = id;
+                card.Pressed += () => OnModeChosen(modeId);
+                HookMenuButton(card);
+
+                wrapper.AddChild(card);
+                card.Size = new Vector2(300, 520);
+                card.Position = Vector2.Zero;
+                row.AddChild(wrapper);
+            }
+
+            _modeCardsBuilt = true;
+        }
+
+        /// <summary>卡片从屏幕底部依次弹出（左→右），返回时依次收起；只改纵向位置。</summary>
+        private void AnimateCards(bool show)
+        {
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            var row = GetNodeOrNull<HBoxContainer>("ModeLayer/CardRow");
+            if (row == null || modeLayer == null)
+            {
+                _modeAnimating = false;
+                return;
+            }
+
+            var cards = new System.Collections.Generic.List<Control>();
+            foreach (var slot in row.GetChildren())
+            {
+                if (slot is Control wrapper)
+                {
+                    foreach (var child in wrapper.GetChildren())
+                    {
+                        if (child is Control card)
+                        {
+                            cards.Add(card);
+                        }
+                    }
+                }
+            }
+
+            if (cards.Count == 0)
+            {
+                _modeAnimating = false;
+                return;
+            }
+
+            const float step = 0.09f;
+            const float duration = 0.42f;
+            const float fallDistance = 900f;   // 从屏幕底部之外升起
+
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var card = cards[i];
+                var delay = show ? i * step : (cards.Count - 1 - i) * step;
+
+                card.Modulate = new Color(1f, 1f, 1f, show ? 0f : 1f);
+                card.Position = new Vector2(0f, show ? fallDistance : 0f);   // 横向恒为 0
+
+                var tween = CreateTween().SetEase(Tween.EaseType.Out)
+                    .SetTrans(show ? Tween.TransitionType.Quint : Tween.TransitionType.Quad)
+                    .SetParallel(true);
+
+                if (delay > 0f)
+                {
+                    tween.Pause();
+                    var lead = CreateTween();
+                    lead.TweenInterval(delay);
+                    lead.TweenCallback(Callable.From(() => tween.Play()));
+                }
+
+                tween.TweenProperty(card, "position:y", show ? 0f : fallDistance, duration);
+                tween.TweenProperty(card, "modulate:a", show ? 1f : 0f, duration * 0.75f);
+            }
+
+            var back = modeLayer.GetNodeOrNull<Control>("ModeBack");
+            if (back != null)
+            {
+                back.Modulate = new Color(1f, 1f, 1f, show ? 0f : 1f);
+                CreateTween().TweenProperty(back, "modulate:a", show ? 1f : 0f, 0.25f);
+            }
+
+            var dim = modeLayer.GetNodeOrNull<Control>("Dim");
+            if (dim != null)
+            {
+                CreateTween().TweenProperty(dim, "modulate:a", show ? 1f : 0f, 0.3f);
+            }
+
+            var finish = CreateTween();
+            finish.TweenInterval(cards.Count * step + duration);
+            finish.TweenCallback(Callable.From(() =>
+            {
+                _modeAnimating = false;
+
+                if (!show)
+                {
+                    foreach (var card in cards)
+                    {
+                        card.Position = Vector2.Zero;   // 复位，下次从同一位置开始
+                    }
+
+                    modeLayer.Visible = false;
+                }
+            }));
+        }
+
+
+        private void OnModeChosen(string id)
+        {
+            if (id == "training")
+            {
+                OnTrainingPressed();
+                return;
+            }
+
+            // 其它模式待开发：给一点反馈即可
             var modeLayer = GetNodeOrNull<Control>("ModeLayer");
             if (modeLayer != null)
             {
-                modeLayer.Visible = false;
+                var card = modeLayer.GetNodeOrNull<Control>("CardRow/Mode_" + id);
+                if (card != null)
+                {
+                    var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+                    tween.TweenProperty(card, "position:x", card.Position.X + 8f, 0.06f);
+                    tween.TweenProperty(card, "position:x", card.Position.X - 8f, 0.06f);
+                    tween.TweenProperty(card, "position:x", card.Position.X, 0.06f);
+                }
             }
         }
 
@@ -159,7 +485,15 @@ namespace CirnoSnowParty.UI
                 CirnoSnowParty.Core.GameState.Instance.Mode = "training";
             }
 
-            CirnoSnowParty.Core.GameState.GoTo("res://scenes/rooms/trainingRoom.tscn");
+            // 进入训练室前播放雪覆盖转场
+            var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+            if (transition == null)
+            {
+                transition = new CirnoSnowParty.Core.SceneTransition();
+                GetTree().Root.AddChild(transition);
+            }
+
+            transition.Play("res://scenes/rooms/trainingRoom.tscn");
         }
 
         private static readonly (string id, string label, string texture)[] RangedWeapons =
@@ -237,7 +571,7 @@ namespace CirnoSnowParty.UI
             var panel = layer.GetNodeOrNull<Control>("Panel");
             if (panel != null)
             {
-                panel.Position = PanelHome + new Vector2(520f, 0f);
+                panel.Position = PanelHome + new Vector2(ClosedOffsetX, 0f);
                 CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quint)
                     .TweenProperty(panel, "position", PanelHome, 0.45f);
             }
@@ -345,7 +679,10 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
-            var target = show ? PanelHome : PanelHome + new Vector2(520f, 0f);
+            // 收起时要完全移出屏幕：位移量 = 面板宽度 + 余量
+            var slideOut = new Vector2(panel.Size.X + 80f, 0f);
+            var target = show ? PanelHome : PanelHome + slideOut;
+
             var tween = CreateTween().SetEase(show ? Tween.EaseType.Out : Tween.EaseType.In)
                 .SetTrans(show ? Tween.TransitionType.Quint : Tween.TransitionType.Cubic);
             tween.TweenProperty(panel, "position", target, duration);
@@ -362,14 +699,14 @@ namespace CirnoSnowParty.UI
 
             if (target == Screen.Select)
             {
-                panel.Position = PanelHome + new Vector2(520f, 0f);   // 每次从同一位置开始
+                panel.Position = PanelHome + new Vector2(ClosedOffsetX, 0f);   // 每次从同一位置开始
                 var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quint);
                 tween.TweenProperty(panel, "position", PanelHome, 0.5f);
             }
             else
             {
                 var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Cubic);
-                tween.TweenProperty(panel, "position", PanelHome + new Vector2(520f, 0f), 0.35f);
+                tween.TweenProperty(panel, "position", PanelHome + new Vector2(ClosedOffsetX, 0f), 0.35f);
             }
         }
 
@@ -417,7 +754,7 @@ namespace CirnoSnowParty.UI
             var drawer = _selectLayer?.GetNodeOrNull<Control>("Panel");
             if (drawer != null && _screen == Screen.Menu)
             {
-                drawer.Position = PanelHome + new Vector2(520f, 0f);   // 收起状态归位
+                drawer.Position = PanelHome + new Vector2(ClosedOffsetX, 0f);   // 收起状态归位
             }
             SetInteractive(true);
 

@@ -25,8 +25,16 @@ namespace CirnoSnowParty.Core
         private const string ConfigPath = "user://keys.cfg";
         private const string Section = "keys";
 
+        private static bool _initialised;
+
         public static void EnsureDefaults()
         {
+            if (_initialised)
+            {
+                return;
+            }
+
+            _initialised = true;
             foreach (var (action, key, _) in Defaults)
             {
                 if (!InputMap.HasAction(action))
@@ -72,6 +80,7 @@ namespace CirnoSnowParty.Core
 
         public static Key GetBinding(string action)
         {
+            EnsureDefaults();   // 主菜单打开设置时也要能拿到已保存的键位
             foreach (var evt in InputMap.ActionGetEvents(action))
             {
                 if (evt is InputEventKey keyEvent)
