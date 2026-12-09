@@ -588,10 +588,24 @@ namespace CirnoSnowParty.Gameplay
 
             if (hit.Count > 0 && hit["collider"].As<GodotObject>() is Hitbox box)
             {
-                return box.GlobalPosition;     // 返回该部位中心
+                return HitboxCenter(box);
             }
 
             return null;
+        }
+
+        /// <summary>受击盒的真实几何中心：Hitbox 节点只是容器，形状在其 CollisionShape3D 子节点上。</summary>
+        private static Vector3 HitboxCenter(Hitbox box)
+        {
+            foreach (var child in box.GetChildren())
+            {
+                if (child is CollisionShape3D shape)
+                {
+                    return shape.GlobalPosition;
+                }
+            }
+
+            return box.GlobalPosition;
         }
 
         private Vector3 GetAimPoint()

@@ -37,13 +37,10 @@ namespace CirnoSnowParty.Gameplay
                 Velocity = -GlobalTransform.Basis.Z * Speed;
             }
 
+            // 前段直线飞行：不施加重力，但保留竖直速度（保证沿瞄准方向直线飞）
             if (_travelled >= StraightDistance)
             {
                 Velocity += new Vector3(0f, -Gravity * dt, 0f);
-            }
-            else
-            {
-                Velocity = new Vector3(Velocity.X, 0f, Velocity.Z);
             }
 
             var next = GlobalPosition + Velocity * dt;
