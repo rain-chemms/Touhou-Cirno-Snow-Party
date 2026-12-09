@@ -597,8 +597,15 @@ namespace CirnoSnowParty.Gameplay
                 shot.Direction = dir;
             }
 
-            // 弹体朝向飞行方向，再在此基础上绕 Y 轴自旋
-            missile.Rotation = new Vector3(0f, Mathf.Atan2(dir.X, dir.Z), 0f);
+            // 完整朝向：让弹体 -Z 轴对准飞行方向（含俯仰），再绕该轴滚转
+            if (dir.LengthSquared() > 0.0001f && Mathf.Abs(dir.Dot(Vector3.Up)) < 0.99f)
+            {
+                missile.LookAt(missile.GlobalPosition - dir, Vector3.Up);   // 模型前方为 +Z
+            }
+            else
+            {
+                missile.Rotation = new Vector3(0f, Mathf.Atan2(dir.X, dir.Z), 0f);
+            }
 
             PlayAttackAnim("RangedAttack", _rangedAnimLength);
         }

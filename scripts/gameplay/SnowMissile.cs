@@ -10,7 +10,7 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float MaxDistance { get; set; } = 18f;
         [Export] public float ExplosionRadius { get; set; } = 3f;
         [Export] public float Damage { get; set; } = 40f;
-        [Export] public Vector3 SpinAxis { get; set; } = Vector3.Back;
+        [Export] public Vector3 SpinAxis { get; set; } = Vector3.Forward;
         [Export] public float SpinSpeed { get; set; } = 10f;
         [Export] public float ProbeRadius { get; set; } = 0.28f;   // 扫掠球半径（防高速穿透）
 
