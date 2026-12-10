@@ -4,6 +4,20 @@
 [ext_resource type="Script" path="res://scripts/gameplay/SnowEffectTint.cs" id="3_tint"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/vfx/snowEffect/snowPuff/snowPuff.gltf" id="2_model"]
 
+[sub_resource type="Gradient" id="Gradient_fade"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.92, 0.97, 1, 0.95, 0.9, 0.96, 1, 0.45, 0.9, 0.96, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_fade"]
+gradient = SubResource("Gradient_fade")
+width = 64
+height = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_particlefade"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_snow"]
 direction = Vector3(0, 1, 0)
 spread = 180.0
@@ -13,8 +27,10 @@ gravity = Vector3(0, -6, 0)
 scale_min = 0.25
 scale_max = 0.6
 color = Color(0.92, 0.97, 1, 0.95)
+color_ramp = SubResource("GradientTexture_fade")
 
 [sub_resource type="SphereMesh" id="SphereMesh_particle"]
+material = SubResource("Material_particlefade")
 radius = 0.06
 height = 0.12
 

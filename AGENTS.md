@@ -156,7 +156,54 @@ gameAsset/audios/sfx/weapon/
 | --- | --- | --- |
 | `snowball` | throw / hit / special_missileThrow / special_missileBlast / special_missileBoom | `PlayerController` / `Snowball` / `SnowMissile` |
 
-## 5. 开发环境
+## 5. 近战刀光实现约定（雪剑 / 新月弧光）
+
+> 参考 `策划案/UI动效参考视频/近战光效参考.mp4`（Night Elf Scythe 式扫击），
+> 近战刀光采用"程序化月牙网格 + 贴图 shader + 整体扫过淡出"的方案。
+
+### 5.1 原理解析（参考视频）
+
+1. **月牙主体**：不是细拖尾，而是一条**两端收尖、中间最厚的月牙光带**；
+2. **整体运动**：月牙作为整体绕角色扫过一小段角度（约 ±14°），并轻微放大；
+3. **亮度分布**：刃口（外缘）接近纯白高光，内侧为冰蓝发光，且中心透明；
+4. **时间曲线**：出现极快（1~2 帧），保持约 0.15s，再快速淡出，总计约 0.3~0.5s；
+5. **叠加方式**：加色混合（`blend_add`），叠在场景上形成强发光；
+6. **细节层**：贴图提供纵向剑痕与噪点，避免纯色塑料感；
+7. **腐蚀消散**：从尾端沿扫过方向逐渐"烧蚀"消失，边缘带余烬高光（`erode` 参数）；
+8. **折射扭曲**：内缘以 `hint_screen_texture` 采样并偏移屏幕 UV，透过刀光能看到背景轻微扭曲；
+9. **伴随粒子**：刀光上同时爆散冰晶粒子（雪花贴图、一次性、向外飞散）。
+
+### 5.2 实现结构
+
+| 路径 | 作用 |
+| --- | --- |
+| `scripts/gameplay/SwordSlashArc.cs` | 程序化生成月牙网格（内外半径、开角、两端收尖），播放扫过/淡出动画 |
+| `gameAsset/shaders/swordSlashArc.gdshader` | 贴图采样 + 内蓝外白渐变 + 刃口高光 + 加色混合 |
+| `gameAsset/textures/vfx/slashBlade.png` | 剑痕贴图（竖向渐变 + 条纹噪声） |
+| `scenes/vfx/weapon/snowSwordSlash.tscn` | 预制件，实例化即自动播放一次 |
+
+### 5.3 关键参数
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `InnerRadius` | 0.75 | 月牙内缘半径 |
+| `OuterRadius` | 1.85 | 刃口半径（决定攻击距离观感） |
+| `ArcDegrees` | 150 | 月牙开角，需略大于判定用的 145° |
+| `Thickness` | 0.55 | 月牙厚度占比，越大越"厚重" |
+
+### 5.4 接入方式
+
+```csharp
+var slash = GD.Load<PackedScene>("res://scenes/vfx/weapon/snowSwordSlash.tscn")
+	.Instantiate<Node3D>();
+AddChild(slash);          // 挂到角色下，位置/朝向跟随角色
+// 预制件内部 _Ready 会自动 Build + AnimateSweep，0.55s 后自毁
+```
+
+新增近战武器（如 `snowKnife`）时，复制该预制件并调整上面的半径/开角/厚度即可；
+若要更快更细的刀光，把 `ArcDegrees` 调小、`Thickness` 调低。
+
+## 6. 开发环境
 
 - Godot：`D:\Godot\4.7.2\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`（.NET / mono 版）
 - 打开项目：
@@ -168,7 +215,7 @@ gameAsset/audios/sfx/weapon/
 - 构建 C#：`dotnet build TouhouCirnoSnowballFight.csproj`
 - 渲染后端：`mobile` + D3D12；物理：Jolt Physics；工程特性：`4.7 / C# / Mobile`。
 
-## 6. 当前进度
+## 7. 当前进度
 
 - [x] 目录骨架、C# 工程、Godot-MCP 接入（编辑器 ↔ DSH 已打通）
 - [ ] 策划案（`策划案/策划案文档.docx` 目前只有标题）

@@ -20,6 +20,16 @@ namespace CirnoSnowParty.Gameplay
         private readonly List<Node3D> _characters = new();
         private int _activeIndex;
         private bool _isJumping;
+        private bool _airborne;
+        private int _jumpsUsed;
+        private float _jumpOffsetY;
+        private float _jumpVelocity;
+        private const float JumpGravity = 14f;
+        private const float JumpImpulse = 3.6f;
+        private const float DoubleJumpImpulse = 4.0f;
+        private AudioStreamPlayer _sfx;
+        private AudioStream _jumpSound;
+        private AudioStream _doubleJumpSound;
 
         private static readonly Color[] Tints =
         {
@@ -32,6 +42,11 @@ namespace CirnoSnowParty.Gameplay
         {
             _camera = GetNodeOrNull<Camera3D>("Camera3D");
             _center = GetNodeOrNull<Node3D>("SpotCenter");
+
+            _jumpSound = GD.Load<AudioStream>("res://gameAsset/audios/sfx/jump/jump_land.ogg");
+            _doubleJumpSound = GD.Load<AudioStream>("res://gameAsset/audios/sfx/jump/jump_double.ogg");
+            _sfx = new AudioStreamPlayer { Name = "JumpSfx", Bus = "SFX", VolumeDb = 0f };
+            AddChild(_sfx);
         }
 
         private Node3D SpawnCharacter(int variant, Vector3 at)
@@ -161,39 +176,166 @@ namespace CirnoSnowParty.Gameplay
             }));
         }
 
-        public override void _UnhandledInput(InputEvent @event)
+        /// <summary>在视口坐标处点击是否命中当前角色模型（命中则跳跃）。</summary>
+        public bool TryClickJump(Vector2 viewportPoint)
         {
-            if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            if (_jumpsUsed >= 2 || _camera == null)
             {
-                PlayJump();
-            }
-        }
-
-        /// <summary>点击舞台：当前角色跳跃；跳跃过程中不重复触发。</summary>
-        public void PlayJump()
-        {
-            if (_isJumping)
-            {
-                return;
+                return false;
             }
 
             var active = _characters.Count > 0 ? _characters[^1] : null;
             if (active == null)
             {
+                return false;
+            }
+
+            var origin = _camera.ProjectRayOrigin(viewportPoint);
+            var direction = _camera.ProjectRayNormal(viewportPoint);
+
+            // 用"射线到角色中心点的距离"做命中判定，稳定且不依赖碰撞体
+            var center = active.GlobalPosition + new Vector3(0f, 0.85f, 0f);
+            var toCenter = center - origin;
+            var along = toCenter.Dot(direction);
+            if (along <= 0f)
+            {
+                return false;
+            }
+
+            var closest = origin + direction * along;
+            var dist = closest.DistanceTo(center);
+            if (dist > 0.75f)
+            {
+                return false;
+            }
+
+            PlayJump();
+            return true;
+        }
+
+
+        /// <summary>点击舞台：地面起跳，空中再次点击触发二段跳。</summary>
+        public void PlayJump()
+        {
+            var active = _characters.Count > 0 ? _characters[^1] : null;
+            if (active == null || _jumpsUsed >= 2)
+            {
                 return;
             }
 
-            _isJumping = true;
-            PlayClip(active, "Jump");
-
-            var hop = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-            hop.TweenProperty(active, "position:y", 0.32f, 0.24f);
-            hop.TweenProperty(active, "position:y", 0.0f, 0.28f).SetEase(Tween.EaseType.In);
-            hop.TweenCallback(Callable.From(() =>
+            if (!_airborne)
             {
-                _isJumping = false;
-                PlayClip(active, "Idle");
+                _airborne = true;
+                _isJumping = true;
+                _jumpsUsed = 1;
+                _jumpOffsetY = 0f;
+                _jumpVelocity = JumpImpulse;
+                PlayClip(active, "Jump");
+                PlaySound(_jumpSound);
+                return;
+            }
+
+            // 二段跳：重置上升速度，稍微加速
+            _jumpsUsed = 2;
+            _jumpVelocity = DoubleJumpImpulse;
+            PlayClip(active, "Jump");
+            PlaySound(_doubleJumpSound);
+            SpawnJumpBurst(active);
+        }
+
+        /// <summary>二段跳脚底的雪花喷气（与训练场一致）。</summary>
+        private void SpawnJumpBurst(Node3D character)
+        {
+            var material = new StandardMaterial3D
+            {
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
+                AlbedoTexture = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake_white.png"),
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                EmissionEnabled = true,
+                Emission = new Color(0.75f, 0.92f, 1f),
+                EmissionEnergyMultiplier = 3.5f,
+                AlbedoColor = Colors.White,
+            };
+
+            var particles = new CpuParticles3D
+            {
+                Name = "JumpBurst",
+                OneShot = true,
+                Explosiveness = 1f,
+                Amount = 18,
+                Lifetime = 0.5f,
+                LocalCoords = false,
+                Direction = Vector3.Down,
+                Spread = 55f,
+                InitialVelocityMin = 1.6f,
+                InitialVelocityMax = 3.4f,
+                Gravity = new Vector3(0f, -3f, 0f),
+                ScaleAmountMin = 0.3f,
+                ScaleAmountMax = 0.8f,
+                Color = new Color(0.9f, 0.97f, 1f, 0.9f),
+                Mesh = new QuadMesh { Size = new Vector2(0.16f, 0.16f), Material = material },
+                Position = new Vector3(0f, 0.05f, 0f),
+                Emitting = false,
+            };
+
+            character.AddChild(particles);
+            particles.Restart();
+            particles.Emitting = true;
+
+            var cleanup = CreateTween();
+            cleanup.TweenInterval(1.2f);
+            cleanup.TweenCallback(Callable.From(() =>
+            {
+                if (IsInstanceValid(particles))
+                {
+                    particles.QueueFree();
+                }
             }));
+        }
+
+        private void PlaySound(AudioStream stream)
+        {
+            if (_sfx == null || stream == null)
+            {
+                return;
+            }
+
+            _sfx.Stream = stream;
+            _sfx.PitchScale = (float)GD.RandRange(0.96, 1.04);
+            _sfx.Play();
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!_airborne)
+            {
+                return;
+            }
+
+            var dt = (float)delta;
+            var active = _characters.Count > 0 ? _characters[^1] : null;
+            if (active == null || !IsInstanceValid(active))
+            {
+                _airborne = false;
+                return;
+            }
+
+            _jumpVelocity -= JumpGravity * dt;
+            _jumpOffsetY += _jumpVelocity * dt;
+
+            if (_jumpOffsetY <= 0f)
+            {
+                _jumpOffsetY = 0f;
+                _jumpVelocity = 0f;
+                _airborne = false;
+                _isJumping = false;
+                _jumpsUsed = 0;
+                PlayClip(active, "Idle");
+            }
+
+            active.Position = new Vector3(active.Position.X, _jumpOffsetY, active.Position.Z);
         }
 
 

@@ -56,7 +56,9 @@ namespace CirnoSnowParty.Gameplay
         private bool _charging;
         private PackedScene _missileScene;
         private int _reticleState = -1;   // -1 未初始化, 0 空瞄, 1 身体, 2 头部
-        private MeshInstance3D _meleeBlade;
+        private Node3D _swordPivot;
+        private Node3D _swordModel;
+        private bool _swinging;
         private System.Collections.Generic.List<CpuParticles3D> _rollMistGroup;
         private AudioStreamPlayer3D _jumpSfx;
         private AudioStreamPlayer3D _doubleJumpSfx;
@@ -135,7 +137,7 @@ namespace CirnoSnowParty.Gameplay
             EnsureHoverWind();
             CreateJumpSfx();
             CreateFootstepSfx();
-            CreateMeleeBlade();
+            CreateSwordRig();
             CreateReticle();
             PlayClip("Idle");
         }
@@ -257,7 +259,7 @@ namespace CirnoSnowParty.Gameplay
 
                 if (!attacking)
                 {
-                    var targetYaw = Mathf.Atan2(direction.X, direction.Z);
+                    var targetYaw = Mathf.Atan2(direction.X, direction.Z);   // +Z 正面朝向移动方向
                     var yawDiff = Mathf.Wrap(targetYaw - Rotation.Y, -Mathf.Pi, Mathf.Pi);
                     Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 }
@@ -1233,7 +1235,7 @@ namespace CirnoSnowParty.Gameplay
             PlayAttackAnim("RangedAttack", _rangedAnimLength);
         }
 
-        /// <summary>近战判定：前方射线，命中受击盒按部位结算（爆头 1.5 倍）。</summary>
+        /// <summary>近战判定：145° 扇形多点采样，同一目标只结算一次。</summary>
         private void DoMeleeHit()
         {
             var aim = GetAimPoint();
@@ -1245,29 +1247,46 @@ namespace CirnoSnowParty.Gameplay
             }
 
             dir = dir.Normalized();
+            var baseYaw = Mathf.Atan2(dir.X, dir.Z);
+
+            const float HalfArc = 72.5f;
+            const int Samples = 9;
             var from = GlobalPosition + new Vector3(0f, 1.0f, 0f);
-            var to = from + dir * MeleeRange;
+            var damaged = new System.Collections.Generic.HashSet<TrainingDummy>();
+            var hitAny = false;
 
-            var query = PhysicsRayQueryParameters3D.Create(from, to);
-            query.CollideWithAreas = true;
-            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-            if (hit.Count == 0)
+            for (var i = 0; i < Samples; i++)
             {
-                return;
-            }
+                var t = i / (float)(Samples - 1);
+                var yaw = baseYaw + Mathf.DegToRad(Mathf.Lerp(-HalfArc, HalfArc, t));
+                var sampleDir = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+                var to = from + sampleDir * MeleeRange;
 
-            if (hit["collider"].As<GodotObject>() is not Hitbox box)
-            {
-                return;
-            }
+                var query = PhysicsRayQueryParameters3D.Create(from, to);
+                query.CollideWithAreas = true;
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+                if (hit.Count == 0)
+                {
+                    continue;
+                }
 
-            var headshot = box.PartName == "head";
-            if (box.Owner3D is TrainingDummy dummy)
-            {
-                dummy.TakeDamage(MeleeDamage * box.DamageMultiplier);
-            }
+                if (hit["collider"].As<GodotObject>() is not Hitbox box)
+                {
+                    continue;
+                }
 
-            SpawnMeleeImpact((Vector3)hit["position"], headshot);
+                var headshot = box.PartName == "head";
+                if (box.Owner3D is TrainingDummy dummy && damaged.Add(dummy))
+                {
+                    dummy.TakeDamage(MeleeDamage * box.DamageMultiplier);
+                }
+
+                if (!hitAny)
+                {
+                    hitAny = true;
+                    SpawnMeleeImpact((Vector3)hit["position"], headshot);
+                }
+            }
         }
 
         private void SpawnMeleeImpact(Vector3 position, bool headshot)
@@ -1310,7 +1329,7 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            var yaw = Mathf.Atan2(flat.X, flat.Z);
+            var yaw = Mathf.Atan2(flat.X, flat.Z);   // +Z 正面朝向目标
             var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
             tween.TweenProperty(this, "rotation:y", yaw, 0.12f);
         }
@@ -1416,34 +1435,83 @@ namespace CirnoSnowParty.Gameplay
             AddChild(area);
         }
 
-        private void CreateMeleeBlade()
+        /// <summary>雪剑模型：挂在一个绕角色旋转的枢轴上，横扫时刀身沿弧线掠过。</summary>
+        private void CreateSwordRig()
         {
-            _meleeBlade = new MeshInstance3D
+            _swordPivot = new Node3D
             {
-                Name = "MeleeBlade",
+                Name = "SwordPivot",
                 Visible = false,
-                Position = new Vector3(0.35f, 1.05f, 0.25f),
-                Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.85f) },
+                Position = new Vector3(0.28f, 1.02f, 0.34f),   // 右手位置
             };
-            _meleeBlade.MaterialOverride = new StandardMaterial3D
+
+            var scene = GD.Load<PackedScene>("res://gameAsset/models/bullet/snowSword/snowSword.gltf");
+            if (scene != null)
             {
-                AlbedoColor = new Color(0.82f, 0.94f, 1f),
-                EmissionEnabled = true,
-                Emission = new Color(0.5f, 0.8f, 1f),
-                EmissionEnergyMultiplier = 0.6f,
-            };
-            AddChild(_meleeBlade);
+                _swordModel = scene.Instantiate<Node3D>();
+                _swordModel.Name = "SwordModel";
+                _swordModel.Position = Vector3.Zero;          // 剑柄就在枢轴上（即右手）
+                _swordModel.Rotation = new Vector3(Mathf.DegToRad(-90f), 0f, 0f);   // +Y → -Z（枢轴前向）
+                _swordModel.Scale = Vector3.One * 1.1f;
+                _swordPivot.AddChild(_swordModel);
+            }
+
+            AddChild(_swordPivot);
         }
 
+        /// <summary>雪剑横扫：快速出现 → 沿 145° 弧线挥砍（轨迹刀光）→ 快速消失。</summary>
         private void SwingBlade()
         {
-            if (_meleeBlade == null) return;
-            _meleeBlade.Visible = true;
-            _meleeBlade.Rotation = new Vector3(0f, Mathf.DegToRad(-70f), 0f);
-            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-            tween.TweenProperty(_meleeBlade, "rotation:y", Mathf.DegToRad(70f), 0.22f);
-            tween.TweenCallback(Callable.From(() => { if (_meleeBlade != null) _meleeBlade.Visible = false; }));
+            if (_swordPivot == null)
+            {
+                return;
+            }
+
+            const float HalfArc = 72.5f;
+            const float SweepTime = 0.34f;   // 挥剑更慢
+
+            // 朝鼠标指向的方向转身（与射击一致）
+            var aim = GetAimPoint();
+            var aimDir = aim - GlobalPosition;
+            aimDir.Y = 0f;
+            if (aimDir.LengthSquared() > 0.0001f)
+            {
+                FaceTarget(aimDir.Normalized());
+            }
+
+            var pivot = _swordPivot;
+            pivot.Visible = true;
+            pivot.Scale = Vector3.One * 0.05f;
+            pivot.Rotation = new Vector3(0f, Mathf.Pi - Mathf.DegToRad(HalfArc), 0f);   // 以正面为圆心
+
+            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+            tween.TweenProperty(pivot, "scale", Vector3.One, 0.06f);
+            tween.TweenProperty(pivot, "rotation:y", Mathf.Pi + Mathf.DegToRad(HalfArc), SweepTime)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(pivot, "scale", Vector3.One * 0.01f, 0.07f)
+                .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                if (_swordPivot != null)
+                {
+                    _swordPivot.Visible = false;
+                }
+
+                _swinging = false;
+            }));
+
+            // 新月刀光
+            var slashScene = GD.Load<PackedScene>("res://scenes/vfx/weapon/snowSwordSlash.tscn");
+            if (slashScene != null)
+            {
+                var slash = slashScene.Instantiate<Node3D>();
+                AddChild(slash);
+                // 刀光圆心必须与剑的旋转枢轴重合，否则半径线与圆弧会错位
+                slash.Position = _swordPivot.Position;
+                slash.Rotation = Vector3.Zero;   // 水平平砍
+            }
         }
+
 
         private void CreateReticle()
         {

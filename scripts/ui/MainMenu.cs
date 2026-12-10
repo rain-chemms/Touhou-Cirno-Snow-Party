@@ -53,6 +53,7 @@ namespace CirnoSnowParty.UI
             _settingsLayer = GetNodeOrNull<Control>("SettingsLayer");
 
             ApplyLayers();
+            HookWorldClick();
             HookAllButtons(GetNodeOrNull<Control>("SelectLayer"));
             HookAllButtons(GetNodeOrNull<Control>("WeaponLayer"));
             HookAllButtons(GetNodeOrNull<Control>("ModeLayer"));
@@ -83,6 +84,88 @@ namespace CirnoSnowParty.UI
         public void OnStartPressed()
         {
             GoTo(Screen.Select);
+        }
+
+
+
+        /// <summary>点击 3D 预览区域里的角色时让其跳一下。</summary>
+        private void HookWorldClick()
+        {
+            // 让覆盖在 3D 之上的全屏层不拦截鼠标（按钮本身仍可点）
+            foreach (var layerName in new[] { "MenuLayer", "SelectLayer", "WeaponLayer", "ModeLayer" })
+            {
+                if (GetNodeOrNull<Control>(layerName) is { } layer)
+                {
+                    layer.MouseFilter = Control.MouseFilterEnum.Ignore;
+                }
+
+                if (GetNodeOrNull<Control>($"{layerName}/Dim") is { } dim)
+                {
+                    dim.MouseFilter = Control.MouseFilterEnum.Ignore;
+                }
+            }
+
+            if (GetNodeOrNull<Control>("MenuLayer/Shade") is { } shade)
+            {
+                shade.MouseFilter = Control.MouseFilterEnum.Ignore;
+            }
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                return;
+            }
+
+            var world = GetNodeOrNull<SubViewportContainer>("World");
+            var viewport = world?.GetNodeOrNull<SubViewport>("SubViewport");
+            if (world == null || viewport == null || !world.Visible)
+            {
+                return;
+            }
+
+            // 鼠标落在按钮/滑块/下拉框等交互控件上时，交给 UI 处理
+            var hovered = GetViewport().GuiGetHoveredControl();
+
+            if (IsOverInteractiveControl(hovered))
+            {
+                return;
+            }
+
+            // 用控件自身的局部坐标（自动处理拉伸与缩放）
+            var local = world.GetLocalMousePosition();
+            if (!new Rect2(Vector2.Zero, world.Size).HasPoint(local))
+            {
+                return;
+            }
+
+            var scale = viewport.Size / world.Size;
+            var point = local * scale;
+
+
+            var showroom = viewport.GetNodeOrNull<CirnoSnowParty.Gameplay.Showroom>("Stage");
+            if (showroom != null && showroom.TryClickJump(point))
+            {
+                GetViewport().SetInputAsHandled();
+            }
+        }
+
+        /// <summary>鼠标是否落在可交互控件（按钮、滑块等）上。</summary>
+        private static bool IsOverInteractiveControl(Control hovered)
+        {
+            var node = hovered;
+            while (node != null)
+            {
+                if (node is BaseButton or Range)
+                {
+                    return true;
+                }
+
+                node = node.GetParent() as Control;
+            }
+
+            return false;
         }
 
         /// <summary>为面板内所有按钮挂上主菜单同款果冻动效（含音效）。</summary>

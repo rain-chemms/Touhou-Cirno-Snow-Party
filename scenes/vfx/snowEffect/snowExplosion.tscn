@@ -1,8 +1,26 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3 uid="uid://ck122aigrwwad"]
 
-[ext_resource type="Script" path="res://scripts/gameplay/SnowHitEffect.cs" id="1_script"]
-[ext_resource type="Script" path="res://scripts/gameplay/SnowEffectTint.cs" id="3_tint"]
-[ext_resource type="PackedScene" path="res://gameAsset/models/vfx/snowEffect/snowExplosion/snowExplosion.gltf" id="2_model"]
+[ext_resource type="Script" uid="uid://c4ymo2070mlqp" path="res://scripts/gameplay/SnowHitEffect.cs" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://dicvv4ntnthu4" path="res://gameAsset/models/vfx/snowEffect/snowExplosion/snowExplosion.gltf" id="2_model"]
+[ext_resource type="Script" uid="uid://cbenmeycnwj64" path="res://scripts/gameplay/SnowEffectTint.cs" id="3_tint"]
+
+[sub_resource type="StandardMaterial3D" id="mat_fade"]
+transparency = 1
+albedo_color = Color(0.93, 0.97, 1, 1)
+
+[sub_resource type="Gradient" id="Gradient_fade"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.92, 0.97, 1, 0.95, 0.9, 0.96, 1, 0.45, 0.9, 0.96, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_fade"]
+gradient = SubResource("Gradient_fade")
+width = 64
+height = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_particlefade"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_snow"]
 direction = Vector3(0, 1, 0)
@@ -13,8 +31,10 @@ gravity = Vector3(0, -6, 0)
 scale_min = 0.25
 scale_max = 0.6
 color = Color(0.92, 0.97, 1, 0.95)
+color_ramp = SubResource("GradientTexture_fade")
 
 [sub_resource type="SphereMesh" id="SphereMesh_particle"]
+material = SubResource("Material_particlefade")
 radius = 0.06
 height = 0.12
 
@@ -48,35 +68,30 @@ tracks/1/keys = {
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_pop"]
 _data = {
-"pop": SubResource("Animation_pop")
+&"pop": SubResource("Animation_pop")
 }
 
-[sub_resource type="StandardMaterial3D" id="mat_fade"]
-transparency = 1
-albedo_color = Color(0.93, 0.97, 1, 1)
-
-[node name="snowExplosion" type="Node3D"]
+[node name="snowExplosion" type="Node3D" unique_id=779795050]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 0)
 script = ExtResource("1_script")
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=196070785 instance=ExtResource("2_model")]
 
 [node name="snowExplosion" parent="Model" index="0"]
 material_override = SubResource("mat_fade")
 
-[node name="Particles" type="GPUParticles3D" parent="."]
+[node name="Particles" type="GPUParticles3D" parent="." unique_id=527773427]
 emitting = false
 amount = 18
 lifetime = 0.32
 one_shot = true
 explosiveness = 1.0
-process_material = SubResource("ParticleProcessMaterial_snow")
 visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("ParticleProcessMaterial_snow")
 draw_pass_1 = SubResource("SphereMesh_particle")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-"": SubResource("AnimationLibrary_pop")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=499671616]
+libraries/ = SubResource("AnimationLibrary_pop")
 
-[node name="Tint" type="Node" parent="."]
+[node name="Tint" type="Node" parent="." unique_id=1619093689]
 script = ExtResource("3_tint")
