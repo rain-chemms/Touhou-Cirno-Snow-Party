@@ -6,7 +6,7 @@ namespace CirnoSnowParty.Gameplay
     public partial class SwordSlashArc : Node3D
     {
         [Export] public float InnerRadius { get; set; } = 0.75f;
-        [Export] public float OuterRadius { get; set; } = 1.85f;
+        [Export] public float OuterRadius { get; set; } = 2.25f;   // 略大于剑尖半径（0.75 + 1.38）
         [Export] public float ArcDegrees { get; set; } = 150f;
         [Export] public int Segments { get; set; } = 56;
         [Export] public float Thickness { get; set; } = 0.55f;   // 月牙厚度（占内外半径差的比例）
@@ -20,6 +20,7 @@ namespace CirnoSnowParty.Gameplay
         private float _fade = 1f;
         private CpuParticles3D _sparkles;
         private bool _sweeping;
+        private Tween _lifeTween;
         private float _sweepT;
 
         public override void _Process(double delta)
@@ -29,7 +30,7 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            const float SweepTime = 0.34f;
+            const float SweepTime = 0.20f;   // 与挥砍同步
             _sweepT = Mathf.Min(_sweepT + (float)delta / SweepTime, 1f);
 
             var arc = Mathf.DegToRad(ArcDegrees);
@@ -61,7 +62,7 @@ namespace CirnoSnowParty.Gameplay
         private void Build()
         {
             var shader = GD.Load<Shader>("res://gameAsset/shaders/swordSlashArc.gdshader");
-            var tex = GD.Load<Texture2D>("res://gameAsset/textures/vfx/slashBlade.png");
+            var tex = GD.Load<Texture2D>("res://gameAsset/textures/vfx/swordSlash/slashBlade.png");
 
             // 外层柔光：两端收尖的整片月牙
             _mesh = BuildBand(shader, tex, 1.0f, 0f, 1f, 1.5f, 0.012f, "SoftArc");
@@ -153,6 +154,33 @@ namespace CirnoSnowParty.Gameplay
             return instance;
         }
 
+        /// <summary>提前结束：剑已收招时让残留刀光快速消失，避免和回位动作叠在一起。</summary>
+        public void FadeOutNow(float duration = 0.12f)
+        {
+            if (_material == null)
+            {
+                return;
+            }
+
+            // 停掉原来的生命周期 tween，防止它之后又把 fade 写回来
+            if (_lifeTween != null && _lifeTween.IsValid())
+            {
+                _lifeTween.Kill();
+            }
+
+            _sweeping = false;
+            if (_sparkles != null && IsInstanceValid(_sparkles))
+            {
+                _sparkles.Emitting = false;
+            }
+
+            var tween = CreateTween().SetParallel(true);
+            tween.TweenProperty(_material, "shader_parameter/fade", 0f, duration);
+            tween.TweenProperty(_edgeMaterial, "shader_parameter/fade", 0f, duration);
+            tween.TweenProperty(_distortMaterial, "shader_parameter/fade", 0f, duration);
+            tween.Chain().TweenCallback(Callable.From(QueueFree));
+        }
+
         /// <summary>扫过 + 沿方向腐蚀消散 + 粒子。</summary>
         private async void AnimateSweep()
         {
@@ -163,23 +191,31 @@ namespace CirnoSnowParty.Gameplay
             _material.SetShaderParameter("progress", 0f);
             _edgeMaterial.SetShaderParameter("progress", 0f);
             _distortMaterial.SetShaderParameter("progress", 0f);
+
+            // 起手闪光：亮一档再回落，制造打击感
+            _edgeMaterial.SetShaderParameter("intensity", 5.0f);
+            _material.SetShaderParameter("intensity", 2.4f);
+            var flash = CreateTween().SetParallel(true);
+            flash.TweenProperty(_edgeMaterial, "shader_parameter/intensity", 3.2f, 0.18f);
+            flash.TweenProperty(_material, "shader_parameter/intensity", 1.5f, 0.18f);
             _material.SetShaderParameter("erode", 0f);
             _material.SetShaderParameter("refract", 0.012f);
 
-            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            _lifeTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            var tween = _lifeTween;
             tween.SetParallel(true);
             // 剑光跟着剑刃扫过（与 PlayerController 的 0.20s 横扫同步）
-            tween.TweenProperty(_material, "shader_parameter/progress", 1f, 0.34f);
-            tween.TweenProperty(_edgeMaterial, "shader_parameter/progress", 1f, 0.34f);
-            tween.TweenProperty(_distortMaterial, "shader_parameter/progress", 1f, 0.34f);
+            tween.TweenProperty(_material, "shader_parameter/progress", 1f, 0.20f);
+            tween.TweenProperty(_edgeMaterial, "shader_parameter/progress", 1f, 0.20f);
+            tween.TweenProperty(_distortMaterial, "shader_parameter/progress", 1f, 0.20f);
 
             // 扫完之后再腐蚀消散
-            tween.TweenProperty(_material, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.36f);
-            tween.TweenProperty(_edgeMaterial, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.36f);
-            tween.TweenProperty(_distortMaterial, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.36f);
-            tween.TweenProperty(_material, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.52f);
-            tween.TweenProperty(_edgeMaterial, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.52f);
-            tween.TweenProperty(_distortMaterial, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.52f);
+            tween.TweenProperty(_material, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.22f);
+            tween.TweenProperty(_edgeMaterial, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.22f);
+            tween.TweenProperty(_distortMaterial, "shader_parameter/erode", 1f, 0.26f).SetDelay(0.22f);
+            tween.TweenProperty(_material, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.36f);
+            tween.TweenProperty(_edgeMaterial, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.36f);
+            tween.TweenProperty(_distortMaterial, "shader_parameter/fade", 0f, 0.16f).SetDelay(0.36f);
 
             _sweeping = true;
             _sweepT = 0f;
@@ -189,7 +225,7 @@ namespace CirnoSnowParty.Gameplay
                 _sparkles.Restart();
                 _sparkles.Emitting = true;
             }
-            await ToSignal(GetTree().CreateTimer(1.0f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
             QueueFree();
         }
 

@@ -8,6 +8,12 @@ namespace CirnoSnowParty.Gameplay
         public float Progress { get; set; }
         public float Radius { get; set; } = 34f;
 
+        /// <summary>蓄力中的环颜色。</summary>
+        public Color RingColor { get; set; } = new(0.35f, 0.85f, 1f);
+
+        /// <summary>蓄满时的闪烁颜色。</summary>
+        public Color FullColor { get; set; } = new(1f, 0.84f, 0.3f);
+
         public override void _Ready()
         {
             MouseFilter = MouseFilterEnum.Ignore;
@@ -32,10 +38,26 @@ namespace CirnoSnowParty.Gameplay
             var to = from + Mathf.Tau * Mathf.Clamp(Progress, 0f, 1f);
 
             DrawArc(center, Radius, 0f, Mathf.Tau, 48, new Color(0f, 0.15f, 0.3f, 0.25f), width, true);
-            var color = Progress >= 1f
-                ? new Color(1f, 0.82f, 0.28f)
-                : new Color(0.35f, 0.85f, 1f);
+
+            var full = Progress >= 1f;
+            var color = full ? FullColor : RingColor;
+
+            if (full)
+            {
+                // 蓄满：亮度与线宽一起脉动，形成明显的闪烁提示
+                var pulse = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() * 0.012f);
+                color.A = 0.55f + 0.45f * pulse;
+                width += pulse * 2.5f;
+            }
+
             DrawArc(center, Radius, from, to, 48, color, width, true);
+
+            if (full)
+            {
+                // 外圈再叠一层淡光晕
+                DrawArc(center, Radius + 4f, 0f, Mathf.Tau, 48,
+                    new Color(color.R, color.G, color.B, 0.18f + 0.22f * (1f - color.A)), 2f, true);
+            }
         }
     }
 }

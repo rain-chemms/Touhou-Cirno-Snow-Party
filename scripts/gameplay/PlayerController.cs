@@ -28,7 +28,7 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float MissileManaCost { get; set; } = 25f;
         [Export] public float MeleeDamage { get; set; } = 18f;
         [Export] public float MeleeRange { get; set; } = 2.2f;
-        [Export] public float AttackMoveSpeedScale { get; set; } = 0.3f;
+        [Export] public float AttackMoveSpeedScale { get; set; } = 0.12f;   // 攻击时移速（顿挫感）
         [Export] public float AimOffsetMax { get; set; } = 3.2f;
         [Export] public float AimYawMax { get; set; } = 2.0f;
         [Export] public float AimPitchMax { get; set; } = 1.2f;
@@ -47,18 +47,40 @@ namespace CirnoSnowParty.Gameplay
         private const float ClipBlend = 0.28f;
 
         private AnimationPlayer _anims;
+        private AnimationPlayer _lowerAnims;
+        private BoneSway _chargeSway;
+        private MeleeRangeIndicator _meleeRange;
+        private float _previewOffsetSmooth;
+        private readonly System.Collections.Generic.Dictionary<string, string> _filteredClips = new();
         private Camera3D _camera;
         private PackedScene _snowballScene;
         private TextureRect _reticle;
         private Tween _reticleTween;
-        private ChargeRing _chargeRing;
+        private ChargeRing _rangedRing;
+        private ChargeRing _meleeRing;
         private float _chargeTimer;
+        private bool _meleeCharging;
+        private float _meleeChargeTimer;
+        [Export] public float MeleeChargeTime { get; set; } = 0.55f;   // 雪剑蓄力所需时间
+        [Export] public float MeleeChargeThreshold { get; set; } = 0.6f;
         private bool _charging;
         private PackedScene _missileScene;
         private int _reticleState = -1;   // -1 未初始化, 0 空瞄, 1 身体, 2 头部
         private Node3D _swordPivot;
         private Node3D _swordModel;
         private bool _swinging;
+        private float _lungeTimer;
+        private bool _heavyLunge;
+        private Vector3 _lungeDir;
+        [Export] public float LungeSpeed { get; set; } = 9f;      // 挥砍前冲速度
+        [Export] public float LungeTime { get; set; } = 0.14f;    // 前冲持续
+        private bool _swordOut;
+        private SwordSlashArc _activeSlash;
+        private float _swordIdleT;
+        private float _swordYaw;
+        private float _swordPitch;
+        private bool _swordPoseInit;
+        private Vector3 _swordHomePos = new Vector3(0f, 1.02f, 0f);   // 圆心（胸口）
         private System.Collections.Generic.List<CpuParticles3D> _rollMistGroup;
         private AudioStreamPlayer3D _jumpSfx;
         private AudioStreamPlayer3D _doubleJumpSfx;
@@ -138,6 +160,8 @@ namespace CirnoSnowParty.Gameplay
             CreateJumpSfx();
             CreateFootstepSfx();
             CreateSwordRig();
+            CreateCharacterRing();
+            CreateMeleeRange();
             CreateReticle();
             PlayClip("Idle");
         }
@@ -182,6 +206,9 @@ namespace CirnoSnowParty.Gameplay
             }
 
             MoveAndSlide();
+            UpdateMeleeRangeIndicator();
+            UpdateMeleeChargeAnim();
+            UpdateSwordIdle(dt);
             UpdateHoverWind(dt);
             UpdateFootsteps(dt);
             FollowCamera(dt);
@@ -194,12 +221,22 @@ namespace CirnoSnowParty.Gameplay
             _attackLock = Mathf.Max(0f, _attackLock - dt);
 
             // 蓄力进度累积与准星环刷新
+            if (_meleeCharging)
+            {
+                _meleeChargeTimer += dt;
+
+                if (_meleeRing != null)
+                {
+                    _meleeRing.Progress = Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f);
+                }
+            }
+
             if (_charging)
             {
                 _chargeTimer += dt;
-                if (_chargeRing != null)
+                if (_rangedRing != null)
                 {
-                    _chargeRing.Progress = Mathf.Clamp(_chargeTimer / Mathf.Max(ChargeTime, 0.05f), 0f, 1f);
+                    _rangedRing.Progress = Mathf.Clamp(_chargeTimer / Mathf.Max(ChargeTime, 0.05f), 0f, 1f);
                 }
             }
             _meleeTimer = Mathf.Max(0f, _meleeTimer - dt);
@@ -248,6 +285,12 @@ namespace CirnoSnowParty.Gameplay
             if (attacking)
             {
                 speed *= AttackMoveSpeedScale;
+
+                // 冲刺起手阶段额外压制自主移动，突出"顿一下再冲"的爆发感
+                if (_lungeTimer > LungeTime * 0.5f)
+                {
+                    speed *= 0.35f;
+                }
             }
 
             if (direction.LengthSquared() > 0.01f)
@@ -257,6 +300,8 @@ namespace CirnoSnowParty.Gameplay
                 var accel = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(desired, MoveAcceleration * dt);
                 Velocity = new Vector3(accel.X, Velocity.Y, accel.Z);
 
+
+
                 if (!attacking)
                 {
                     var targetYaw = Mathf.Atan2(direction.X, direction.Z);   // +Z 正面朝向移动方向
@@ -264,7 +309,7 @@ namespace CirnoSnowParty.Gameplay
                     Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 }
 
-                if (IsOnFloor() && _attackLock <= 0f && !_charging)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Run");
                 }
@@ -273,7 +318,7 @@ namespace CirnoSnowParty.Gameplay
             {
                 var slowed = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(Vector3.Zero, MoveFriction * dt);
                 Velocity = new Vector3(slowed.X, Velocity.Y, slowed.Z);
-                if (IsOnFloor() && _attackLock <= 0f && !_charging)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
                 }
@@ -301,6 +346,8 @@ namespace CirnoSnowParty.Gameplay
             {
                 StartRoll(direction);
             }
+
+            ApplyLunge(dt);
         }
 
         private void UpdateRoll(float dt)
@@ -320,11 +367,35 @@ namespace CirnoSnowParty.Gameplay
                 {
                     PlayChargeAnim();   // 翻滚滚完继续蓄力
                 }
+                else if (_meleeCharging)
+                {
+                    PlayChargeAnim();   // 近战蓄力同理
+                }
 
                 StopRollMist();
             }
 
             HandleVertical(dt);
+        }
+
+        /// <summary>挥砍前冲：与输入无关，起手后立即生效（地面与空中都可用）。</summary>
+        private void ApplyLunge(float dt)
+        {
+            if (_lungeTimer <= 0f)
+            {
+                return;
+            }
+
+            _lungeTimer -= dt;
+
+            // 空中冲刺稍弱一些，保留垂直速度
+            var strength = IsOnFloor() ? 1f : (_hovering ? 0.9f : 0.65f);   // 悬浮冲刺接近地面手感
+            var heavyBoost = _heavyLunge ? 1.25f : 1f;
+            var lunge = new Vector3(_lungeDir.X * LungeSpeed * strength * heavyBoost, 0f, _lungeDir.Z * LungeSpeed * strength * heavyBoost);
+            Velocity = new Vector3(
+                Mathf.Lerp(Velocity.X, lunge.X, 0.75f),
+                Velocity.Y,
+                Mathf.Lerp(Velocity.Z, lunge.Z, 0.75f));
         }
 
         private void StartRoll(Vector3 direction)
@@ -869,24 +940,10 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            // 蓄力期间禁止跳跃与悬浮，只保留重力
-            if (_charging)
-            {
-                _hovering = false;
-                _hoverBlocked = true;
-                if (IsOnFloor())
-                {
-                    _jumpsUsed = 0;
-                }
-
-                Velocity += new Vector3(0f, -Gravity * dt, 0f);
-                return;
-            }
-
             var jumpPressed = Input.IsActionJustPressed("jump");
             var jumpHeld = Input.IsActionPressed("jump");
 
-            if (jumpPressed)
+            if (jumpPressed && !_swinging && !_charging)
             {
                 if (IsOnFloor())
                 {
@@ -964,21 +1021,91 @@ namespace CirnoSnowParty.Gameplay
             if (Input.IsActionJustPressed("item")) TryItem();
         }
 
-        public void TryMelee()
+        /// <summary>雪剑挥砍；chargeRatio ≥ 阈值时释放蓄力重击（范围 ×1.75 + 剑气）。</summary>
+        public void TryMelee(float chargeRatio = 0f)
         {
             if (_meleeTimer > 0f || Stamina < 8f) return;
+
+            var ratio = Mathf.Clamp(chargeRatio, 0f, 1f);
+            var full = ratio >= 0.999f;                    // 只有蓄满才发射剑气
+            var heavy = ratio >= MeleeChargeThreshold;      // 蓄力过半即视为重击
+
+            // 翻滚中：只有蓄力重击可以打断翻滚，普通近战不打断
+            if (_rollTimer > 0f)
+            {
+                if (!heavy)
+                {
+                    return;
+                }
+
+                _rollTimer = 0f;
+                _rollDistanceLeft = 0f;
+                _rollRecovery = 0f;
+                _speedScale = 1f;
+                StopRollMist();
+            }
             if (!BeginAction("melee", AttackLockTime)) return;
 
             _meleeTimer = 0.45f;
-            Stamina -= 8f;
+            Stamina -= heavy ? 14f : 8f;
             PlayAttackAnim("MeleeAttack", _meleeAnimLength);
-            SwingBlade();
-            DoMeleeHit();
+
+            var rangeScale = Mathf.Lerp(1f, 1.45f, ratio);   // 攻击范围随蓄力连续增加
+            var reach = MeleeRange * rangeScale;
+            SwingBlade(rangeScale);
+
+            // 判定延后到冲刺途中，让实际命中位置与预显示的扇形一致
+            var hitReach = reach;
+            var hitRatio = ratio;
+            var lunge01 = Mathf.Clamp((rangeScale - 1f) / 0.45f, 0f, 1f);
+            var hitDelay = 0.10f + LungeTime * Mathf.Lerp(1f, 1.4f, lunge01) * 0.75f;
+            var timer = GetTree().CreateTimer(hitDelay);
+            timer.Timeout += () =>
+            {
+                if (IsInstanceValid(this))
+                {
+                    DoMeleeHit(hitReach, hitRatio);
+                }
+            };
+
             OnMeleePerformed?.Invoke();
+
+            if (full)
+            {
+                SpawnSwordWave();
+            }
+        }
+
+        /// <summary>蓄力剑气：向前释放香蕉形弯月。</summary>
+        private void SpawnSwordWave()
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/bullets/snowSwordWave.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            // 方向取当前瞄准点（鼠标），而不是角色朝向
+            var aim = GetAimPoint();
+            var dir = aim - GlobalPosition;
+            dir.Y = 0f;
+            if (dir.LengthSquared() < 0.0001f)
+            {
+                dir = GlobalTransform.Basis * Vector3.Back;
+            }
+
+            dir = dir.Normalized();
+
+            var wave = scene.Instantiate<Node3D>();
+            GetParent().AddChild(wave);
+            wave.GlobalPosition = GlobalPosition + Vector3.Up * 1.05f + dir * 0.9f;
+            // 剑气模型朝 +Z，转到瞄准方向
+            wave.GlobalRotation = new Vector3(0f, Mathf.Atan2(dir.X, dir.Z), 0f);
         }
 
         public void TrySkill1()
         {
+            SheatheSword();
             if (_skill1Timer > 0f || Mana < 20f) return;
             if (!BeginAction("skill1", AttackLockTime)) return;
             _skill1Timer = 4f;
@@ -989,6 +1116,7 @@ namespace CirnoSnowParty.Gameplay
 
         public void TrySkill2()
         {
+            SheatheSword();
             if (_skill2Timer > 0f || Mana < 45f) return;
             if (!BeginAction("skill2", AttackLockTime)) return;
             _skill2Timer = 9f;
@@ -999,6 +1127,7 @@ namespace CirnoSnowParty.Gameplay
 
         public void TrySpell()
         {
+            SheatheSword();
             if (_spellTimer > 0f || Mana < 60f) return;
             if (!BeginAction("spell", AttackLockTime)) return;
             _spellTimer = 18f;
@@ -1009,6 +1138,7 @@ namespace CirnoSnowParty.Gameplay
 
         public void TryItem()
         {
+            SheatheSword();
             if (ItemCharges <= 0f) return;
             ItemCharges -= 1f;
             OnItemUsed?.Invoke();
@@ -1022,7 +1152,12 @@ namespace CirnoSnowParty.Gameplay
                 _attackLock = 0f;
             }
 
-            ExitHoverForAttack();
+            // 近战挥砍与远程射击都不打断悬浮（悬停中攻击是核心玩法）
+            if (actionId != "melee" && actionId != "ranged" && actionId != "missile")
+            {
+                ExitHoverForAttack();
+            }
+
             _lastActionId = actionId;
             _attackLock = lockTime;
             return true;
@@ -1056,37 +1191,121 @@ namespace CirnoSnowParty.Gameplay
                 ReleaseCharge();
             }
 
-            if (Input.IsMouseButtonPressed(MouseButton.Right))
+            var meleePressed = Input.IsMouseButtonPressed(MouseButton.Right);
+            if (meleePressed && !_meleeCharging && _meleeTimer <= 0f)
             {
-                TryMelee();     // 轮询右键，避免事件被 UI 拦截
-            }
-        }
+                _meleeCharging = true;
+                _meleeChargeTimer = 0f;
+                _previewOffsetSmooth = -1f;   // 下次显示时直接对齐
 
-        public override void _UnhandledInput(InputEvent @event)
-        {
-            if (@event is InputEventMouseButton { Pressed: true } mouse && mouse.ButtonIndex == MouseButton.Right)
+                // 蓄力姿态 + 提前亮剑（不打断悬浮）
+                ShowSwordIdle();
+                PlayChargeAnim();
+
+                EnsureChargeSway();
+                if (_chargeSway != null)
+                {
+                    _chargeSway.Active = true;
+                }
+
+                EnsureChargeRings();
+
+                if (_meleeRing != null)
+                {
+                    _meleeRing.Visible = true;
+                    _meleeRing.Progress = 0f;
+                }
+            }
+            else if (!meleePressed && _meleeCharging)
             {
-                TryMelee();
+                var ratio = Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f);
+                _meleeCharging = false;
+                _meleeChargeTimer = 0f;
+
+                if (_chargeSway != null)
+                {
+                    _chargeSway.Active = false;
+                }
+
+                // 下半身从走路平滑过渡回站立，避免急停时腿部跳变
+                if (_lowerAnims != null && _lowerAnims.IsPlaying())
+                {
+                    var idleLower = EnsureFilteredClip("Idle", "idleLower", keepLowerBody: true);
+                    _lowerAnims.Play(idleLower, 0.18f);
+
+                    var fade = CreateTween();
+                    fade.TweenInterval(0.22f);
+                    fade.TweenCallback(Callable.From(() =>
+                    {
+                        if (_lowerAnims != null)
+                        {
+                            _lowerAnims.Stop();
+                        }
+                    }));
+                }
+
+                if (_meleeRing != null)
+                {
+                    _meleeRing.Visible = false;
+                    _meleeRing.Progress = 0f;
+                }
+
+                if (_anims != null && IsOnFloor() && _attackLock <= 0f)
+                {
+                    PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
+                }
+
+                TryMelee(ratio);
             }
         }
 
         private void StartCharge()
         {
+            SheatheSword();   // 开始远程蓄力也视为切武器
             _charging = true;
             _chargeTimer = 0f;
 
             PlayChargeAnim();
 
-            if (_chargeRing == null && _reticle != null)
+            EnsureChargeRings();
+
+            if (_rangedRing != null)
             {
-                _chargeRing = new ChargeRing { Radius = 36f };
-                _reticle.GetParent().AddChild(_chargeRing);
+                _rangedRing.Visible = true;
+                _rangedRing.Progress = 0f;
+            }
+        }
+
+        /// <summary>近战大环 + 远程小环，都跟随准星。</summary>
+        private void EnsureChargeRings()
+        {
+            if (_reticle == null)
+            {
+                return;
             }
 
-            if (_chargeRing != null)
+            var parent = _reticle.GetParent();
+
+            if (_rangedRing == null)
             {
-                _chargeRing.Visible = true;
-                _chargeRing.Progress = 0f;
+                _rangedRing = new ChargeRing
+                {
+                    Radius = 28f,
+                    RingColor = new Color(0.92f, 0.98f, 1f),   // 远程：偏白
+                    FullColor = new Color(1f, 0.95f, 0.7f),
+                };
+                parent.AddChild(_rangedRing);
+            }
+
+            if (_meleeRing == null)
+            {
+                _meleeRing = new ChargeRing
+                {
+                    Radius = 46f,                               // 近战：缩小一些
+                    RingColor = new Color(0.42f, 0.80f, 1f),    // 近战：冰蓝
+                    FullColor = new Color(1f, 0.78f, 0.32f),
+                };
+                parent.AddChild(_meleeRing);
             }
         }
 
@@ -1107,7 +1326,9 @@ namespace CirnoSnowParty.Gameplay
 
             _currentClip = "Charge";
             _anims.SpeedScale = 1f;
-            _anims.Play("Charge", ClipBlend);
+            // 蓄力动画要立刻到位：缩短混合时间并从头播放，避免 0.55s 的蓄力窗口被过渡吃掉
+            _anims.Play("Charge", 0.08f);
+            _anims.Seek(0.0, true);
         }
 
         private void ReleaseCharge()
@@ -1117,10 +1338,10 @@ namespace CirnoSnowParty.Gameplay
             var full = _chargeTimer >= ChargeTime;
             _chargeTimer = 0f;
 
-            if (_chargeRing != null)
+            if (_rangedRing != null)
             {
-                _chargeRing.Visible = false;
-                _chargeRing.Progress = 0f;
+                _rangedRing.Visible = false;
+                _rangedRing.Progress = 0f;
             }
 
             if (_anims != null)
@@ -1187,6 +1408,7 @@ namespace CirnoSnowParty.Gameplay
 
         private void Shoot(float chargeRatio = 0f)
         {
+            SheatheSword();
             if (_snowballScene == null) return;
 
             var weaponId = GameState.Instance?.RangedWeapon ?? "snowball";
@@ -1236,7 +1458,7 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>近战判定：145° 扇形多点采样，同一目标只结算一次。</summary>
-        private void DoMeleeHit()
+        private void DoMeleeHit(float reach = 0f, float damageRatio = 0f)
         {
             var aim = GetAimPoint();
             var dir = aim - GlobalPosition;
@@ -1248,6 +1470,8 @@ namespace CirnoSnowParty.Gameplay
 
             dir = dir.Normalized();
             var baseYaw = Mathf.Atan2(dir.X, dir.Z);
+            var range = reach > 0f ? reach : MeleeRange;
+
 
             const float HalfArc = 72.5f;
             const int Samples = 9;
@@ -1260,31 +1484,59 @@ namespace CirnoSnowParty.Gameplay
                 var t = i / (float)(Samples - 1);
                 var yaw = baseYaw + Mathf.DegToRad(Mathf.Lerp(-HalfArc, HalfArc, t));
                 var sampleDir = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
-                var to = from + sampleDir * MeleeRange;
+                var to = from + sampleDir * range;
 
                 var query = PhysicsRayQueryParameters3D.Create(from, to);
                 query.CollideWithAreas = true;
                 var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-                if (hit.Count == 0)
+
+                Hitbox box = null;
+                var headshot = false;
+                var impactPoint = to;
+
+                if (hit.Count > 0 && hit["collider"].As<GodotObject>() is Hitbox rayBox)
+                {
+                    box = rayBox;
+                    impactPoint = (Vector3)hit["position"];
+                }
+                else
+                {
+                    // 射线没命中时用球形检测兜底，避免敌人略高于/低于射线而漏判
+                    var sphere = new SphereShape3D { Radius = 0.85f };
+                    var shapeQuery = new PhysicsShapeQueryParameters3D
+                    {
+                        Shape = sphere,
+                        Transform = new Transform3D(Basis.Identity, from + sampleDir * (range * 0.85f)),
+                        CollideWithAreas = true,
+                    };
+
+                    var overlaps = GetWorld3D().DirectSpaceState.IntersectShape(shapeQuery, 8);
+                    foreach (var overlap in overlaps)
+                    {
+                        if (overlap["collider"].As<GodotObject>() is Hitbox shapeBox)
+                        {
+                            box = shapeBox;
+                            impactPoint = from + sampleDir * (range * 0.85f);
+                            break;
+                        }
+                    }
+                }
+
+                if (box == null)
                 {
                     continue;
                 }
 
-                if (hit["collider"].As<GodotObject>() is not Hitbox box)
-                {
-                    continue;
-                }
-
-                var headshot = box.PartName == "head";
+                headshot = box.PartName == "head";
                 if (box.Owner3D is TrainingDummy dummy && damaged.Add(dummy))
                 {
-                    dummy.TakeDamage(MeleeDamage * box.DamageMultiplier);
+                    dummy.TakeDamage(MeleeDamage * box.DamageMultiplier * (1f + 0.6f * damageRatio));
                 }
 
                 if (!hitAny)
                 {
                     hitAny = true;
-                    SpawnMeleeImpact((Vector3)hit["position"], headshot);
+                    SpawnMeleeImpact(impactPoint, headshot);
                 }
             }
         }
@@ -1435,6 +1687,27 @@ namespace CirnoSnowParty.Gameplay
             AddChild(area);
         }
 
+        /// <summary>近战攻击范围指示器（蓄力时显示）。</summary>
+        private void CreateMeleeRange()
+        {
+            _meleeRange = new MeleeRangeIndicator { Name = "MeleeRange" };
+            AddChild(_meleeRange);
+        }
+
+        /// <summary>脚下显示圈：循环旋转呼吸，之后可用来显示攻击范围。</summary>
+        private void CreateCharacterRing()
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/vfx/character/characterRing.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var ring = scene.Instantiate<CharacterRing>();
+            ring.Name = "CharacterRing";
+            AddChild(ring);
+        }
+
         /// <summary>雪剑模型：挂在一个绕角色旋转的枢轴上，横扫时刀身沿弧线掠过。</summary>
         private void CreateSwordRig()
         {
@@ -1442,7 +1715,7 @@ namespace CirnoSnowParty.Gameplay
             {
                 Name = "SwordPivot",
                 Visible = false,
-                Position = new Vector3(0.28f, 1.02f, 0.34f),   // 右手位置
+                Position = new Vector3(0f, 1.02f, 0f),   // 圆心在胸口，剑柄沿半径扫过
             };
 
             var scene = GD.Load<PackedScene>("res://gameAsset/models/bullet/snowSword/snowSword.gltf");
@@ -1450,8 +1723,8 @@ namespace CirnoSnowParty.Gameplay
             {
                 _swordModel = scene.Instantiate<Node3D>();
                 _swordModel.Name = "SwordModel";
-                _swordModel.Position = Vector3.Zero;          // 剑柄就在枢轴上（即右手）
-                _swordModel.Rotation = new Vector3(Mathf.DegToRad(-90f), 0f, 0f);   // +Y → -Z（枢轴前向）
+                _swordModel.Position = new Vector3(0f, 0f, 0.75f);   // 剑柄在半径 0.75m 处，绕身体扫出扇形
+                _swordModel.Rotation = new Vector3(Mathf.DegToRad(90f), 0f, 0f);   // +Y → +Z（沿半径向外）
                 _swordModel.Scale = Vector3.One * 1.1f;
                 _swordPivot.AddChild(_swordModel);
             }
@@ -1460,7 +1733,7 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>雪剑横扫：快速出现 → 沿 145° 弧线挥砍（轨迹刀光）→ 快速消失。</summary>
-        private void SwingBlade()
+        private void SwingBlade(float rangeScale = 1f)
         {
             if (_swordPivot == null)
             {
@@ -1468,7 +1741,8 @@ namespace CirnoSnowParty.Gameplay
             }
 
             const float HalfArc = 72.5f;
-            const float SweepTime = 0.34f;   // 挥剑更慢
+            const float Windup = 0.10f;        // 前摇：拔剑/蓄势（更快起手）
+            const float SweepTime = 0.20f;     // 挥砍（更快、更有爆发力）
 
             // 朝鼠标指向的方向转身（与射击一致）
             var aim = GetAimPoint();
@@ -1479,37 +1753,514 @@ namespace CirnoSnowParty.Gameplay
                 FaceTarget(aimDir.Normalized());
             }
 
+            // 挥砍前冲：蓄力重击冲得更远
+            var charge01 = Mathf.Clamp((rangeScale - 1f) / 0.45f, 0f, 1f);
+            var lungeDir = new Vector3(aimDir.X, 0f, aimDir.Z);
+            lungeDir = lungeDir.LengthSquared() > 0.0001f
+                ? lungeDir.Normalized()
+                : new Vector3(GlobalTransform.Basis.Z.X, 0f, GlobalTransform.Basis.Z.Z).Normalized();
+
+            // 冲刺在前摇结束后才开始，保证"冲刺 75% 出手"的时序成立
+            var startLunge = CreateTween();
+            startLunge.TweenInterval(Windup);
+            startLunge.TweenCallback(Callable.From(() =>
+            {
+                _lungeTimer = LungeTime * Mathf.Lerp(1f, 1.4f, charge01);
+                _heavyLunge = charge01 > 0.5f;
+                _lungeDir = lungeDir;
+            }));
+
             var pivot = _swordPivot;
+            var startYaw = -Mathf.DegToRad(HalfArc);           // 右前方起手（-X 侧）
+
+            // 从前摇姿态平滑起手：不直接设角度，交给 tween 从当前值过渡
             pivot.Visible = true;
-            pivot.Scale = Vector3.One * 0.05f;
-            pivot.Rotation = new Vector3(0f, Mathf.Pi - Mathf.DegToRad(HalfArc), 0f);   // 以正面为圆心
+            _swordOut = true;
+            _swordPoseInit = false;
+            _swinging = true;   // 挥砍期间禁止待机逻辑写入姿态
+            // 攻击时剑身放平（清掉跑动/待机的倾斜）
+            pivot.Rotation = new Vector3(0f, pivot.Rotation.Y, 0f);
+
+            // —— 前摇：剑从无到有长出来，同时从身后拉到起手位 ——
+            var tween = CreateTween();
+            tween.SetParallel(true);
+            tween.TweenProperty(pivot, "scale", Vector3.One, Windup)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+            // 剑身从身后拉出的感觉：先把 yaw 拉回一点再扫
+            tween.TweenProperty(pivot, "rotation:y", startYaw - Mathf.DegToRad(22f), Windup * 0.5f)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);
+            tween.TweenProperty(pivot, "rotation:y", startYaw, Windup)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+
+            // —— 冲刺等待（角色前冲，剑尚未挥出）——
+            var lungeWait = Mathf.Clamp((rangeScale - 1f) / 0.45f, 0f, 1f);
+            tween.Chain().TweenInterval(LungeTime * Mathf.Lerp(1f, 1.4f, lungeWait) * 0.75f);
+
+            // —— 挥砍 ——
+            tween.Chain().TweenProperty(pivot, "rotation:y", Mathf.DegToRad(HalfArc), SweepTime)
+                .SetEase(Tween.EaseType.InOut).SetTrans(Tween.TransitionType.Cubic);   // 加速甩出、末端急停
+
+            // —— 挥砍结束：不缩小，直接进入持剑待机（缩小只在收剑时发生）——
+            tween.Chain().TweenCallback(Callable.From(() =>
+            {
+                _swinging = false;
+
+                // 刀光已到达最终位置：脱离角色节点，冻结在世界坐标里，
+                // 之后角色的移动/转身/收剑都不会再拖动它
+                if (_activeSlash != null && IsInstanceValid(_activeSlash))
+                {
+                    var parent = GetParent();
+                    if (parent != null)
+                    {
+                        _activeSlash.Reparent(parent, true);
+                    }
+
+                    _activeSlash.FadeOutNow();
+                }
+
+                _activeSlash = null;
+
+                if (_swordPivot != null)
+                {
+                    // 挥完不收剑，进入持剑待机
+                    _swordPivot.Visible = true;
+                    _swordPivot.Scale = Vector3.One;
+                    _swordOut = true;
+                    _swordIdleT = 0f;
+                    _swordYaw = Mathf.DegToRad(72.5f);
+                    _swordPitch = 0f;
+                    _swordPoseInit = true;
+                }
+            }));
+
+            // 刀光在前摇结束、真正开始挥砍时才出现
+            // 刀光在冲刺结束、真正进入扫击时出现，位置与判定一致
+            var lunge01 = Mathf.Clamp((rangeScale - 1f) / 0.45f, 0f, 1f);
+            var slashDelay = Windup + LungeTime * Mathf.Lerp(1f, 1.4f, lunge01) * 0.75f;
+
+            var slashTimer = CreateTween();
+            slashTimer.TweenInterval(slashDelay);
+            slashTimer.TweenCallback(Callable.From(() => SpawnSwordSlash(rangeScale)));
+        }
+
+        /// <summary>按 ApplyLunge 的逐帧速度插值模拟冲刺距离（到出手时刻为止）。</summary>
+        private float PredictLungeDistance(float ratio)
+        {
+            var duration = LungeTime * Mathf.Lerp(1f, 1.4f, ratio) * 0.75f;
+            var targetSpeed = LungeSpeed * Mathf.Lerp(1f, 1.25f, ratio);
+
+            const float Step = 1f / 60f;
+            var velocity = 0f;
+            var distance = 0f;
+
+            for (var time = 0f; time < duration; time += Step)
+            {
+                velocity = Mathf.Lerp(velocity, targetSpeed, 0.75f);
+                distance += velocity * Step;
+            }
+
+            return distance;
+        }
+
+        private static Vector3 forward0(float yaw) => new(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+
+        /// <summary>蓄力时显示近战攻击范围，半径随蓄力增长。</summary>
+        private void UpdateMeleeRangeIndicator()
+        {
+            if (_meleeRange == null)
+            {
+                return;
+            }
+
+            if (!_meleeCharging)
+            {
+                _meleeRange.SetVisible(false);
+                _meleeRange.UpdateWaveRange(false, 0f, 0f, 0f, Vector3.Zero);
+                return;
+            }
+
+            var ratio = Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f);
+            var radius = MeleeRange * Mathf.Lerp(1f, 1.45f, ratio);
+
+            // 朝向鼠标瞄准方向
+            var aim = GetAimPoint() - GlobalPosition;
+            aim.Y = 0f;
+            var yaw = aim.LengthSquared() > 0.0001f
+                ? Mathf.Atan2(aim.X, aim.Z)
+                : GlobalRotation.Y;
+
+            // 贴地
+            var from = GlobalPosition + Vector3.Up * 1.2f;
+            var to = GlobalPosition + Vector3.Down * 6f;
+            var query = PhysicsRayQueryParameters3D.Create(from, to);
+            query.CollideWithAreas = false;
+            if (this is CollisionObject3D body)
+            {
+                query.Exclude = new Godot.Collections.Array<Rid> { body.GetRid() };
+            }
+
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            var ground = hit.Count > 0
+                ? new Vector3(GlobalPosition.X, ((Vector3)hit["position"]).Y + 0.03f, GlobalPosition.Z)
+                : new Vector3(GlobalPosition.X, GlobalPosition.Y + 0.03f, GlobalPosition.Z);
+
+            // 预显示扇形向瞄准方向前移（固定偏移 + 冲刺预测距离）
+            var lungeDistance = PredictLungeDistance(ratio);
+            // 偏移完全由实时蓄力进度推算的冲刺距离决定，不再使用固定值
+            var forwardOffset = lungeDistance;
+            var sectorCenter = ground + forward0(yaw) * forwardOffset;
+            _meleeRange.UpdateRange(true, radius, yaw, sectorCenter);
+
+            // 蓄满时额外显示剑气飞行范围
+            var full = ratio >= 0.999f;
+            var forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            // 剑气从冲刺后的位置生成（复用上面算好的 lungeDistance）
+            var waveStart = ground + forward * (0.9f + lungeDistance);
+            // 剑气实际可见范围：飞行约 0.55s（6m）、弯月有效宽度约 4.2m
+            _meleeRange.UpdateWaveRange(full, 6.0f, 4.2f, yaw, waveStart);
+        }
+
+        /// <summary>近战蓄力循环动画：站立全身蓄力；移动时下半身走路、上半身保持蓄力。</summary>
+        private void UpdateMeleeChargeAnim()
+        {
+            if (!_meleeCharging || _swinging || _anims == null || _charging || _rollTimer > 0f)
+            {
+                return;   // 翻滚时让翻滚动画优先，不要被蓄力姿势覆盖
+            }
+
+            if (!IsOnFloor())
+            {
+                // 空中：下半身不再跑步，改为悬浮的腿部动作
+                if (_lowerAnims != null && _lowerAnims.IsPlaying())
+                {
+                    var floatLower = EnsureFilteredClip("Float", "floatLower", keepLowerBody: true);
+                    if (_lowerAnims.CurrentAnimation != floatLower)
+                    {
+                        _lowerAnims.Play(floatLower, 0.15f);
+                    }
+                }
+
+                // 悬浮中蓄力：播蓄力动画而不是悬浮动画（悬浮本身不中断）
+                if (_hovering && _currentClip != "Charge")
+                {
+                    PlayChargeAnim();
+                }
+
+                if (_hovering)
+                {
+                    _anims.SpeedScale = 0.55f;
+                }
+
+                return;
+            }
+
+            var hspeed = new Vector2(Velocity.X, Velocity.Z).Length();
+            var moving = hspeed > 0.25f;
+
+            if (!moving)
+            {
+                if (_lowerAnims != null && _lowerAnims.IsPlaying())
+                {
+                    _lowerAnims.Stop();
+                }
+
+                if (_currentClip != "Charge")
+                {
+                    PlayChargeAnim();
+                }
+
+                _anims.SpeedScale = 0.55f;
+                return;
+            }
+
+            EnsureLowerBodyPlayer();
+
+            // 上半身：蓄力（去掉下半身骨骼轨迹）
+            var upperName = EnsureFilteredClip("Charge", "chargeUpper", keepLowerBody: false);
+            if (_anims.CurrentAnimation != upperName)
+            {
+                _anims.Play(upperName, 0.10f);
+            }
+
+            _anims.SpeedScale = 0.8f;
+
+            // 下半身：按当前速度选择 Walk / Run（只保留下半身骨骼轨迹）
+            var runThreshold = Mathf.Max(MoveSpeed, 0.1f) * 0.55f;
+            var sourceClip = hspeed > runThreshold ? "Run" : "Walk";
+            var lowerName = EnsureFilteredClip(sourceClip, sourceClip == "Run" ? "runLower" : "walkLower", keepLowerBody: true);
+            if (_lowerAnims.CurrentAnimation != lowerName)
+            {
+                _lowerAnims.Play(lowerName, 0.10f);
+            }
+
+            _lowerAnims.SpeedScale = Mathf.Clamp(hspeed / Mathf.Max(MoveSpeed, 0.1f) * 1.5f, 0.7f, 1.7f);
+            _currentClip = "Charge";
+        }
+
+        /// <summary>蓄力时上半身的轻微摆动：挂在 AnimationPlayer 下，确保在动画之后写入骨骼。</summary>
+        private void EnsureChargeSway()
+        {
+            if (_chargeSway != null || _anims == null || !IsInstanceValid(_anims))
+            {
+                return;
+            }
+
+            Skeleton3D skeleton = null;
+            foreach (var child in FindChildren("*", "Skeleton3D", true, false))
+            {
+                skeleton = child as Skeleton3D;
+                if (skeleton != null)
+                {
+                    break;
+                }
+            }
+
+            if (skeleton == null)
+            {
+                return;
+            }
+
+            var bone = skeleton.FindBone("J_Bip_C_Spine");
+            if (bone < 0)
+            {
+                bone = skeleton.FindBone("J_Bip_C_Chest");
+            }
+
+            if (bone < 0)
+            {
+                bone = 0;
+            }
+
+            _chargeSway = new BoneSway
+            {
+                Name = "ChargeSway",
+                Skeleton = skeleton,
+                BoneIndex = bone,
+                Amplitude = 1.4f,
+                Speed = 1.6f,
+                Active = false,
+            };
+
+            // 作为 AnimationPlayer 的子节点，处理顺序排在动画之后
+            _anims.AddChild(_chargeSway);
+        }
+
+        /// <summary>创建承载下半身动画的第二个 AnimationPlayer。</summary>
+        private void EnsureLowerBodyPlayer()
+        {
+            if (_lowerAnims != null || _anims == null)
+            {
+                return;
+            }
+
+            _lowerAnims = new AnimationPlayer { Name = "LowerBodyAnims" };
+
+            // 必须和主 AnimationPlayer 同父，RootNode 的相对路径才一致
+            var parent = _anims.GetParent();
+            (parent ?? this).AddChild(_lowerAnims);
+            _lowerAnims.RootNode = _anims.RootNode;
+        }
+
+        /// <summary>复制一份动画，按骨骼名筛选出上半身或下半身轨迹，返回可播放的动画路径。</summary>
+        private string EnsureFilteredClip(string sourceName, string targetName, bool keepLowerBody)
+        {
+            var key = targetName;
+            if (_filteredClips.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var source = _anims.GetAnimation(sourceName);
+            if (source == null)
+            {
+                return sourceName;
+            }
+
+            var dup = (Animation)source.Duplicate();
+            dup.ResourceName = targetName;
+
+            for (var i = 0; i < dup.GetTrackCount(); i++)
+            {
+                var path = dup.TrackGetPath(i).ToString().ToLowerInvariant();
+                var isLower = IsLowerBodyBone(path);
+                dup.TrackSetEnabled(i, keepLowerBody ? isLower : !isLower);
+            }
+
+            var library = new AnimationLibrary();
+            library.AddAnimation(targetName, dup);
+
+            var playback = $"{targetName}/{targetName}";
+            if (keepLowerBody)
+            {
+                _lowerAnims.AddAnimationLibrary(targetName, library);
+            }
+            else
+            {
+                _anims.AddAnimationLibrary(targetName, library);
+            }
+
+            _filteredClips[key] = playback;
+            return playback;
+        }
+
+        private static bool IsLowerBodyBone(string path)
+        {
+            return path.Contains("upperleg") || path.Contains("lowerleg")
+                || path.Contains("thigh") || path.Contains("shin")
+                || path.Contains("foot") || path.Contains("toebase")
+                || path.Contains("calf") || path.Contains("leg");
+        }
+
+
+        /// <summary>蓄力时提前亮剑：进入持剑待机姿态，作为攻击预兆。</summary>
+        private void ShowSwordIdle()
+        {
+            if (_swordPivot == null || _swordOut)
+            {
+                return;
+            }
+
+            _swordPivot.Visible = true;
+            _swordPivot.Scale = Vector3.One * 0.2f;
+            _swordOut = true;
+            _swordPoseInit = false;
 
             var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
-            tween.TweenProperty(pivot, "scale", Vector3.One, 0.06f);
-            tween.TweenProperty(pivot, "rotation:y", Mathf.Pi + Mathf.DegToRad(HalfArc), SweepTime)
-                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-            tween.TweenProperty(pivot, "scale", Vector3.One * 0.01f, 0.07f)
-                .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(_swordPivot, "scale", Vector3.One, 0.14f);
+        }
+
+        /// <summary>收起雪剑（使用其它攻击时调用）。</summary>
+        private void SheatheSword()
+        {
+            // 近战蓄力期间不收剑（即使正在使用远程武器）
+            if (_meleeCharging)
+            {
+                return;
+            }
+
+            if (!_swordOut || _swordPivot == null)
+            {
+                return;
+            }
+
+            _swordOut = false;
+            var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(_swordPivot, "scale", Vector3.One * 0.01f, 0.12f);
             tween.TweenCallback(Callable.From(() =>
             {
-                if (_swordPivot != null)
+                if (_swordPivot != null && !_swordOut)
                 {
                     _swordPivot.Visible = false;
                 }
-
-                _swinging = false;
             }));
+        }
 
-            // 新月刀光
-            var slashScene = GD.Load<PackedScene>("res://scenes/vfx/weapon/snowSwordSlash.tscn");
-            if (slashScene != null)
+        /// <summary>持剑待机：剑放在右手侧，跑动时向下倾斜像拖着剑跑；姿态变化走插值。</summary>
+        private void UpdateSwordIdle(float dt)
+        {
+            if (!_swordOut || _swinging || _swordPivot == null || !_swordPivot.Visible)
             {
-                var slash = slashScene.Instantiate<Node3D>();
-                AddChild(slash);
-                // 刀光圆心必须与剑的旋转枢轴重合，否则半径线与圆弧会错位
-                slash.Position = _swordPivot.Position;
-                slash.Rotation = Vector3.Zero;   // 水平平砍
+                return;
             }
+
+            _swordIdleT += dt;
+
+            var speed = new Vector2(Velocity.X, Velocity.Z).Length();
+            var running = IsOnFloor() && speed > 0.6f;
+            var airborne = !IsOnFloor();
+
+            // —— 目标姿态 ——
+            // 待机：剑在右手边、接近水平；跑动：剑尖向下拖；空中：剑尖上抬
+            // yaw≈0 时刀刃指向角色背后，剑柄在右手后方
+            var targetYaw = Mathf.DegToRad(-138f);   // 剑柄停在右后方，剑尖指向身后
+            // 正值会让剑尖上抬，因此跑动用负值让刀尖斜向下拖地
+            var targetPitch = running ? Mathf.DegToRad(20f) : Mathf.DegToRad(6f);
+            if (airborne)
+            {
+                targetPitch = Mathf.DegToRad(-16f);
+            }
+
+            if (!_swordPoseInit)
+            {
+                _swordYaw = _swordPivot.Rotation.Y;
+                _swordPitch = _swordPivot.Rotation.X;
+                _swordPoseInit = true;
+            }
+
+            // 平滑过渡，消除跳变
+            var k = Mathf.Clamp(dt * 9f, 0f, 1f);
+            _swordYaw = Mathf.LerpAngle(_swordYaw, targetYaw, k);
+            _swordPitch = Mathf.LerpAngle(_swordPitch, targetPitch, k);
+
+            // —— 叠加摆动 ——
+            float freq = running ? 7.0f : 1.6f;
+            float swayAmp = running ? 0.12f : 0.05f;
+            float bobAmp = running ? 0.03f : 0.01f;
+
+            var sway = Mathf.Sin(_swordIdleT * freq) * swayAmp;
+            var bob = Mathf.Sin(_swordIdleT * freq * 2f) * bobAmp;
+
+            var rotation = new Vector3(_swordPitch, _swordYaw + sway, 0f);
+            var targetPos = _swordHomePos + new Vector3(0f, bob + (airborne ? 0.05f : 0f), 0f);
+            var position = _swordPivot.Position.Lerp(targetPos, k);
+
+            // —— 蓄力抖动：幅度随蓄力进度增强，蓄满时高频微颤 ——
+            if (_meleeCharging)
+            {
+                var ratio = Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f);
+                var ease = ratio * ratio;                          // 蓄满才明显
+                var amp = Mathf.Lerp(0.15f, 0.9f, ease);           // 抖幅（度）
+                var shakeFreq = Mathf.Lerp(7f, 13f, ease);         // 低频、缓慢颤动
+                var t2 = _swordIdleT * shakeFreq;
+
+                // 用两个低频正弦相乘，产生有节奏的"呼吸式"颤动，而不是高频乱抖
+                var organic = Mathf.Sin(t2) * (0.6f + 0.4f * Mathf.Sin(t2 * 0.31f));
+
+                rotation.X += organic * Mathf.DegToRad(amp);
+                rotation.Y += Mathf.Sin(t2 * 0.87f + 1.1f) * Mathf.DegToRad(amp * 0.7f);
+                rotation.Z += Mathf.Sin(t2 * 0.73f + 2.3f) * Mathf.DegToRad(amp * 0.9f);
+
+                position += new Vector3(
+                    Mathf.Sin(t2 * 0.93f) * 0.0012f * amp,
+                    Mathf.Sin(t2 * 0.81f + 0.7f) * 0.0010f * amp,
+                    Mathf.Sin(t2 * 1.07f + 1.9f) * 0.0012f * amp);
+
+                // —— 有规律的"心跳"式脉动：每拍开头一次快速抖动，随后衰减 ——
+                var beatPeriod = Mathf.Lerp(0.52f, 0.30f, ratio);                       // 蓄满后心跳更快
+                var beatPhase = Mathf.PosMod(_meleeChargeTimer, beatPeriod) / beatPeriod;
+                var beatPulse = Mathf.Exp(-beatPhase * 5f);                            // 0..1，每拍衰减
+                var beatAmp = Mathf.Lerp(0.35f, 1.2f, ratio) * beatPulse;              // 抖动幅度
+
+                rotation.Z += Mathf.Sin(_swordIdleT * 26f) * Mathf.DegToRad(beatAmp);
+                rotation.X += Mathf.Sin(_swordIdleT * 22f + 0.5f) * Mathf.DegToRad(beatAmp * 0.6f);
+                position.Y += Mathf.Sin(_swordIdleT * 24f) * 0.004f * beatAmp;
+            }
+
+            _swordPivot.Rotation = rotation;
+            _swordPivot.Position = position;
+        }
+
+        /// <summary>实例化刀光，圆心与剑的枢轴重合。</summary>
+        private void SpawnSwordSlash(float rangeScale = 1f)
+        {
+            var slashScene = GD.Load<PackedScene>("res://scenes/vfx/weapon/snowSwordSlash.tscn");
+            if (slashScene == null || _swordPivot == null)
+            {
+                return;
+            }
+
+            var slash = slashScene.Instantiate<Node3D>();
+            AddChild(slash);
+            slash.Position = _swordPivot.Position;
+            slash.Rotation = Vector3.Zero;   // 水平平砍，跟随角色
+
+            // 蓄力重击：刀光整体放大，范围与判定一致
+            if (rangeScale > 1.001f)
+            {
+                slash.Scale = Vector3.One * rangeScale;
+            }
+
+            _activeSlash = slash as SwordSlashArc;
         }
 
 
@@ -1532,9 +2283,16 @@ namespace CirnoSnowParty.Gameplay
 
             _reticle.Position = GetViewport().GetMousePosition() - _reticle.Size / 2f;
 
-            if (_chargeRing != null)
+            var mouse = GetViewport().GetMousePosition();
+
+            if (_rangedRing != null)
             {
-                _chargeRing.GlobalPosition = GetViewport().GetMousePosition() - _chargeRing.Size / 2f;
+                _rangedRing.GlobalPosition = mouse - _rangedRing.Size / 2f;
+            }
+
+            if (_meleeRing != null)
+            {
+                _meleeRing.GlobalPosition = mouse - _meleeRing.Size / 2f;
             }
 
             var state = ReticleState();
@@ -1660,7 +2418,7 @@ namespace CirnoSnowParty.Gameplay
             if (_anims == null || !_anims.HasAnimation(clip)) return;
             _currentClip = clip;
             _anims.SpeedScale = Mathf.Max(animLength / Mathf.Max(AttackLockTime, 0.05f), 0.2f);
-            _anims.Play(clip, 0.12f);
+            _anims.Play(clip, 0.22f);   // 蓄力/待机切到攻击时更柔和，避免姿态跳变
         }
 
         private void PlayClip(string clip)

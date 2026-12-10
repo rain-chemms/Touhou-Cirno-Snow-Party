@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c56bahmllesqr"
-path="res://.godot/imported/slashBlade.png-6abc6e353266587571003b7ccd2872c8.ctex"
+uid="uid://hf45hf4bsdwl"
+path="res://.godot/imported/wave_ref.png-d0a1a8c15d847efe9df67f2e83095f0b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://gameAsset/textures/vfx/slashBlade.png"
-dest_files=["res://.godot/imported/slashBlade.png-6abc6e353266587571003b7ccd2872c8.ctex"]
+source_file="res://preview/wave_ref.png"
+dest_files=["res://.godot/imported/wave_ref.png-d0a1a8c15d847efe9df67f2e83095f0b.ctex"]
 
 [params]
 

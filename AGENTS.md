@@ -179,7 +179,7 @@ gameAsset/audios/sfx/weapon/
 | --- | --- |
 | `scripts/gameplay/SwordSlashArc.cs` | 程序化生成月牙网格（内外半径、开角、两端收尖），播放扫过/淡出动画 |
 | `gameAsset/shaders/swordSlashArc.gdshader` | 贴图采样 + 内蓝外白渐变 + 刃口高光 + 加色混合 |
-| `gameAsset/textures/vfx/slashBlade.png` | 剑痕贴图（竖向渐变 + 条纹噪声） |
+| `gameAsset/textures/vfx/swordSlash/slashBlade.png` | 剑痕贴图（竖向渐变 + 条纹噪声） |
 | `scenes/vfx/weapon/snowSwordSlash.tscn` | 预制件，实例化即自动播放一次 |
 
 ### 5.3 关键参数
@@ -187,7 +187,7 @@ gameAsset/audios/sfx/weapon/
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `InnerRadius` | 0.75 | 月牙内缘半径 |
-| `OuterRadius` | 1.85 | 刃口半径（决定攻击距离观感） |
+| `OuterRadius` | 2.25 | 刃口半径（略大于剑尖半径 2.13） |
 | `ArcDegrees` | 150 | 月牙开角，需略大于判定用的 145° |
 | `Thickness` | 0.55 | 月牙厚度占比，越大越"厚重" |
 
