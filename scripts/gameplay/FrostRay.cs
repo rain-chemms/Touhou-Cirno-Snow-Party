@@ -921,10 +921,22 @@ namespace CirnoSnowParty.Gameplay
                 targetWidth = ThinBeamWidth;
             }
 
-            // 展开/收回动画；极光的展开速度大幅加快
-            var expandSpeed = State == RayState.Ultimate ? 16f : BeamExpandSpeed;
-            var speed = targetWidth > _beamCurrentWidth ? expandSpeed : BeamShrinkSpeed;
-            _beamCurrentWidth = Mathf.MoveToward(_beamCurrentWidth, targetWidth, speed * dt);
+            // 展开：匀速且很快；收回：指数衰减，先快后慢
+            if (targetWidth > _beamCurrentWidth)
+            {
+                var expandSpeed = State == RayState.Ultimate ? 16f : BeamExpandSpeed;
+                _beamCurrentWidth = Mathf.MoveToward(_beamCurrentWidth, targetWidth, expandSpeed * dt);
+            }
+            else
+            {
+                var k = 1f - Mathf.Exp(-9f * dt);
+                _beamCurrentWidth = Mathf.Lerp(_beamCurrentWidth, targetWidth, k);
+
+                if (Mathf.Abs(_beamCurrentWidth - targetWidth) < 0.002f)
+                {
+                    _beamCurrentWidth = targetWidth;
+                }
+            }
 
             if (_beamCurrentWidth <= ThinBeamWidth * 0.9f && !firing && !charging)
             {
