@@ -1,0 +1,8 @@
+﻿{
+  "characters": {
+    "cirno": {
+      "frostRay": { "freezeRatio": 0.62, "note": "双手前伸的开火姿势" },
+      "snowball": { "freezeRatio": 1.0 }
+    }
+  }
+}

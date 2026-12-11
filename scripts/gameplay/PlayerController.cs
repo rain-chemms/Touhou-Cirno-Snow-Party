@@ -50,6 +50,57 @@ namespace CirnoSnowParty.Gameplay
         private AnimationPlayer _lowerAnims;
         private BoneSway _chargeSway;
         private MeleeRangeIndicator _meleeRange;
+        private FrostRay _frostRay;
+        private bool _frostFiringAnim;
+        private static float _frostFreezeRatio = 0.62f;
+        private static bool _frostFreezeLoaded;
+
+        /// <summary>从配置读取该角色该武器的开火定格比例（0~1）。</summary>
+        private static void EnsureFrostFreezeRatio()
+        {
+            if (_frostFreezeLoaded)
+            {
+                return;
+            }
+
+            _frostFreezeLoaded = true;
+
+            using var file = FileAccess.Open("res://data/config/weaponAnimation.json", FileAccess.ModeFlags.Read);
+            if (file == null)
+            {
+                return;
+            }
+
+            var json = new Json();
+            if (json.Parse(file.GetAsText()) != Error.Ok)
+            {
+                return;
+            }
+
+            var root = json.Data.AsGodotDictionary();
+            if (!root.TryGetValue("characters", out var charsVariant))
+            {
+                return;
+            }
+
+            var chars = charsVariant.AsGodotDictionary();
+            if (!chars.TryGetValue("cirno", out var cirnoVariant))
+            {
+                return;
+            }
+
+            var cirno = cirnoVariant.AsGodotDictionary();
+            if (!cirno.TryGetValue("frostRay", out var weaponVariant))
+            {
+                return;
+            }
+
+            var weapon = weaponVariant.AsGodotDictionary();
+            if (weapon.TryGetValue("freezeRatio", out var ratioVariant))
+            {
+                _frostFreezeRatio = Mathf.Clamp((float)ratioVariant.AsDouble(), 0.05f, 1f);
+            }
+        }
         private float _previewOffsetSmooth;
         private readonly System.Collections.Generic.Dictionary<string, string> _filteredClips = new();
         private Camera3D _camera;
@@ -61,6 +112,7 @@ namespace CirnoSnowParty.Gameplay
         private float _chargeTimer;
         private bool _meleeCharging;
         private float _meleeChargeTimer;
+        [Export] public float FrostAimFaceSpeed { get; set; } = 4f;   // 开火时角色转向瞄准方向的速度（弧度/秒）
         [Export] public float MeleeChargeTime { get; set; } = 0.55f;   // 雪剑蓄力所需时间
         [Export] public float MeleeChargeThreshold { get; set; } = 0.6f;
         private bool _charging;
@@ -162,6 +214,18 @@ namespace CirnoSnowParty.Gameplay
             CreateSwordRig();
             CreateCharacterRing();
             CreateMeleeRange();
+
+            var rangedId = GameState.Instance?.RangedWeapon ?? "snowball";
+            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--frostray") >= 0)
+            {
+                rangedId = "frostRay";   // 调试用：直接装备冰冻射线
+            }
+
+            if (rangedId == "frostRay")
+            {
+                _frostRay = new FrostRay { Name = "FrostRay" };
+                AddChild(_frostRay);
+            }
             CreateReticle();
             PlayClip("Idle");
         }
@@ -206,11 +270,39 @@ namespace CirnoSnowParty.Gameplay
             }
 
             MoveAndSlide();
+            UpdateFrostRayFiringAnim();
             UpdateMeleeRangeIndicator();
             UpdateMeleeChargeAnim();
             UpdateSwordIdle(dt);
             UpdateHoverWind(dt);
             UpdateFootsteps(dt);
+            if (_frostRay != null && _frostRay.IsLocked && _meleeCharging)
+            {
+                // 进入极光：取消近战蓄力，避免打断极光表现
+                _meleeCharging = false;
+                _meleeChargeTimer = 0f;
+                if (_meleeRing != null)
+                {
+                    _meleeRing.Visible = false;
+                    _meleeRing.Progress = 0f;
+                }
+            }
+
+            if (_frostRay != null)
+            {
+                _frostRay.UpdateAim(GetAimPoint(), dt, GlobalPosition);
+                _frostRay.UpdateBeam(GlobalPosition);
+
+                // 冰冻射线蓄能/开火/极光期间收起近战武器
+                if (_frostRay.State is FrostRay.RayState.Startup
+                    or FrostRay.RayState.Firing
+                    or FrostRay.RayState.UltimateAim
+                    or FrostRay.RayState.Ultimate)
+                {
+                    SheatheSword(force: !_meleeCharging);
+                }
+            }
+
             FollowCamera(dt);
             UpdateReticle();
         }
@@ -276,12 +368,16 @@ namespace CirnoSnowParty.Gameplay
 
             var direction = new Vector3(input.X, 0f, input.Y);
             var attacking = _attackLock > 0f;
+            var frostAiming = _frostRay != null
+                && _frostRay.State is FrostRay.RayState.Startup or FrostRay.RayState.Firing;
             var speed = (Input.IsActionPressed("sneak") ? SneakSpeed : MoveSpeed) * _speedScale;
+
             if (_charging)
             {
                 // 蓄力完成：彻底定身；蓄力中：大幅减速
                 speed *= _chargeTimer >= ChargeTime ? 0f : ChargeMoveSpeedScale;
             }
+
             if (attacking)
             {
                 speed *= AttackMoveSpeedScale;
@@ -290,6 +386,30 @@ namespace CirnoSnowParty.Gameplay
                 if (_lungeTimer > LungeTime * 0.5f)
                 {
                     speed *= 0.35f;
+                }
+            }
+
+            // 冰冻射线蓄能/开火：角色逐渐转向瞄准方向（不瞬转）
+            if (frostAiming)
+            {
+                // 朝向浮游炮当前瞄准方向（它本身已是渐变值）
+                var targetYaw = _frostRay.EmitterAimYaw;
+                var diff = Mathf.Wrap(targetYaw - Rotation.Y, -Mathf.Pi, Mathf.Pi);
+                var step = FrostAimFaceSpeed * dt;
+                Rotation = new Vector3(0f, Rotation.Y + Mathf.Clamp(diff, -step, step), 0f);
+            }
+
+            // 冰冻射线：蓄能、持续开火、极光前摇都减速
+            if (_frostRay != null)
+            {
+                if (_frostRay.IsLocked)
+                {
+                    speed = 0f;   // 极光锁定期间角色静止
+                }
+                else if (_frostRay.State is FrostRay.RayState.Startup
+                    or FrostRay.RayState.Firing)
+                {
+                    speed *= 0.5f;   // 开火时移速减半
                 }
             }
 
@@ -302,14 +422,14 @@ namespace CirnoSnowParty.Gameplay
 
 
 
-                if (!attacking)
+                if (!attacking && !frostAiming && !(_frostRay?.IsLocked ?? false))
                 {
                     var targetYaw = Mathf.Atan2(direction.X, direction.Z);   // +Z 正面朝向移动方向
                     var yawDiff = Mathf.Wrap(targetYaw - Rotation.Y, -Mathf.Pi, Mathf.Pi);
                     Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 }
 
-                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Run");
                 }
@@ -318,7 +438,7 @@ namespace CirnoSnowParty.Gameplay
             {
                 var slowed = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(Vector3.Zero, MoveFriction * dt);
                 Velocity = new Vector3(slowed.X, Velocity.Y, slowed.Z);
-                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim)
                 {
                     PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
                 }
@@ -342,8 +462,10 @@ namespace CirnoSnowParty.Gameplay
                 _runMist.Emitting = running;
             }
 
-            if (Input.IsActionJustPressed("roll"))
+            if (Input.IsActionJustPressed("roll") && !(_frostRay?.IsLocked ?? false))
             {
+                // 翻滚打断冰冻射线发射
+                _frostRay?.CancelFire();
                 StartRoll(direction);
             }
 
@@ -943,7 +1065,7 @@ namespace CirnoSnowParty.Gameplay
             var jumpPressed = Input.IsActionJustPressed("jump");
             var jumpHeld = Input.IsActionPressed("jump");
 
-            if (jumpPressed && !_swinging && !_charging)
+            if (jumpPressed && !_swinging && !_charging && !(_frostRay?.IsLocked ?? false))
             {
                 if (IsOnFloor())
                 {
@@ -1024,6 +1146,12 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>雪剑挥砍；chargeRatio ≥ 阈值时释放蓄力重击（范围 ×1.75 + 剑气）。</summary>
         public void TryMelee(float chargeRatio = 0f)
         {
+            // 极光锁定期间不能近战
+            if (_frostRay != null && _frostRay.IsLocked)
+            {
+                return;
+            }
+
             if (_meleeTimer > 0f || Stamina < 8f) return;
 
             var ratio = Mathf.Clamp(chargeRatio, 0f, 1f);
@@ -1182,21 +1310,59 @@ namespace CirnoSnowParty.Gameplay
         private void PollMouse()
         {
             var pressed = Input.IsMouseButtonPressed(MouseButton.Left);
-            if (pressed && !_charging && _cooldown <= 0f)
+
+            // 冰冻射线走独立分支（只接管左键，右键近战照常）
+            if (_frostRay != null)
             {
-                StartCharge();
+                if (_rollTimer > 0f)
+                {
+                    // 翻滚期间禁止蓄力/发射：强制中断并吃掉输入
+                    _frostRay.CancelFire();
+                    _frostRay.SneakFiring = false;
+                    UpdateFrostRayHud();
+                }
+                else
+                {
+                    if (pressed)
+                    {
+                        _frostRay.SetEmitterVisible(true);
+                        _frostRay.PressFire();
+                    }
+                    else
+                    {
+                        _frostRay.ReleaseFire();
+                    }
+
+                    _frostRay.SneakFiring = Input.IsActionPressed("sneak");
+                    UpdateFrostRayHud();
+                }
             }
-            else if (!pressed && _charging)
+            else
             {
-                ReleaseCharge();
+                if (pressed && !_charging && _cooldown <= 0f)
+                {
+                    StartCharge();
+                }
+                else if (!pressed && _charging)
+                {
+                    ReleaseCharge();
+                }
             }
 
-            var meleePressed = Input.IsMouseButtonPressed(MouseButton.Right);
+            var meleePressed = Input.IsMouseButtonPressed(MouseButton.Right)
+                && !(_frostRay?.IsLocked ?? false);
+
             if (meleePressed && !_meleeCharging && _meleeTimer <= 0f)
             {
                 _meleeCharging = true;
                 _meleeChargeTimer = 0f;
                 _previewOffsetSmooth = -1f;   // 下次显示时直接对齐
+
+                // 切换近战：收起浮游炮（极光锁定期间不收起）
+                if (_frostRay != null && !_frostRay.IsLocked)
+                {
+                    _frostRay.SetEmitterVisible(false);
+                }
 
                 // 蓄力姿态 + 提前亮剑（不打断悬浮）
                 ShowSwordIdle();
@@ -1277,6 +1443,36 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>近战大环 + 远程小环，都跟随准星。</summary>
+        /// <summary>冰冻射线蓄力条：蓄力显示、极光后闪烁衰减。</summary>
+        private void UpdateFrostRayHud()
+        {
+            if (_frostRay == null)
+            {
+                return;
+            }
+
+            EnsureChargeRings();
+            if (_rangedRing == null)
+            {
+                return;
+            }
+
+            _rangedRing.Visible = _frostRay.Charge > 0.001f || _frostRay.State != FrostRay.RayState.Idle;
+            _rangedRing.Progress = Mathf.Clamp(_frostRay.Charge, 0f, 1f);
+
+            if (_frostRay.IsDraining)
+            {
+                // 过载衰减：环保持显示，只让内部进度颜色闪烁并变红
+                _rangedRing.RingColor = new Color(1f, 0.18f, 0.22f);
+                _rangedRing.FlashProgress = true;
+            }
+            else
+            {
+                _rangedRing.RingColor = new Color(0.92f, 0.98f, 1f);
+                _rangedRing.FlashProgress = false;
+            }
+        }
+
         private void EnsureChargeRings()
         {
             if (_reticle == null)
@@ -1687,6 +1883,7 @@ namespace CirnoSnowParty.Gameplay
             AddChild(area);
         }
 
+
         /// <summary>近战攻击范围指示器（蓄力时显示）。</summary>
         private void CreateMeleeRange()
         {
@@ -1751,6 +1948,12 @@ namespace CirnoSnowParty.Gameplay
             if (aimDir.LengthSquared() > 0.0001f)
             {
                 FaceTarget(aimDir.Normalized());
+            }
+
+            // 极光锁定期间不要收起浮游炮，避免打断极光表现
+            if (_frostRay != null && !_frostRay.IsLocked)
+            {
+                _frostRay.SetEmitterVisible(false);
             }
 
             // 挥砍前冲：蓄力重击冲得更远
@@ -1919,6 +2122,134 @@ namespace CirnoSnowParty.Gameplay
             // 剑气实际可见范围：飞行约 0.55s（6m）、弯月有效宽度约 4.2m
             _meleeRange.UpdateWaveRange(full, 6.0f, 4.2f, yaw, waveStart);
         }
+
+        /// <summary>冰冻射线开火动画：上半身定格在远程攻击末帧，下半身按速度行走。</summary>
+        private void UpdateFrostRayFiringAnim()
+        {
+            if (_frostRay == null || _anims == null)
+            {
+                return;
+            }
+
+            var state = _frostRay.State;
+            var active = state is FrostRay.RayState.Startup or FrostRay.RayState.Firing
+                or FrostRay.RayState.UltimateAim or FrostRay.RayState.Ultimate;
+
+            if (!active)
+            {
+                if (_frostFiringAnim)
+                {
+                    _frostFiringAnim = false;
+                    _frostUpperMode = null;
+
+                    if (_lowerAnims != null)
+                    {
+                        _lowerAnims.Stop();
+                    }
+
+                    // 翻滚/挥砍中不要用 Idle 覆盖当前动作
+                    if (_rollTimer <= 0f && !_swinging)
+                    {
+                        _anims.Play("Idle", 0.2f);
+                        _currentClip = "Idle";
+                    }
+
+                    _frostUpperClip = null;
+                }
+
+                return;
+            }
+
+            EnsureLowerBodyPlayer();
+            EnsureFrostFreezeRatio();
+
+            // 极光开始前 0.5s 就切到远程攻击动作，让姿态在极光启动时已就位；
+            // 普通蓄能/开火仍播蓄力动作
+            var ultimateSoon = state == FrostRay.RayState.UltimateAim && _frostRay.UltimateAimRemaining <= 0.5f;
+            var mode = state == FrostRay.RayState.Ultimate || ultimateSoon ? "attack" : "charge";
+
+            if (!_frostFiringAnim || _frostUpperMode != mode)
+            {
+                _frostFiringAnim = true;
+                _frostUpperMode = mode;
+
+                if (mode == "charge")
+                {
+                    _frostUpperClip = EnsureFilteredClip("Charge", "frostChargeUpper", keepLowerBody: false);
+                    _anims.Play(_frostUpperClip, 0.10f);
+                    _currentClip = "Charge";
+                }
+                else
+                {
+                    _frostUpperClip = EnsureFilteredClip("RangedAttack", "rangedUpper", keepLowerBody: false);
+                    _anims.Play(_frostUpperClip, 0.12f);
+                    _currentClip = "RangedAttack";
+                }
+            }
+
+            // 开火阶段：定格在配置的"双手前伸"帧；蓄能阶段保持循环
+            if (mode == "attack" && _frostUpperClip != null && _anims.CurrentAnimation == _frostUpperClip)
+            {
+                var anim = _anims.GetAnimation(_frostUpperClip);
+                if (anim != null)
+                {
+                    var end = Mathf.Max((float)anim.Length * _frostFreezeRatio, 0f);
+                    if (_anims.CurrentAnimationPosition >= end)
+                    {
+                        _anims.Seek(end, true);
+                        _anims.Pause();
+                    }
+                }
+            }
+
+            // 极光（含启动前 0.5s）：下半身彻底停住
+            if (mode == "attack")
+            {
+                if (_lowerAnims != null && _lowerAnims.IsPlaying())
+                {
+                    _lowerAnims.Stop();
+                }
+
+                return;
+            }
+
+            // 普通开火：下半身动画随速度与"朝向↔移动方向"夹角变化
+            var velocity2D = new Vector2(Velocity.X, Velocity.Z);
+            var hspeed = velocity2D.Length();
+            var running = hspeed > Mathf.Max(MoveSpeed, 0.1f) * 0.55f;
+            var lower = EnsureFilteredClip(running ? "Run" : "Walk",
+                running ? "frostRunLower" : "frostWalkLower", keepLowerBody: true);
+
+            if (_lowerAnims.CurrentAnimation != lower)
+            {
+                _lowerAnims.Play(lower, 0.12f);
+            }
+
+            // 角色正面为 +Z
+            var facing = new Vector2(GlobalTransform.Basis.Z.X, GlobalTransform.Basis.Z.Z);
+            var dir2D = velocity2D.LengthSquared() > 0.0001f ? velocity2D.Normalized() : facing.Normalized();
+            var dot = facing.LengthSquared() > 0.0001f ? facing.Normalized().Dot(dir2D) : 1f;
+
+            var baseScale = Mathf.Clamp(hspeed / Mathf.Max(MoveSpeed, 0.1f) * 1.4f, 0.35f, 1.7f);
+
+            if (dot < -0.35f)
+            {
+                // 背对移动方向：倒放动画（后退步）
+                _lowerAnims.SpeedScale = -baseScale * 1.1f;
+            }
+            else if (Mathf.Abs(dot) < 0.5f)
+            {
+                // 侧向移动：步幅减半
+                _lowerAnims.SpeedScale = baseScale * 0.65f;
+            }
+            else
+            {
+                _lowerAnims.SpeedScale = baseScale;
+            }
+        }
+
+        private string _frostUpperClip;
+        private string _frostUpperMode;
 
         /// <summary>近战蓄力循环动画：站立全身蓄力；移动时下半身走路、上半身保持蓄力。</summary>
         private void UpdateMeleeChargeAnim()
@@ -2130,10 +2461,10 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>收起雪剑（使用其它攻击时调用）。</summary>
-        private void SheatheSword()
+        private void SheatheSword(bool force = false)
         {
-            // 近战蓄力期间不收剑（即使正在使用远程武器）
-            if (_meleeCharging)
+            // 近战蓄力期间默认不收剑；冰冻射线激活时强制收起
+            if (_meleeCharging && !force)
             {
                 return;
             }

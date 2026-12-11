@@ -14,6 +14,9 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>蓄满时的闪烁颜色。</summary>
         public Color FullColor { get; set; } = new(1f, 0.84f, 0.3f);
 
+        /// <summary>进度弧自身闪烁（不影响底圈），用于过载衰减提示。</summary>
+        public bool FlashProgress { get; set; }
+
         public override void _Ready()
         {
             MouseFilter = MouseFilterEnum.Ignore;
@@ -48,6 +51,13 @@ namespace CirnoSnowParty.Gameplay
                 var pulse = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() * 0.012f);
                 color.A = 0.55f + 0.45f * pulse;
                 width += pulse * 2.5f;
+            }
+
+            if (FlashProgress)
+            {
+                // 过载衰减：只让进度弧的透明度闪烁，底圈保持常亮
+                var flash = 0.5f + 0.5f * Mathf.Sin((float)Time.GetTicksMsec() * 0.02f);
+                color.A = 0.25f + 0.75f * flash;
             }
 
             DrawArc(center, Radius, from, to, 48, color, width, true);

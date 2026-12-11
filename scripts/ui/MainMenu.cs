@@ -584,6 +584,7 @@ namespace CirnoSnowParty.UI
             ("snowball", "雪球", "ranged_snowball"),
             ("snowMissile", "冰锥弹", "ranged_snowMissile"),
             ("snowOfuda", "雪符", "ranged_snowOfuda"),
+            ("frostRay", "冰冻射线", "ranged_frostRay"),
         };
 
         private static readonly (string id, string label, string texture)[] MeleeWeapons =
