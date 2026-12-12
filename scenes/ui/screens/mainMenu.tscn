@@ -1,49 +1,46 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://3aol8nlc3fvy"]
 
-[ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="t1"]
-[ext_resource type="Script" path="res://scripts/ui/MainMenu.cs" id="s1"]
+[ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="b1"]
+[ext_resource type="Texture2D" uid="uid://5gsikjwhqwkq" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on.png" id="cb1"]
+[ext_resource type="Texture2D" uid="uid://b4eswwxpfulvr" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off.png" id="cb2"]
+[ext_resource type="Texture2D" uid="uid://dnbk7htoessh6" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
+[ext_resource type="FontFile" uid="uid://c7wykbc58nndx" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="f1"]
+[ext_resource type="FontFile" uid="uid://d0f8wuakopkxb" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="f2"]
 [ext_resource type="PackedScene" path="res://scenes/rooms/shrineHub.tscn" id="h1"]
-[ext_resource type="PackedScene" path="res://scenes/ui/common/uiButton.tscn" id="b1"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/icons/icon_steam.png" id="i1"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/icons/icon_discord.png" id="i2"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/icons/icon_logo.png" id="i3"]
-[ext_resource type="FontFile" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="f1"]
-[ext_resource type="FontFile" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="f2"]
-[ext_resource type="Shader" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
-[ext_resource type="Script" path="res://scripts/ui/TitleGlowFx.cs" id="tw"]
-[ext_resource type="Script" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
-[ext_resource type="Script" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
-[ext_resource type="Script" path="res://scripts/ui/SliderFx.cs" id="sf"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on.png" id="cb1"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off.png" id="cb2"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on_hover.png" id="cb3"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off_hover.png" id="cb4"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
-
+[ext_resource type="Texture2D" uid="uid://clvukwib03x60" path="res://gameAsset/textures/ui/icons/icon_steam.png" id="i1"]
+[ext_resource type="Texture2D" uid="uid://b1i66iesdkuqj" path="res://gameAsset/textures/ui/icons/icon_discord.png" id="i2"]
+[ext_resource type="Texture2D" uid="uid://dwi4bywqpcnh1" path="res://gameAsset/textures/ui/icons/icon_logo.png" id="i3"]
+[ext_resource type="Script" uid="uid://cl4wny3flwbcq" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
+[ext_resource type="Script" uid="uid://cke50mwt8o807" path="res://scripts/ui/MainMenu.cs" id="s1"]
+[ext_resource type="Script" uid="uid://d001biij6rxj" path="res://scripts/ui/SliderFx.cs" id="sf"]
+[ext_resource type="Shader" uid="uid://hhewpy34dc78" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
+[ext_resource type="Script" uid="uid://dg0scpqji3bqd" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="t1"]
+[ext_resource type="Script" uid="uid://dgamssh2xrvva" path="res://scripts/ui/TitleGlowFx.cs" id="tw"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_title"]
 shader = ExtResource("sh1")
 shader_parameter/top_color = Color(0.392157, 0.694118, 0.905882, 1)
 shader_parameter/bottom_color = Color(0.945098, 0.976471, 1, 1)
 shader_parameter/gradient_height = 126.0
+shader_parameter/mouse_local = Vector2(700, 70)
 shader_parameter/glow_radius = 150.0
 shader_parameter/glow_strength = 1.0
-shader_parameter/mouse_local = Vector2(700, 70)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_curve"]
+content_margin_left = 202.0
+content_margin_top = 30.0
+content_margin_right = 44.0
+content_margin_bottom = 30.0
 texture = ExtResource("curveTex")
 texture_margin_left = 186.0
 texture_margin_top = 24.0
 texture_margin_right = 20.0
 texture_margin_bottom = 24.0
-content_margin_left = 202.0
-content_margin_top = 30.0
-content_margin_right = 44.0
-content_margin_bottom = 30.0
 
-[node name="mainMenu" type="Control"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
+
+[node name="mainMenu" type="Control" unique_id=1837373878]
 layout_mode = 3
 anchors_preset = 0
 offset_right = 1920.0
@@ -51,32 +48,32 @@ offset_bottom = 1080.0
 theme = ExtResource("t1")
 script = ExtResource("s1")
 
-[node name="World" type="SubViewportContainer" parent="."]
+[node name="World" type="SubViewportContainer" parent="." unique_id=477317893]
 layout_mode = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 stretch = true
 
-[node name="SubViewport" type="SubViewport" parent="World"]
+[node name="SubViewport" type="SubViewport" parent="World" unique_id=491580617]
 own_world_3d = true
 handle_input_locally = false
 size = Vector2i(1920, 1080)
 render_target_update_mode = 4
 
-[node name="Stage" parent="World/SubViewport" instance=ExtResource("h1")]
+[node name="Stage" parent="World/SubViewport" unique_id=1939342815 instance=ExtResource("h1")]
 
-[node name="MenuLayer" type="Control" parent="."]
-layout_mode = 0
+[node name="MenuLayer" type="Control" parent="." unique_id=1400753313]
+anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 
-[node name="Shade" type="ColorRect" parent="MenuLayer"]
+[node name="Shade" type="ColorRect" parent="MenuLayer" unique_id=1390290883]
 layout_mode = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 color = Color(0.058824, 0.109804, 0.168627, 0)
 
-[node name="TitleOutline" type="Label" parent="MenuLayer"]
+[node name="TitleOutline" type="Label" parent="MenuLayer" unique_id=394405114]
 layout_mode = 0
 offset_left = 196.0
 offset_top = 300.0
@@ -89,9 +86,8 @@ theme_override_fonts/font = ExtResource("f1")
 theme_override_font_sizes/font_size = 112
 text = "UI_START_TITLE"
 
-[node name="Title" type="Label" parent="MenuLayer"]
+[node name="Title" type="Label" parent="MenuLayer" unique_id=1071755735]
 material = SubResource("ShaderMaterial_title")
-script = ExtResource("tw")
 layout_mode = 0
 offset_left = 196.0
 offset_top = 300.0
@@ -100,22 +96,23 @@ offset_bottom = 448.0
 theme_override_fonts/font = ExtResource("f1")
 theme_override_font_sizes/font_size = 112
 text = "UI_START_TITLE"
+script = ExtResource("tw")
 
-[node name="Subtitle" type="Label" parent="MenuLayer"]
+[node name="Subtitle" type="Label" parent="MenuLayer" unique_id=939937370]
+auto_translate_mode = 2
 layout_mode = 0
 offset_left = 360.0
 offset_top = 456.0
 offset_right = 1240.0
 offset_bottom = 450.0
-theme_override_colors/font_color = Color(0.901961, 0.949020, 0.988235, 1)
+theme_override_colors/font_color = Color(0.901961, 0.94902, 0.988235, 1)
 theme_override_colors/font_outline_color = Color(0.086275, 0.211765, 0.341176, 0.9)
 theme_override_constants/outline_size = 8
 theme_override_fonts/font = ExtResource("f2")
 theme_override_font_sizes/font_size = 26
-auto_translate_mode = 2
 text = "TOUHOU  ·  CIRNO SNOWBALL FIGHT"
 
-[node name="Menu" type="VBoxContainer" parent="MenuLayer"]
+[node name="Menu" type="VBoxContainer" parent="MenuLayer" unique_id=522930590]
 layout_mode = 0
 offset_left = 1540.0
 offset_top = 720.0
@@ -123,22 +120,22 @@ offset_right = 1800.0
 offset_bottom = 960.0
 theme_override_constants/separation = 18
 
-[node name="StartButton" type="Button" parent="MenuLayer/Menu" instance=ExtResource("b1")]
-layout_mode = 2
+[node name="StartButton" parent="MenuLayer/Menu" unique_id=1009902834 instance=ExtResource("b1")]
 custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
 text = "UI_MENU_START"
 
-[node name="SettingsButton" type="Button" parent="MenuLayer/Menu" instance=ExtResource("b1")]
-layout_mode = 2
+[node name="SettingsButton" parent="MenuLayer/Menu" unique_id=157385130 instance=ExtResource("b1")]
 custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
 text = "UI_MENU_SETTINGS"
 
-[node name="QuitButton" type="Button" parent="MenuLayer/Menu" instance=ExtResource("b1")]
-layout_mode = 2
+[node name="QuitButton" parent="MenuLayer/Menu" unique_id=1411957577 instance=ExtResource("b1")]
 custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
 text = "UI_MENU_EXIT"
 
-[node name="Links" type="HBoxContainer" parent="MenuLayer"]
+[node name="Links" type="HBoxContainer" parent="MenuLayer" unique_id=829010401]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 56.0
@@ -146,170 +143,162 @@ offset_right = 520.0
 offset_bottom = 76.0
 theme_override_constants/separation = 4
 
-[node name="SteamButton" type="Button" parent="MenuLayer/Links" instance=ExtResource("b1")]
-icon = ExtResource("i1")
-expand_icon = false
-icon_max_width = 12
-layout_mode = 2
+[node name="SteamButton" parent="MenuLayer/Links" unique_id=774906077 instance=ExtResource("b1")]
 custom_minimum_size = Vector2(26, 16)
-text = ""
+layout_mode = 2
 tooltip_text = "Steam"
+text = ""
+icon = ExtResource("i1")
 
-[node name="DiscordButton" type="Button" parent="MenuLayer/Links" instance=ExtResource("b1")]
-icon = ExtResource("i2")
-expand_icon = false
-icon_max_width = 12
-layout_mode = 2
-custom_minimum_size = Vector2(26, 16)
+[node name="DiscordButton" parent="MenuLayer/Links" unique_id=1265563650 instance=ExtResource("b1")]
 auto_translate_mode = 2
-text = ""
-tooltip_text = "Discord"
-
-[node name="CreditsButton" type="Button" parent="MenuLayer/Links" instance=ExtResource("b1")]
-icon = ExtResource("i3")
-layout_mode = 2
-expand_icon = false
-icon_max_width = 12
-theme_override_font_sizes/font_size = 11
 custom_minimum_size = Vector2(26, 16)
+layout_mode = 2
+tooltip_text = "Discord"
 text = ""
+icon = ExtResource("i2")
+
+[node name="CreditsButton" parent="MenuLayer/Links" unique_id=628490911 instance=ExtResource("b1")]
+custom_minimum_size = Vector2(26, 16)
+layout_mode = 2
 tooltip_text = "Credits"
+theme_override_font_sizes/font_size = 11
+text = ""
+icon = ExtResource("i3")
 
-[node name="SelectLayer" type="Control" parent="."]
+[node name="SelectLayer" type="Control" parent="." unique_id=2020428833]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 
-[node name="Panel" type="PanelContainer" parent="SelectLayer"]
+[node name="Panel" type="PanelContainer" parent="SelectLayer" unique_id=926511281]
 layout_mode = 0
-theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
 offset_left = 1120.0
-offset_top = 0.0
 offset_right = 1920.0
 offset_bottom = 1080.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
 
-[node name="Content" type="VBoxContainer" parent="SelectLayer/Panel"]
+[node name="Content" type="VBoxContainer" parent="SelectLayer/Panel" unique_id=1560091485]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="NameLabel" type="Label" parent="SelectLayer/Panel/Content"]
+[node name="NameLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=419529745]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
 theme_override_font_sizes/font_size = 44
 text = "UI_CHAR_NAME"
 
-[node name="DescLabel" type="Label" parent="SelectLayer/Panel/Content"]
+[node name="DescLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=2145232107]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
 text = "UI_CHAR_DESC"
 autowrap_mode = 3
 
-[node name="LoadoutLabel" type="Label" parent="SelectLayer/Panel/Content"]
+[node name="LoadoutLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=1752959733]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
 text = "R: snowball   M: snowSword   Spell: iceShardBurst"
 
-[node name="YinRow" type="HBoxContainer" parent="SelectLayer/Panel/Content"]
+[node name="YinRow" type="HBoxContainer" parent="SelectLayer/Panel/Content" unique_id=662026475]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="RangedYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow"]
+[node name="RangedYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=1343596272]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 96)
 layout_mode = 2
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="MeleeYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow"]
+[node name="MeleeYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=325610609]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 96)
 layout_mode = 2
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="Spacer" type="Control" parent="SelectLayer/Panel/Content"]
+[node name="Spacer" type="Control" parent="SelectLayer/Panel/Content" unique_id=834472709]
 custom_minimum_size = Vector2(0, 220)
 layout_mode = 2
 
-[node name="SwitchButton" type="Button" parent="SelectLayer/Panel/Content"]
+[node name="SwitchButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=1086249035]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 text = "UI_CHAR_SWITCH"
 
-[node name="GoButton" type="Button" parent="SelectLayer/Panel/Content"]
+[node name="GoButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=1319527115]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 text = "UI_CHAR_GO"
 
-[node name="BackButton" type="Button" parent="SelectLayer/Panel/Content"]
+[node name="BackButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=141066623]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "UI_BACK"
 
-[node name="SettingsLayer" type="Control" parent="."]
+[node name="SettingsLayer" type="Control" parent="." unique_id=1137753388]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 script = ExtResource("sp")
 
-[node name="Dim" type="ColorRect" parent="SettingsLayer"]
+[node name="Dim" type="ColorRect" parent="SettingsLayer" unique_id=606419852]
 layout_mode = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 color = Color(0.058824, 0.109804, 0.168627, 0.55)
 
-[node name="Panel" type="PanelContainer" parent="SettingsLayer"]
+[node name="Panel" type="PanelContainer" parent="SettingsLayer" unique_id=689243619]
 layout_mode = 0
-theme_type_variation = &"HudPanel"
 offset_left = 600.0
 offset_top = 150.0
 offset_right = 1320.0
 offset_bottom = 930.0
 theme_type_variation = &"HudPanel"
 
-[node name="Content" type="VBoxContainer" parent="SettingsLayer/Panel"]
+[node name="Content" type="VBoxContainer" parent="SettingsLayer/Panel" unique_id=559742245]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="SettingsLayer/Panel/Content"]
+[node name="Title" type="Label" parent="SettingsLayer/Panel/Content" unique_id=1829137815]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
 theme_override_font_sizes/font_size = 38
 text = "UI_SETTINGS_TITLE"
 
-[node name="TabRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content"]
+[node name="TabRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content" unique_id=1443209894]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="VideoTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow"]
+[node name="VideoTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow" unique_id=1606429909]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 52)
 layout_mode = 2
 text = "UI_SETTINGS_VIDEO"
 
-[node name="KeyTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow"]
+[node name="KeyTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow" unique_id=1334153770]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 52)
 layout_mode = 2
 text = "键位映射"
 
-[node name="AudioTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow"]
+[node name="AudioTab" type="Button" parent="SettingsLayer/Panel/Content/TabRow" unique_id=1517706432]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 52)
 layout_mode = 2
 text = "UI_SETTINGS_AUDIO"
 
-[node name="TabDivider" type="HSeparator" parent="SettingsLayer/Panel/Content"]
+[node name="TabDivider" type="HSeparator" parent="SettingsLayer/Panel/Content" unique_id=1551637344]
 layout_mode = 2
 
-[node name="Pages" type="Control" parent="SettingsLayer/Panel/Content"]
+[node name="Pages" type="Control" parent="SettingsLayer/Panel/Content" unique_id=1422186305]
 custom_minimum_size = Vector2(0, 440)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="VideoPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages"]
+[node name="VideoPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages" unique_id=1854858083]
 unique_name_in_owner = true
 layout_mode = 0
 offset_right = 596.0
@@ -317,77 +306,71 @@ offset_bottom = 420.0
 theme_override_constants/separation = 72
 alignment = 1
 
-[node name="ToggleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="ToggleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage" unique_id=1558330833]
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="VsyncCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow"]
+[node name="VsyncCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow" unique_id=22918958]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 14
 theme_override_constants/icon_max_width = 56
 theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxEmpty_check")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_check")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_check")
 theme_override_icons/checked = ExtResource("cb1")
 theme_override_icons/unchecked = ExtResource("cb2")
-theme_override_icons/checked_hover = ExtResource("cb3")
-theme_override_icons/unchecked_hover = ExtResource("cb4")
-theme_override_constants/h_separation = 14
-unique_name_in_owner = true
-layout_mode = 2
 text = "UI_SETTINGS_VSYNC"
 
-[node name="FullscreenCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow"]
+[node name="FullscreenCheck" type="CheckBox" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ToggleRow" unique_id=1620576991]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 14
 theme_override_constants/icon_max_width = 56
 theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxEmpty_check")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/pressed = SubResource("StyleBoxEmpty_check")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_check")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_check")
 theme_override_icons/checked = ExtResource("cb1")
 theme_override_icons/unchecked = ExtResource("cb2")
-theme_override_icons/checked_hover = ExtResource("cb3")
-theme_override_icons/unchecked_hover = ExtResource("cb4")
-theme_override_constants/h_separation = 14
-unique_name_in_owner = true
-layout_mode = 2
 text = "UI_SETTINGS_FULLSCREEN"
 
-[node name="ResolutionRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="ResolutionRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage" unique_id=707976301]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="ResolutionLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
+[node name="ResolutionLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow" unique_id=1581327739]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_vertical = 4
 text = "UI_SETTINGS_RESOLUTION"
 
-[node name="ResolutionOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow"]
-script = ExtResource("ob")
+[node name="ResolutionOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/ResolutionRow" unique_id=2116377178]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+script = ExtResource("ob")
 
-[node name="LocaleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage"]
+[node name="LocaleRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/VideoPage" unique_id=376054803]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="LocaleLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/LocaleRow"]
+[node name="LocaleLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/VideoPage/LocaleRow" unique_id=33414753]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_vertical = 4
 text = "UI_SETTINGS_LANGUAGE"
 
-[node name="LocaleOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/LocaleRow"]
-script = ExtResource("ob")
+[node name="LocaleOption" type="OptionButton" parent="SettingsLayer/Panel/Content/Pages/VideoPage/LocaleRow" unique_id=1538563952]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+script = ExtResource("ob")
 
-[node name="AudioPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages"]
+[node name="AudioPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages" unique_id=1262110960]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
@@ -395,18 +378,16 @@ offset_right = 596.0
 offset_bottom = 420.0
 theme_override_constants/separation = 34
 
-[node name="MasterRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage"]
+[node name="MasterRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage" unique_id=273539273]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="MasterLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MasterRow"]
+[node name="MasterLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MasterRow" unique_id=2078286405]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
-size_flags_vertical = 4
 text = "UI_SETTINGS_MASTER"
 
-[node name="MasterSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MasterRow"]
-script = ExtResource("sf")
+[node name="MasterSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MasterRow" unique_id=465304577]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 40)
 layout_mode = 2
@@ -414,19 +395,18 @@ size_flags_horizontal = 3
 max_value = 1.0
 step = 0.01
 value = 1.0
+script = ExtResource("sf")
 
-[node name="MusicRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage"]
+[node name="MusicRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage" unique_id=1963568502]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="MusicLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MusicRow"]
+[node name="MusicLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MusicRow" unique_id=1001033819]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
-size_flags_vertical = 4
 text = "UI_SETTINGS_MUSIC"
 
-[node name="MusicSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MusicRow"]
-script = ExtResource("sf")
+[node name="MusicSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/MusicRow" unique_id=1106444705]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 40)
 layout_mode = 2
@@ -434,19 +414,18 @@ size_flags_horizontal = 3
 max_value = 1.0
 step = 0.01
 value = 0.8
+script = ExtResource("sf")
 
-[node name="SfxRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage"]
+[node name="SfxRow" type="HBoxContainer" parent="SettingsLayer/Panel/Content/Pages/AudioPage" unique_id=315884687]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="SfxLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/SfxRow"]
+[node name="SfxLabel" type="Label" parent="SettingsLayer/Panel/Content/Pages/AudioPage/SfxRow" unique_id=2019958700]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
-size_flags_vertical = 4
 text = "UI_SETTINGS_SFX"
 
-[node name="SfxSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/SfxRow"]
-script = ExtResource("sf")
+[node name="SfxSlider" type="HSlider" parent="SettingsLayer/Panel/Content/Pages/AudioPage/SfxRow" unique_id=1839136848]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 40)
 layout_mode = 2
@@ -454,47 +433,48 @@ size_flags_horizontal = 3
 max_value = 1.0
 step = 0.01
 value = 0.8
+script = ExtResource("sf")
 
-[node name="KeyPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages"]
+[node name="KeyPage" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages" unique_id=1703123187]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
 offset_right = 596.0
 offset_bottom = 440.0
 
-[node name="KeyScroll" type="ScrollContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage"]
+[node name="KeyScroll" type="ScrollContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage" unique_id=1948833507]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="KeyList" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage/KeyScroll"]
+[node name="KeyList" type="VBoxContainer" parent="SettingsLayer/Panel/Content/Pages/KeyPage/KeyScroll" unique_id=1556234300]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="Spacer" type="Control" parent="SettingsLayer/Panel/Content"]
+[node name="Spacer" type="Control" parent="SettingsLayer/Panel/Content" unique_id=141107050]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="BackButton" type="Button" parent="SettingsLayer/Panel/Content"]
+[node name="BackButton" type="Button" parent="SettingsLayer/Panel/Content" unique_id=1642394063]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 text = "UI_BACK"
 
-[node name="ModeLayer" type="Control" parent="."]
+[node name="ModeLayer" type="Control" parent="." unique_id=1782696373]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 
-[node name="Dim" type="ColorRect" parent="ModeLayer"]
+[node name="Dim" type="ColorRect" parent="ModeLayer" unique_id=131679595]
 layout_mode = 0
-mouse_filter = 2
 offset_right = 1920.0
 offset_bottom = 1080.0
+mouse_filter = 2
 color = Color(0.058824, 0.109804, 0.168627, 0.55)
 
-[node name="CardRow" type="HBoxContainer" parent="ModeLayer"]
+[node name="CardRow" type="HBoxContainer" parent="ModeLayer" unique_id=847561842]
 layout_mode = 0
 offset_left = 100.0
 offset_top = 300.0
@@ -503,7 +483,7 @@ offset_bottom = 860.0
 theme_override_constants/separation = 28
 alignment = 1
 
-[node name="ModeBack" type="Button" parent="ModeLayer"]
+[node name="ModeBack" type="Button" parent="ModeLayer" unique_id=43411159]
 layout_mode = 0
 offset_left = 1580.0
 offset_top = 920.0
@@ -511,73 +491,65 @@ offset_right = 1860.0
 offset_bottom = 1000.0
 text = "UI_BACK"
 
-[node name="WeaponLayer" type="Control" parent="."]
+[node name="WeaponLayer" type="Control" parent="." unique_id=682238834]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 
-[node name="Dim" type="ColorRect" parent="WeaponLayer"]
+[node name="Dim" type="ColorRect" parent="WeaponLayer" unique_id=2071009008]
 layout_mode = 0
-mouse_filter = 2
 offset_right = 1920.0
 offset_bottom = 1080.0
+mouse_filter = 2
 color = Color(0.058824, 0.109804, 0.168627, 0.55)
 
-[node name="Panel" type="PanelContainer" parent="WeaponLayer"]
+[node name="Panel" type="PanelContainer" parent="WeaponLayer" unique_id=2124244926]
 layout_mode = 0
-theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
 offset_left = 1120.0
-offset_top = 0.0
 offset_right = 1920.0
 offset_bottom = 1080.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
 
-[node name="Content" type="VBoxContainer" parent="WeaponLayer/Panel"]
+[node name="Content" type="VBoxContainer" parent="WeaponLayer/Panel" unique_id=925351649]
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="WeaponTitle" type="Label" parent="WeaponLayer/Panel/Content"]
+[node name="WeaponTitle" type="Label" parent="WeaponLayer/Panel/Content" unique_id=1884458346]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
 theme_override_font_sizes/font_size = 36
 text = "选择攻击方式"
 
-[node name="WeaponList" type="VBoxContainer" parent="WeaponLayer/Panel/Content"]
+[node name="WeaponList" type="VBoxContainer" parent="WeaponLayer/Panel/Content" unique_id=203456456]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="WeaponSpacer" type="Control" parent="WeaponLayer/Panel/Content"]
+[node name="WeaponSpacer" type="Control" parent="WeaponLayer/Panel/Content" unique_id=395240657]
 custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
 
-[node name="WeaponBack" type="Button" parent="WeaponLayer/Panel/Content"]
+[node name="WeaponBack" type="Button" parent="WeaponLayer/Panel/Content" unique_id=2021320020]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "UI_BACK"
 
-[node name="Fade" type="ColorRect" parent="."]
+[node name="Fade" type="ColorRect" parent="." unique_id=538677715]
 layout_mode = 0
-mouse_filter = 2
 offset_right = 1920.0
 offset_bottom = 1080.0
+mouse_filter = 2
 color = Color(0.058824, 0.078431, 0.117647, 0)
 
 [connection signal="pressed" from="MenuLayer/Menu/StartButton" to="." method="OnStartPressed"]
 [connection signal="pressed" from="MenuLayer/Menu/SettingsButton" to="." method="OnSettingsPressed"]
 [connection signal="pressed" from="MenuLayer/Menu/QuitButton" to="." method="OnQuitPressed"]
+[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/RangedYin" to="." method="OnRangedYin"]
+[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/MeleeYin" to="." method="OnMeleeYin"]
 [connection signal="pressed" from="SelectLayer/Panel/Content/SwitchButton" to="." method="OnSwitchCharacter"]
 [connection signal="pressed" from="SelectLayer/Panel/Content/GoButton" to="." method="OnGoPressed"]
 [connection signal="pressed" from="SelectLayer/Panel/Content/BackButton" to="." method="OnBackPressed"]
-
-[connection signal="pressed" from="SettingsLayer/Panel/Content/LanguageRow/PrevButton" to="." method="OnPrevLanguage"]
-[connection signal="pressed" from="SettingsLayer/Panel/Content/LanguageRow/NextButton" to="." method="OnNextLanguage"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
-
-
 [connection signal="pressed" from="ModeLayer/ModeBack" to="." method="OnModeBack"]
-
 [connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]
-
-[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/RangedYin" to="." method="OnRangedYin"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/MeleeYin" to="." method="OnMeleeYin"]

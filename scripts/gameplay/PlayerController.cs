@@ -140,6 +140,12 @@ namespace CirnoSnowParty.Gameplay
         private AudioStreamPlayer3D _throwSfx;
         private AudioStreamPlayer3D _missileThrowSfx;
         private AudioStreamPlayer3D _missileBlastSfx;
+        private AudioStreamPlayer3D _swordSlashSfx1;
+        private AudioStreamPlayer3D _swordSlashSfx2;
+        private AudioStreamPlayer3D _swordDashSfx1;
+        private AudioStreamPlayer3D _swordDashSfx2;
+        private AudioStreamPlayer3D _swordHitSfx;
+        private AudioStreamPlayer3D _swordWaveSfx;
         private readonly System.Collections.Generic.List<AudioStreamPlayer3D> _footstepPool = new();
         private AudioStream[] _footstepSounds;
         private int _footstepIndex;
@@ -578,6 +584,14 @@ namespace CirnoSnowParty.Gameplay
             _throwSfx.VolumeDb = 7f;   // 雪球投掷整体提高音量
             _missileThrowSfx = CreateWeaponSfx("MissileThrowSfx", "res://gameAsset/audios/sfx/weapon/snowball/snowball_special_missileThrow.ogg");
             _missileBlastSfx = CreateWeaponSfx("MissileBlastSfx", "res://gameAsset/audios/sfx/weapon/snowball/snowball_special_missileBlast.ogg");
+
+            _swordSlashSfx1 = CreateWeaponSfx("SwordSlashSfx1", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_slash_1.ogg");
+            _swordSlashSfx2 = CreateWeaponSfx("SwordSlashSfx2", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_slash_2.ogg");
+            _swordDashSfx1 = CreateWeaponSfx("SwordDashSfx1", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_dash_1.ogg");
+            _swordDashSfx2 = CreateWeaponSfx("SwordDashSfx2", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_dash_2.ogg");
+            _swordHitSfx = CreateWeaponSfx("SwordHitSfx", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_hit.ogg");
+            _swordWaveSfx = CreateWeaponSfx("SwordWaveSfx", "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_swordWave.ogg");
+            _swordWaveSfx.VolumeDb = 9f;
         }
 
         /// <summary>脚步音效：加载 footStep 文件夹下的全部音效，随机挑一个播放。</summary>
@@ -1207,6 +1221,15 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>蓄力剑气：向前释放香蕉形弯月。</summary>
         private void SpawnSwordWave()
         {
+            // 剑气音效略微延后，避免与挥剑声重叠而听不清
+            GetTree().CreateTimer(0.10).Timeout += () =>
+            {
+                if (IsInstanceValid(this))
+                {
+                    PlaySfx(_swordWaveSfx);
+                }
+            };
+
             var scene = GD.Load<PackedScene>("res://scenes/bullets/snowSwordWave.tscn");
             if (scene == null)
             {
@@ -1733,6 +1756,9 @@ namespace CirnoSnowParty.Gameplay
                 {
                     hitAny = true;
                     SpawnMeleeImpact(impactPoint, headshot);
+
+                    // 命中音效（每次挥砍只播一次）
+                    PlaySfx(_swordHitSfx);
                 }
             }
         }
@@ -1884,6 +1910,7 @@ namespace CirnoSnowParty.Gameplay
         }
 
 
+
         /// <summary>近战攻击范围指示器（蓄力时显示）。</summary>
         private void CreateMeleeRange()
         {
@@ -1941,6 +1968,9 @@ namespace CirnoSnowParty.Gameplay
             const float Windup = 0.10f;        // 前摇：拔剑/蓄势（更快起手）
             const float SweepTime = 0.20f;     // 挥砍（更快、更有爆发力）
 
+            // 挥剑音效（随机二选一）
+            PlaySfx(GD.Randf() < 0.5f ? _swordSlashSfx1 : _swordSlashSfx2);
+
             // 朝鼠标指向的方向转身（与射击一致）
             var aim = GetAimPoint();
             var aimDir = aim - GlobalPosition;
@@ -1971,6 +2001,9 @@ namespace CirnoSnowParty.Gameplay
                 _lungeTimer = LungeTime * Mathf.Lerp(1f, 1.4f, charge01);
                 _heavyLunge = charge01 > 0.5f;
                 _lungeDir = lungeDir;
+
+                // 冲刺音效（随机二选一）
+                PlaySfx(GD.Randf() < 0.5f ? _swordDashSfx1 : _swordDashSfx2);
             }));
 
             var pivot = _swordPivot;

@@ -97,6 +97,14 @@ namespace CirnoSnowParty.Gameplay
         private bool _emitterPlaced;
         private bool _emitterShown = true;
         private Tween _emitterTween;
+
+        private AudioStreamPlayer3D _beamSfx;
+        private AudioStreamPlayer3D _chargeSfx;
+        private AudioStreamPlayer3D _masterSparkSfx;
+        private AudioStreamPlayer3D _overloadSfx;
+        private readonly System.Collections.Generic.List<AudioStreamPlayer3D> _hitSfxPool = new();
+        private int _hitSfxIndex;
+        private RayState _prevState;
         private StandardMaterial3D _overloadOverlay;
         private float _ringAlign;
         private Vector3 _lastBeamDir = Vector3.Forward;
@@ -112,9 +120,100 @@ namespace CirnoSnowParty.Gameplay
         public override void _Ready()
         {
             BuildVisuals();
+            BuildSfx();
             _yaw = GlobalRotation.Y;
             _emitterYaw = _yaw;
             HideBeam();
+        }
+
+        // ---------------------------------------------------------------- 音效
+
+        private void BuildSfx()
+        {
+            _beamSfx = MakeSfx("BeamSfx", "res://gameAsset/audios/sfx/weapon/frostRay/frostRay_beam.ogg", 4f, loop: true);
+            _chargeSfx = MakeSfx("ChargeSfx", "res://gameAsset/audios/sfx/weapon/frostRay/frostRay_energyCharge.ogg", 3f);
+            _masterSparkSfx = MakeSfx("MasterSparkSfx", "res://gameAsset/audios/sfx/weapon/frostRay/frostRay_masterSpark.ogg", 6f);
+            _overloadSfx = MakeSfx("OverloadSfx", "res://gameAsset/audios/sfx/weapon/frostRay/frostRay_overload.ogg", 4f);
+
+            for (var i = 0; i < 4; i++)
+            {
+                var player = MakeSfx($"HitSfx{i}", "res://gameAsset/audios/sfx/weapon/frostRay/frostRay_hit.ogg", 5f);
+                _hitSfxPool.Add(player);
+            }
+        }
+
+        private AudioStreamPlayer3D MakeSfx(string name, string path, float volumeDb, bool loop = false)
+        {
+            var stream = GD.Load<AudioStream>(path);
+            if (loop && stream is AudioStreamOggVorbis ogg)
+            {
+                ogg.Loop = true;
+            }
+
+            var player = new AudioStreamPlayer3D
+            {
+                Name = name,
+                Bus = "SFX",
+                Stream = stream,
+                UnitSize = 8f,
+                MaxDistance = 60f,
+                VolumeDb = volumeDb,
+            };
+            AddChild(player);
+            return player;
+        }
+
+        private void UpdateSfx()
+        {
+            if (State != _prevState)
+            {
+                if (State == RayState.Startup)
+                {
+                    _chargeSfx?.Play();
+                }
+                else if (State == RayState.Ultimate)
+                {
+                    _masterSparkSfx?.Play();
+                }
+                else if (State == RayState.Cooldown)
+                {
+                    _overloadSfx?.Play();   // 每次过载只播一次
+                }
+
+                if (_prevState == RayState.Firing && State != RayState.Firing)
+                {
+                    _beamSfx?.Stop();
+                }
+
+                _prevState = State;
+            }
+
+            if (State == RayState.Firing)
+            {
+                if (_beamSfx != null && !_beamSfx.Playing)
+                {
+                    _beamSfx.Play();
+                }
+            }
+            else if (_beamSfx != null && _beamSfx.Playing)
+            {
+                _beamSfx.Stop();
+            }
+        }
+
+        private void PlayHitSfx(Vector3 position)
+        {
+            if (_hitSfxPool.Count == 0)
+            {
+                return;
+            }
+
+            var player = _hitSfxPool[_hitSfxIndex];
+            _hitSfxIndex = (_hitSfxIndex + 1) % _hitSfxPool.Count;
+
+            player.GlobalPosition = position;
+            player.PitchScale = (float)GD.RandRange(0.95, 1.06);
+            player.Play();
         }
 
         // ---------------------------------------------------------------- 构建外观
@@ -510,6 +609,7 @@ namespace CirnoSnowParty.Gameplay
             UpdateFloatPose(dt);
             UpdateOverloadFlash(dt);
             UpdateImpactLife(dt);
+            UpdateSfx();
         }
 
         /// <summary>浮游炮：平时绕角色漂浮，瞄准/开火时回到手边瞄准位。</summary>
@@ -996,6 +1096,7 @@ namespace CirnoSnowParty.Gameplay
                         {
                             _impactTimer = 0.08f;
                             ShowImpact(hitPoint);
+                            PlayHitSfx(hitPoint);
                         }
 
                         if (hit["collider"].As<GodotObject>() is Hitbox box && box.Owner3D is TrainingDummy dummy)
@@ -1129,6 +1230,7 @@ namespace CirnoSnowParty.Gameplay
             {
                 _impactTimer = 0.08f;
                 ShowImpact(firstHitPoint.Value);
+                PlayHitSfx(firstHitPoint.Value);
             }
 
             return damaged.Count > 0;
