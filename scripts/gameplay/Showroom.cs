@@ -55,6 +55,13 @@ namespace CirnoSnowParty.Gameplay
                 CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = false;
                 AddChild(new CirnoSnowParty.UI.RoomPlayerPanels { Name = "RoomPlayerPanels" });
 
+                // 等待界面：让本地角色站在参道上，作为玩家自己的展示位
+                if (_characters.Count == 0)
+                {
+                    var spot = _center != null ? _center.GlobalPosition : Vector3.Zero;
+                    SpawnCharacter(0, spot + new Vector3(0f, 0f, 0.4f));
+                }
+
                 // 镜头：从航拍位反向落回本房间的玩家选择机位
                 PlayWaitingCameraIntro();
             }
@@ -73,7 +80,7 @@ namespace CirnoSnowParty.Gameplay
             // 鸟居在 z=7.8，镜头从它前方穿过，最终停在鸟居内侧的参道上
             var aerial = spot + new Vector3(0f, 40f, 16f);
             var approach = spot + new Vector3(0f, 2.5f, 11.5f);
-            var finalPosition = spot + new Vector3(0f, 2.2f, 4.2f);
+            var finalPosition = spot + new Vector3(0f, 2.3f, 5.6f);
 
             var startLook = spot + Vector3.Up * 1.2f;
             var lookAt = spot + Vector3.Up * 1.4f;

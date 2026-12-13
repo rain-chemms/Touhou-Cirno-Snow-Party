@@ -60,6 +60,9 @@ namespace CirnoSnowParty.UI
             RefreshYin();
             ApplyCameraPose(CameraPoseFor(Screen.Menu));
             StartDrift();
+            SetupNamePlate();
+            SetupJoinRoomUi();
+            SetupNetworkTestHooks();
 
             // 初始状态必须显式解锁，避免残留的 Disabled/MouseFilter 让整个界面点不动
             SetInteractive(true);
@@ -112,6 +115,861 @@ namespace CirnoSnowParty.UI
         }
 
         // ---------------------------------------------------------------- 交互入口
+
+        public override void _ExitTree()
+        {
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            if (network != null && _joinHooked)
+            {
+                network.Connected -= OnNetworkConnected;
+                network.ConnectionFailed -= OnNetworkConnectionFailed;
+                network.RoomInfoReceived -= OnRoomInfoReceived;
+                network.JoinRejected -= OnJoinRejected;
+                network.ServerDisconnected -= OnJoinServerDisconnected;
+                _joinHooked = false;
+            }
+        }
+
+        // ---------------------------------------------------------------- 联机：加入房间
+
+        private void SetupJoinRoomUi()
+        {
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer == null)
+            {
+                return;
+            }
+
+            var scene = GD.Load<PackedScene>("res://scenes/ui/common/uiButton.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var joinButton = scene.Instantiate<Button>();
+            joinButton.Name = "JoinRoomButton";
+            joinButton.Text = "加入房间";
+            joinButton.Size = new Vector2(280f, 64f);
+            joinButton.CustomMinimumSize = new Vector2(280f, 64f);
+            joinButton.Position = new Vector2(1920f * 0.5f - 140f, 820f);
+            joinButton.Pressed += OpenJoinDialog;
+            modeLayer.AddChild(joinButton);
+
+            HookNetworkEvents();
+        }
+
+        /// <summary>命令行网络测试：--net-test-client 或 --net-test-client=IP:PORT 自动加入。</summary>
+        private void SetupNetworkTestHooks()
+        {
+            var args = OS.GetCmdlineUserArgs();
+            var enabled = false;
+            foreach (var arg in args)
+            {
+                if (arg == "--net-test-client" || arg.StartsWith("--net-test-client="))
+                {
+                    enabled = true;
+                    break;
+                }
+            }
+
+            if (!enabled)
+            {
+                return;
+            }
+
+            var ip = "127.0.0.1";
+            var port = CirnoSnowParty.Core.NetworkManager.DefaultPort;
+
+            foreach (var arg in args)
+            {
+                if (!arg.StartsWith("--net-test-client="))
+                {
+                    continue;
+                }
+
+                var target = arg.Substring("--net-test-client=".Length);
+                var parts = target.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[1], out var parsedPort))
+                {
+                    ip = parts[0];
+                    port = parsedPort;
+                }
+            }
+
+            GetTree().CreateTimer(1.2).Timeout += () =>
+            {
+                HookNetworkEvents();
+                _joining = true;
+                GD.Print($"[NetTest] client join {ip}:{port}");
+                CirnoSnowParty.Core.NetworkManager.Instance?.Join(ip, port);
+            };
+        }
+
+        private void HookNetworkEvents()
+        {
+            if (_joinHooked)
+            {
+                return;
+            }
+
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            if (network == null)
+            {
+                return;
+            }
+
+            _joinHooked = true;
+            network.Connected += OnNetworkConnected;
+            network.ConnectionFailed += OnNetworkConnectionFailed;
+            network.RoomInfoReceived += OnRoomInfoReceived;
+            network.JoinRejected += OnJoinRejected;
+            network.ServerDisconnected += OnJoinServerDisconnected;
+        }
+
+        private void OpenJoinDialog()
+        {
+            if (_joinDialog != null)
+            {
+                _joinDialog.Visible = true;
+                return;
+            }
+
+            _joinDialog = new Control
+            {
+                Name = "JoinDialog",
+                MouseFilter = Control.MouseFilterEnum.Stop,
+            };
+            AddChild(_joinDialog);
+            _joinDialog.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+
+            var dim = new ColorRect
+            {
+                Color = new Color(0.06f, 0.12f, 0.20f, 0.55f),
+                MouseFilter = Control.MouseFilterEnum.Stop,
+            };
+            _joinDialog.AddChild(dim);
+            dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+
+            var panel = new Panel
+            {
+                Position = new Vector2((1920f - 520f) * 0.5f, (1080f - 300f) * 0.5f),
+                Size = new Vector2(520f, 300f),
+            };
+            panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.93f, 0.96f, 1f, 0.98f),
+                BorderColor = new Color(0.42f, 0.58f, 0.78f),
+                BorderWidthLeft = 3,
+                BorderWidthTop = 3,
+                BorderWidthRight = 3,
+                BorderWidthBottom = 3,
+                CornerRadiusTopLeft = 20,
+                CornerRadiusTopRight = 20,
+                CornerRadiusBottomLeft = 20,
+                CornerRadiusBottomRight = 20,
+            });
+            _joinDialog.AddChild(panel);
+
+            var title = new Label
+            {
+                Text = "加入房间",
+                Position = new Vector2(0f, 18f),
+                Size = new Vector2(520f, 40f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            title.AddThemeFontSizeOverride("font_size", 28);
+            title.AddThemeColorOverride("font_color", new Color(0.14f, 0.28f, 0.44f));
+            panel.AddChild(title);
+
+            _joinIpEdit = new LineEdit
+            {
+                Text = "127.0.0.1",
+                PlaceholderText = "房主 IP",
+                Position = new Vector2(40f, 80f),
+                Size = new Vector2(280f, 48f),
+            };
+            panel.AddChild(_joinIpEdit);
+
+            _joinPortEdit = new LineEdit
+            {
+                Text = CirnoSnowParty.Core.NetworkManager.DefaultPort.ToString(),
+                PlaceholderText = "端口",
+                Position = new Vector2(336f, 80f),
+                Size = new Vector2(144f, 48f),
+            };
+            panel.AddChild(_joinPortEdit);
+
+            _joinStatus = new Label
+            {
+                Text = "输入房主的 IP 与端口",
+                Position = new Vector2(40f, 138f),
+                Size = new Vector2(440f, 40f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            _joinStatus.AddThemeFontSizeOverride("font_size", 18);
+            _joinStatus.AddThemeColorOverride("font_color", new Color(0.45f, 0.35f, 0.30f));
+            panel.AddChild(_joinStatus);
+
+            var join = CreateDialogButton("加入", new Vector2(80f, 202f), new Vector2(140f, 52f));
+            join.Pressed += ConfirmJoin;
+            panel.AddChild(join);
+
+            var cancel = CreateDialogButton("取消", new Vector2(300f, 202f), new Vector2(140f, 52f));
+            cancel.Pressed += () => _joinDialog.Visible = false;
+            panel.AddChild(cancel);
+        }
+
+        /// <summary>弹窗按钮复用主界面按钮预制体（带悬停/点击动画）。</summary>
+        private static Button CreateDialogButton(string text, Vector2 position, Vector2 size, Color? tint = null)
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/ui/common/uiButton.tscn");
+            var button = scene.Instantiate<Button>();
+            button.Text = text;
+            button.Position = position;
+            button.Size = size;
+            button.CustomMinimumSize = size;
+            button.AddThemeFontSizeOverride("font_size", 22);
+
+            if (tint.HasValue)
+            {
+                button.Modulate = tint.Value;
+            }
+
+            return button;
+        }
+
+        private void ConfirmJoin()
+        {
+            if (_joining)
+            {
+                return;
+            }
+
+            var ip = _joinIpEdit.Text.Trim();
+            if (!int.TryParse(_joinPortEdit.Text.Trim(), out var port) || port <= 0 || port > 65535)
+            {
+                _joinStatus.Text = "端口号无效";
+                return;
+            }
+
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            if (network == null || !network.Join(ip, port))
+            {
+                _joinStatus.Text = "无法创建连接，请检查 IP/端口";
+                return;
+            }
+
+            _joining = true;
+            _joinStatus.Text = "正在连接…";
+            HookNetworkEvents();
+        }
+
+        private void OnNetworkConnected()
+        {
+            if (!_joining)
+            {
+                return;
+            }
+
+            // 已连上，等待房主同步地图信息后再进入房间
+            if (_joinStatus != null)
+            {
+                _joinStatus.Text = "已连接，正在同步房间…";
+            }
+
+            GetTree().CreateTimer(2.0).Timeout += () =>
+            {
+                if (_joining)
+                {
+                    JoinResolved();
+                }
+            };
+        }
+
+        private void OnRoomInfoReceived()
+        {
+            if (_joining)
+            {
+                JoinResolved();
+            }
+        }
+
+        /// <summary>进入房主所在的房间场景。</summary>
+        private void JoinResolved()
+        {
+            if (!_joining)
+            {
+                return;
+            }
+
+            _joining = false;
+
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            var state = CirnoSnowParty.Core.GameState.Instance;
+
+            if (state != null)
+            {
+                state.ShowRoomPlayerPanels = true;
+                if (network != null)
+                {
+                    state.MapId = network.RoomMapId;
+                }
+            }
+
+            if (_joinDialog != null)
+            {
+                _joinDialog.Visible = false;
+            }
+
+            var scenePath = network?.RoomScene ?? "res://scenes/rooms/shrineHub.tscn";
+            var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+            if (transition != null)
+            {
+                transition.Play(scenePath, cameraMove: false);
+            }
+            else
+            {
+                GetTree().ChangeSceneToFile(scenePath);
+            }
+        }
+
+        private void OnJoinRejected(string reason)
+        {
+            _joining = false;
+
+            if (_joinDialog == null)
+            {
+                OpenJoinDialog();
+            }
+
+            _joinDialog.Visible = true;
+
+            if (_joinStatus != null)
+            {
+                _joinStatus.Text = reason;
+            }
+        }
+
+        private void OnJoinServerDisconnected()
+        {
+            if (!_joining)
+            {
+                return;
+            }
+
+            _joining = false;
+
+            if (_joinDialog == null)
+            {
+                OpenJoinDialog();
+            }
+
+            _joinDialog.Visible = true;
+            if (_joinStatus != null)
+            {
+                _joinStatus.Text = "无法加入房间：连接已被房主关闭";
+            }
+        }
+
+        private void OnNetworkConnectionFailed()
+        {
+            _joining = false;
+            if (_joinStatus != null)
+            {
+                _joinStatus.Text = "连接失败：房主未开房或 IP/端口错误";
+            }
+        }
+
+        /// <summary>右侧拉出的「身份证式名片板」：国徽位置为头像，右侧为姓名。</summary>
+        private void SetupNamePlate()
+        {
+            var layer = GetNodeOrNull<Control>("MenuLayer");
+            if (layer == null)
+            {
+                return;
+            }
+
+            const float boardWidth = 560f;
+            const float boardHeight = 192f;
+            const float closedX = 1920f + 4f;
+
+            _nameBoard = new Control
+            {
+                Name = "NameBoard",
+                Position = new Vector2(1920f - boardWidth - 8f, 24f),
+                Size = new Vector2(boardWidth, boardHeight),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            layer.AddChild(_nameBoard);
+
+            // 卡面：浅灰底 + 细边框 + 投影，模拟身份证
+            var frame = new Panel
+            {
+                Size = new Vector2(boardWidth, boardHeight),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.93f, 0.95f, 0.98f, 0.97f),
+                BorderColor = new Color(0.55f, 0.65f, 0.78f, 0.9f),
+                BorderWidthLeft = 3,
+                BorderWidthTop = 3,
+                BorderWidthRight = 3,
+                BorderWidthBottom = 3,
+                CornerRadiusTopLeft = 18,
+                CornerRadiusTopRight = 18,
+                CornerRadiusBottomLeft = 18,
+                CornerRadiusBottomRight = 18,
+                ShadowColor = new Color(0.1f, 0.18f, 0.3f, 0.25f),
+                ShadowSize = 8,
+                ShadowOffset = new Vector2(0f, 4f),
+            });
+            _nameBoard.AddChild(frame);
+
+            // 头像位（原“国徽”位置）
+            var avatarButton = new CirnoSnowParty.UI.UiButtonFx
+            {
+                Name = "AvatarButton",
+                Position = new Vector2(22f, 24f),
+                Size = new Vector2(112f, 112f),
+                HoverScale = 1.05f,
+                HoverTiltDegrees = 1.5f,
+            };
+
+            // 不画按钮自身边框：圆环完全交给 avatarCircle 着色器，避免双环
+            var avatarStyle = new StyleBoxFlat
+            {
+                BgColor = new Color(0.82f, 0.88f, 0.95f, 1f),
+                CornerRadiusTopLeft = 56,
+                CornerRadiusTopRight = 56,
+                CornerRadiusBottomLeft = 56,
+                CornerRadiusBottomRight = 56,
+            };
+            avatarButton.AddThemeStyleboxOverride("normal", avatarStyle);
+            avatarButton.AddThemeStyleboxOverride("hover", avatarStyle);
+            avatarButton.AddThemeStyleboxOverride("pressed", avatarStyle);
+            avatarButton.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            avatarButton.Pressed += OpenAvatarDialog;
+            _nameBoard.AddChild(avatarButton);
+
+            _avatarImage = new TextureRect
+            {
+                // 铺满整个头像按钮，由 shader 裁成圆形并与头像环相切
+                Position = Vector2.Zero,
+                Size = new Vector2(112f, 112f),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+
+            var avatarShader = GD.Load<Shader>("res://gameAsset/shaders/avatarCircle.gdshader");
+            if (avatarShader != null)
+            {
+                _avatarImage.Material = new ShaderMaterial { Shader = avatarShader };
+            }
+
+            avatarButton.AddChild(_avatarImage);
+
+            _avatarHint = new Label
+            {
+                Text = "头像",
+                Position = Vector2.Zero,
+                Size = new Vector2(112f, 112f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _avatarHint.AddThemeFontSizeOverride("font_size", 20);
+            _avatarHint.AddThemeColorOverride("font_color", new Color(0.35f, 0.46f, 0.60f));
+            avatarButton.AddChild(_avatarHint);
+
+            // 姓名区
+            var hint = new Label
+            {
+                Text = "姓名",
+                Position = new Vector2(158f, 36f),
+                Size = new Vector2(56f, 32f),
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            hint.AddThemeFontSizeOverride("font_size", 20);
+            hint.AddThemeColorOverride("font_color", new Color(0.42f, 0.50f, 0.60f));
+            _nameBoard.AddChild(hint);
+
+            var root = new CirnoSnowParty.UI.UiButtonFx
+            {
+                Name = "NamePlate",
+                Flat = true,
+                Text = string.Empty,
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                Position = new Vector2(216f, 24f),
+                Size = new Vector2(320f, 64f),
+            };
+            root.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            root.AddThemeStyleboxOverride("hover", new StyleBoxEmpty());
+            root.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
+            root.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+            var outer = MakeRoundedPanel(new Color(0.42f, 0.62f, 0.86f), 30, 2, new Color(0.20f, 0.36f, 0.58f));
+            outer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            root.AddChild(outer);
+
+            var inner = MakeRoundedPanel(new Color(0.97f, 0.99f, 1f), 24, 0, Colors.Transparent);
+            inner.Position = new Vector2(8f, 8f);
+            inner.Size = new Vector2(304f, 48f);
+            root.AddChild(inner);
+
+            _nameLabel = new Label
+            {
+                Text = PlayerName(),
+                Position = new Vector2(8f, 8f),
+                Size = new Vector2(304f, 48f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _nameLabel.AddThemeFontSizeOverride("font_size", 24);
+            _nameLabel.AddThemeColorOverride("font_color", new Color(0.12f, 0.28f, 0.46f));
+            root.AddChild(_nameLabel);
+
+            root.Pressed += OpenNameEditor;
+            _nameBoard.AddChild(root);
+            _namePlateButton = root;
+
+            // 卡片下方的可配置信息
+            BuildCardFieldRow("能力", 112f,
+                () => CirnoSnowParty.Core.GameState.Instance?.Ability ?? string.Empty,
+                v => { if (CirnoSnowParty.Core.GameState.Instance != null) CirnoSnowParty.Core.GameState.Instance.Ability = v; });
+            BuildCardFieldRow("种族", 146f,
+                () => CirnoSnowParty.Core.GameState.Instance?.Race ?? string.Empty,
+                v => { if (CirnoSnowParty.Core.GameState.Instance != null) CirnoSnowParty.Core.GameState.Instance.Race = v; });
+
+            // 左侧拉手
+            _nameHandle = new CirnoSnowParty.UI.UiButtonFx
+            {
+                Name = "NameHandle",
+                Text = "个人名片",
+                Position = new Vector2(-122f, 32f),
+                Size = new Vector2(118f, 128f),
+                HoverScale = 1.08f,
+                HoverTiltDegrees = 2f,
+            };
+            _nameHandle.AddThemeFontSizeOverride("font_size", 20);
+            _nameHandle.Pressed += ToggleNameBoard;
+            _nameBoard.AddChild(_nameHandle);
+
+            _nameBoard.Position = new Vector2(closedX, 24f);
+            RefreshAvatar();
+        }
+
+        /// <summary>名片下方的一行：固定标题 + 可点击编辑的值。</summary>
+        private void BuildCardFieldRow(string caption, float y, System.Func<string> get, System.Action<string> set)
+        {
+            var captionLabel = new Label
+            {
+                Text = caption,
+                Position = new Vector2(160f, y),
+                Size = new Vector2(64f, 28f),
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            captionLabel.AddThemeFontSizeOverride("font_size", 18);
+            captionLabel.AddThemeColorOverride("font_color", new Color(0.40f, 0.47f, 0.56f));
+            _nameBoard.AddChild(captionLabel);
+
+            var valueLabel = new Label
+            {
+                Text = get(),
+                Position = new Vector2(228f, y),
+                Size = new Vector2(300f, 28f),
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            valueLabel.AddThemeFontSizeOverride("font_size", 18);
+            valueLabel.AddThemeColorOverride("font_color", new Color(0.18f, 0.28f, 0.40f));
+            _nameBoard.AddChild(valueLabel);
+
+            var hit = new CirnoSnowParty.UI.UiButtonFx
+            {
+                Flat = true,
+                Position = new Vector2(224f, y - 3f),
+                Size = new Vector2(310f, 32f),
+                HoverScale = 1.02f,
+                HoverTiltDegrees = 0f,
+            };
+            hit.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            hit.AddThemeStyleboxOverride("hover", new StyleBoxEmpty());
+            hit.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
+            hit.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            hit.Pressed += () => OpenCardFieldEditor(valueLabel, y, set);
+            _nameBoard.AddChild(hit);
+        }
+
+        /// <summary>在名片对应行上就地编辑“能力/种族”。</summary>
+        private void OpenCardFieldEditor(Label target, float y, System.Action<string> apply)
+        {
+            CommitCardEditor();
+
+            var editor = new LineEdit
+            {
+                Text = target.Text,
+                Position = new Vector2(224f, y - 4f),
+                Size = new Vector2(310f, 32f),
+                MaxLength = 20,
+                Flat = true,
+            };
+            editor.AddThemeFontSizeOverride("font_size", 18);
+            editor.AddThemeColorOverride("font_color", new Color(0.18f, 0.28f, 0.40f));
+            editor.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            editor.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+            _cardEditor = editor;
+            _cardEditorTarget = target;
+            _cardEditorApply = apply;
+
+            editor.TextSubmitted += _ => CommitCardEditor();
+            editor.FocusExited += CommitCardEditor;
+
+            _nameBoard.AddChild(editor);
+            target.Visible = false;
+            editor.GrabFocus();
+            editor.CaretColumn = editor.Text.Length;
+        }
+
+        private void CommitCardEditor()
+        {
+            if (_cardEditor == null)
+            {
+                return;
+            }
+
+            var editor = _cardEditor;
+            var value = editor.Text;
+            var apply = _cardEditorApply;
+            var target = _cardEditorTarget;
+
+            _cardEditor = null;
+            _cardEditorApply = null;
+            _cardEditorTarget = null;
+
+            apply?.Invoke(value);
+            if (target != null)
+            {
+                target.Text = value;
+                target.Visible = true;
+            }
+
+            editor.QueueFree();
+        }
+
+        /// <summary>打开本地图片选择器设置头像。</summary>
+        private void OpenAvatarDialog()
+        {
+            if (_avatarDialog == null)
+            {
+                _avatarDialog = new FileDialog
+                {
+                    FileMode = FileDialog.FileModeEnum.OpenFile,
+                    Access = FileDialog.AccessEnum.Filesystem,
+                    UseNativeDialog = true,
+                    Title = "选择头像图片",
+                    Filters = new[] { "*.png ; PNG", "*.jpg, *.jpeg ; JPEG", "*.webp ; WebP" },
+                };
+                _avatarDialog.FileSelected += OnAvatarSelected;
+                AddChild(_avatarDialog);
+            }
+
+            _avatarDialog.PopupCentered(new Vector2I(900, 600));
+        }
+
+        private void OnAvatarSelected(string path)
+        {
+            var image = new Image();
+            if (image.Load(path) != Error.Ok)
+            {
+                return;
+            }
+
+            CirnoSnowParty.Core.GameState.Instance?.SetAvatarPath(path);
+            RefreshAvatar();
+        }
+
+        private void RefreshAvatar()
+        {
+            if (_avatarImage == null || _avatarHint == null)
+            {
+                return;
+            }
+
+            var path = CirnoSnowParty.Core.GameState.Instance?.AvatarPath;
+            if (string.IsNullOrEmpty(path))
+            {
+                _avatarImage.Visible = false;
+                _avatarHint.Visible = true;
+                return;
+            }
+
+            var image = new Image();
+            if (image.Load(path) != Error.Ok)
+            {
+                _avatarImage.Visible = false;
+                _avatarHint.Visible = true;
+                return;
+            }
+
+            // 居中裁成正方形，保证进入固定圆形时不拉伸、不变形
+            var side = Mathf.Min(image.GetWidth(), image.GetHeight());
+            var offset = new Vector2I((image.GetWidth() - side) / 2, (image.GetHeight() - side) / 2);
+            var square = image.GetRegion(new Rect2I(offset, new Vector2I(side, side)));
+
+            _avatarImage.Texture = ImageTexture.CreateFromImage(square);
+            _avatarImage.Visible = true;
+            _avatarHint.Visible = false;
+        }
+
+        /// <summary>点击右缘拉手：名片板从屏幕右侧滑出 / 收回。</summary>
+        private void ToggleNameBoard()
+        {
+            if (_nameBoard == null)
+            {
+                return;
+            }
+
+            _nameBoardOpen = !_nameBoardOpen;
+
+            var openX = 1920f - _nameBoard.Size.X - 8f;
+            var closedX = 1920f + 4f;
+            var target = new Vector2(_nameBoardOpen ? openX : closedX, _nameBoard.Position.Y);
+
+            var tween = CreateTween();
+            tween.TweenProperty(_nameBoard, "position", target, 0.38f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+
+            if (!_nameBoardOpen)
+            {
+                if (_nameEditor != null)
+                {
+                    CommitNameEditor();
+                }
+
+                CommitCardEditor();
+            }
+        }
+
+        private static string PlayerName()
+        {
+            return CirnoSnowParty.Core.GameState.Instance?.PlayerName ?? "无名妖怪";
+        }
+
+        private static Panel MakeRoundedPanel(Color fill, int radius, int borderWidth, Color borderColor)
+        {
+            var style = new StyleBoxFlat
+            {
+                BgColor = fill,
+                BorderColor = borderColor,
+                CornerRadiusTopLeft = radius,
+                CornerRadiusTopRight = radius,
+                CornerRadiusBottomLeft = radius,
+                CornerRadiusBottomRight = radius,
+            };
+
+            if (borderWidth > 0)
+            {
+                style.BorderWidthLeft = borderWidth;
+                style.BorderWidthTop = borderWidth;
+                style.BorderWidthRight = borderWidth;
+                style.BorderWidthBottom = borderWidth;
+            }
+
+            var panel = new Panel
+            {
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Size = new Vector2(312f, 64f),
+            };
+            panel.AddThemeStyleboxOverride("panel", style);
+            return panel;
+        }
+
+        private void OpenNameEditor()
+        {
+            if (_namePlateButton == null)
+            {
+                return;
+            }
+
+            if (_nameEditor != null)
+            {
+                _nameEditor.GrabFocus();
+                _nameEditor.CaretColumn = _nameEditor.Text.Length;
+                return;
+            }
+
+            // 直接在名牌内部编辑：透明输入框覆盖内层白色区域，视觉上仍是同一个名牌
+            var editor = new LineEdit
+            {
+                Text = PlayerName(),
+                Position = new Vector2(8f, 8f),
+                Size = new Vector2(_namePlateButton.Size.X - 16f, _namePlateButton.Size.Y - 16f),
+                Alignment = HorizontalAlignment.Center,
+                MaxLength = 16,
+                Flat = true,
+                SelectAllOnFocus = false,
+            };
+            editor.AddThemeFontSizeOverride("font_size", 24);
+            editor.AddThemeColorOverride("font_color", new Color(0.12f, 0.28f, 0.46f));
+            editor.AddThemeColorOverride("caret_color", new Color(0.20f, 0.40f, 0.62f));
+            editor.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            editor.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            editor.AddThemeStyleboxOverride("read_only", new StyleBoxEmpty());
+            editor.Modulate = new Color(1f, 1f, 1f, 0f);
+
+            editor.TextSubmitted += _ => CommitNameEditor();
+            editor.FocusExited += CommitNameEditor;
+
+            _nameEditor = editor;
+            _namePlateButton.AddChild(editor);
+
+            if (_nameLabel != null)
+            {
+                _nameLabel.Visible = false;
+            }
+
+            // 淡入编辑框，避免突兀切换
+            CreateTween().TweenProperty(editor, "modulate:a", 1f, 0.12f);
+            editor.GrabFocus();
+            editor.CaretColumn = editor.Text.Length;
+        }
+
+        private void CommitNameEditor()
+        {
+            if (_nameEditor == null)
+            {
+                return;
+            }
+
+            var value = _nameEditor.Text;
+            var editor = _nameEditor;
+            _nameEditor = null;
+
+            if (CirnoSnowParty.Core.GameState.Instance != null)
+            {
+                CirnoSnowParty.Core.GameState.Instance.PlayerName = value;
+            }
+
+            if (_nameLabel != null)
+            {
+                _nameLabel.Text = PlayerName();
+                _nameLabel.Visible = true;
+                _nameLabel.Modulate = new Color(1f, 1f, 1f, 0f);
+                CreateTween().TweenProperty(_nameLabel, "modulate:a", 1f, 0.15f);
+            }
+
+            // 编辑框淡出后释放
+            var fade = CreateTween();
+            fade.TweenProperty(editor, "modulate:a", 0f, 0.1f);
+            fade.TweenCallback(Callable.From(() => editor.QueueFree()));
+        }
 
         public void OnStartPressed()
         {
@@ -352,6 +1210,24 @@ namespace CirnoSnowParty.UI
 
         private bool _modeCardsBuilt;
         private bool _modeAnimating;
+        private Button _namePlateButton;
+        private Label _nameLabel;
+        private LineEdit _nameEditor;
+        private Control _nameBoard;
+        private Button _nameHandle;
+        private bool _nameBoardOpen;
+        private Control _joinDialog;
+        private LineEdit _joinIpEdit;
+        private LineEdit _joinPortEdit;
+        private Label _joinStatus;
+        private bool _joining;
+        private bool _joinHooked;
+        private TextureRect _avatarImage;
+        private Label _avatarHint;
+        private FileDialog _avatarDialog;
+        private LineEdit _cardEditor;
+        private Label _cardEditorTarget;
+        private System.Action<string> _cardEditorApply;
 
         /// <summary>点"出发"：收起角色面板，从底部依次弹出模式卡片。</summary>
         public void OnGoPressed()

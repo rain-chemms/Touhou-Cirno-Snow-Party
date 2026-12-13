@@ -131,6 +131,9 @@ namespace CirnoSnowParty.UI
                 GetTree().Root.AddChild(transition);
             }
 
+            // 房主/客户端离开房间时关闭联机连接，客机会收到断开并显示房间关闭
+            CirnoSnowParty.Core.NetworkManager.Instance?.Leave();
+
             transition.Play("res://scenes/ui/screens/mainMenu.tscn", cameraMove: false);
         }
 

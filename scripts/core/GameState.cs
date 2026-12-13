@@ -13,6 +13,75 @@ namespace CirnoSnowParty.Core
         public string[] Spells { get; set; } = { "iceShardBurst" };
         public string Mode { get; set; } = "training";
 
+        /// <summary>本地玩家在等待界面选择的阵营：0 = 我方，1 = 敌方。</summary>
+        public int TeamSide { get; set; }
+
+        /// <summary>本地玩家在等待界面的座位号（0~7）。</summary>
+        public int TeamSeat { get; set; }
+
+        private const string PlayerConfigPath = "user://player.cfg";
+        private string _playerName = "无名妖怪";
+
+        private string _ability = "操纵冰雪程度的能力";
+        private string _race = "妖精";
+
+        /// <summary>名片上的「能力」栏。</summary>
+        public string Ability
+        {
+            get => _ability;
+            set
+            {
+                var trimmed = (value ?? string.Empty).Trim();
+                if (trimmed.Length == 0 || trimmed.Length > 20) return;
+                _ability = trimmed;
+                SavePlayerName();
+            }
+        }
+
+        /// <summary>名片上的「种族」栏。</summary>
+        public string Race
+        {
+            get => _race;
+            set
+            {
+                var trimmed = (value ?? string.Empty).Trim();
+                if (trimmed.Length == 0 || trimmed.Length > 12) return;
+                _race = trimmed;
+                SavePlayerName();
+            }
+        }
+
+        /// <summary>头像图片路径（user:// 下的文件），空表示未设置。</summary>
+        public string AvatarPath { get; private set; } = string.Empty;
+
+        public void SetAvatarPath(string path)
+        {
+            AvatarPath = path ?? string.Empty;
+            SavePlayerName();
+        }
+
+        /// <summary>联网时显示的玩家名（同房间允许重名）。</summary>
+        public string PlayerName
+        {
+            get => _playerName;
+            set
+            {
+                var trimmed = (value ?? string.Empty).Trim();
+                if (trimmed.Length == 0)
+                {
+                    return;
+                }
+
+                if (trimmed.Length > 16)
+                {
+                    trimmed = trimmed.Substring(0, 16);
+                }
+
+                _playerName = trimmed;
+                SavePlayerName();
+            }
+        }
+
         /// <summary>进入房间时是否显示左右玩家列表（8v8）。</summary>
         public bool ShowRoomPlayerPanels { get; set; }
 
@@ -22,8 +91,36 @@ namespace CirnoSnowParty.Core
         public override void _Ready()
         {
             Instance = this;
+            LoadPlayerName();
             CirnoSnowParty.Localization.LocaleManager.Bootstrap();
             ProcessMode = ProcessModeEnum.Always;
+        }
+
+        private void LoadPlayerName()
+        {
+            var config = new ConfigFile();
+            if (config.Load(PlayerConfigPath) == Error.Ok)
+            {
+                var saved = config.GetValue("player", "name", _playerName).AsString();
+                if (!string.IsNullOrWhiteSpace(saved))
+                {
+                    _playerName = saved.Trim();
+                }
+
+                AvatarPath = config.GetValue("player", "avatar", string.Empty).AsString();
+                _ability = config.GetValue("player", "ability", _ability).AsString();
+                _race = config.GetValue("player", "race", _race).AsString();
+            }
+        }
+
+        private void SavePlayerName()
+        {
+            var config = new ConfigFile();
+            config.SetValue("player", "name", _playerName);
+            config.SetValue("player", "avatar", AvatarPath);
+            config.SetValue("player", "ability", _ability);
+            config.SetValue("player", "race", _race);
+            config.Save(PlayerConfigPath);
         }
 
         public static void GoTo(string scenePath)

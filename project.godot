@@ -23,6 +23,7 @@ default_bus_layout="res://gameAsset/audios/default_bus_layout.tres"
 
 SceneTransition="*res://scripts/core/SceneTransition.cs"
 GameState="*res://scripts/core/GameState.cs"
+NetworkManager="*res://scripts/core/NetworkManager.cs"
 
 [display]
 

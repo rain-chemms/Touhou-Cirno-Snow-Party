@@ -89,6 +89,7 @@ namespace CirnoSnowParty.UI
             LoadLocations();
             CreateMarkers();
             PlayIntroClouds();
+            SetupNetworkTestHooks();
         }
 
         /// <summary>右下角「返回」：复用主菜单的 uiButton 预制体（含贴图与动效）。</summary>
@@ -391,6 +392,48 @@ namespace CirnoSnowParty.UI
 
         // ---------------------------------------------------------------- 云雾与镜头
 
+        /// <summary>命令行网络测试：--net-test-host 直接开房并进入第一张地图。</summary>
+        private void SetupNetworkTestHooks()
+        {
+            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--net-test-host") < 0)
+            {
+                return;
+            }
+
+            GetTree().CreateTimer(0.5).Timeout += () =>
+            {
+                if (_locations.Count == 0)
+                {
+                    GD.Print("[NetTest] host: no locations");
+                    return;
+                }
+
+                var network = CirnoSnowParty.Core.NetworkManager.Instance;
+                if (network == null)
+                {
+                    GD.Print("[NetTest] host: NetworkManager missing");
+                    return;
+                }
+
+                var location = _locations[0];
+                var hosted = network.Host(CirnoSnowParty.Core.NetworkManager.DefaultPort);
+                network.SetRoomInfo(location.Id, location.Room);
+                GD.Print($"[NetTest] host {location.Id} result={hosted} ip={network.RoomIp}:{network.RoomPort}");
+
+                if (CirnoSnowParty.Core.GameState.Instance != null)
+                {
+                    CirnoSnowParty.Core.GameState.Instance.MapId = location.Id;
+                    CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = true;
+                }
+
+                // 诊断：暂不切换场景，保持服务器在 mapSelect
+                GetTree().CreateTimer(6.0).Timeout += () =>
+                {
+                    GD.Print($"[NetTest] host peers={Multiplayer.GetPeers().Length} online={network.IsOnline}");
+                };
+            };
+        }
+
         private void PlayIntroClouds()
         {
             // 转场统一为雪幕；这里只保留一段轻微的入场下落镜头，
@@ -660,6 +703,14 @@ namespace CirnoSnowParty.UI
             {
                 CirnoSnowParty.Core.GameState.Instance.MapId = _selected.Id;
                 CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = true;
+
+                // 选择地图并开始 = 创建本地房间（房主即服务器）
+                var network = CirnoSnowParty.Core.NetworkManager.Instance;
+                if (network != null)
+                {
+                    network.Host(CirnoSnowParty.Core.NetworkManager.DefaultPort);
+                    network.SetRoomInfo(_selected.Id, _selected.Room);
+                }
             }
 
             // 镜头先俯冲到所选区域上方（神社），再播雪幕切场景

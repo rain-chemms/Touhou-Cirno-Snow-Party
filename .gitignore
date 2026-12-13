@@ -7,3 +7,5 @@
 
 # 本地录制的过场/截图预览（--write-movie 产物）
 preview/
+
+logs/

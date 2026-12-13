@@ -45,6 +45,18 @@ namespace CirnoSnowParty.UI
             AddChild(_audio);
         }
 
+        /// <summary>外部触发一次按下反馈（音效 + 回弹），用于右键等非左键操作。</summary>
+        public void PlayPressFeedback()
+        {
+            Play(_pressSound);
+
+            _scaleTween?.Kill();
+            _scaleTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            _scaleTween.TweenProperty(this, "scale", _restScale * 0.95f, 0.08f);
+            _scaleTween.TweenProperty(this, "scale", _restScale * HoverScale, 0.15f)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+        }
+
         private void Play(AudioStream stream)
         {
             if (_audio == null || stream == null)
