@@ -434,11 +434,11 @@ namespace CirnoSnowParty.Core
 
             var tween = CreateTween();
 
-            // 1) 下雪 1.1s，让镜头运动有足够的可见时间
-            tween.TweenInterval(1.1f);
+            // 1) 有镜头运动时留足时间；无镜头运动（如返回主菜单）则快速进入
+            tween.TweenInterval(moveCamera ? 1.0f : 0.28f);
 
             // 2) 白色雪幕淡入
-            tween.TweenProperty(_veil, "color:a", 1f, 0.32f)
+            tween.TweenProperty(_veil, "color:a", 1f, moveCamera ? 0.3f : 0.2f)
                 .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
 
             // 3) 切场景（此时整屏已被雪幕覆盖）
@@ -458,7 +458,7 @@ namespace CirnoSnowParty.Core
             tween.TweenProperty(_snow, "modulate:a", 0f, 0.25f)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
             tween.TweenInterval(0.05f);
-            tween.TweenProperty(_veil, "color:a", 0f, 0.42f)
+            tween.TweenProperty(_veil, "color:a", 0f, moveCamera ? 0.42f : 0.3f)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
             tween.TweenCallback(Callable.From(() =>
             {

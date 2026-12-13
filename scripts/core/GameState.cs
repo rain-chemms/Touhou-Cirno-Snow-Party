@@ -13,6 +13,12 @@ namespace CirnoSnowParty.Core
         public string[] Spells { get; set; } = { "iceShardBurst" };
         public string Mode { get; set; } = "training";
 
+        /// <summary>进入房间时是否显示左右玩家列表（8v8）。</summary>
+        public bool ShowRoomPlayerPanels { get; set; }
+
+        /// <summary>从地图选择返回主菜单时，是否需要直接打开模式选择层。</summary>
+        public bool ReturnToModeSelect { get; set; }
+
         public override void _Ready()
         {
             Instance = this;

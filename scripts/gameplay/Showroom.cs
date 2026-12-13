@@ -47,6 +47,52 @@ namespace CirnoSnowParty.Gameplay
             _doubleJumpSound = GD.Load<AudioStream>("res://gameAsset/audios/sfx/jump/jump_double.ogg");
             _sfx = new AudioStreamPlayer { Name = "JumpSfx", Bus = "SFX", VolumeDb = 0f };
             AddChild(_sfx);
+
+            // 房间场景：左右各显示一张 S 型玩家列表（敌方红 / 我方蓝）
+            if (CirnoSnowParty.Core.GameState.Instance != null
+                && CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels)
+            {
+                CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = false;
+                AddChild(new CirnoSnowParty.UI.RoomPlayerPanels { Name = "RoomPlayerPanels" });
+
+                // 镜头：从航拍位反向落回本房间的玩家选择机位
+                PlayWaitingCameraIntro();
+            }
+        }
+
+        /// <summary>进入房间时：航拍下降 → 对准鸟居 → 穿过鸟居 → 落在参道上望向神社。</summary>
+        private void PlayWaitingCameraIntro()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+
+            var spot = _center != null ? _center.GlobalPosition : Vector3.Zero;
+
+            // 鸟居在 z=7.8，镜头从它前方穿过，最终停在鸟居内侧的参道上
+            var aerial = spot + new Vector3(0f, 40f, 16f);
+            var approach = spot + new Vector3(0f, 2.5f, 11.5f);
+            var finalPosition = spot + new Vector3(0f, 2.2f, 4.2f);
+
+            var startLook = spot + Vector3.Up * 1.2f;
+            var lookAt = spot + Vector3.Up * 1.4f;
+
+            _camera.GlobalPosition = aerial;
+            _camera.LookAt(startLook, Vector3.Up);
+
+            // 1) 航拍下降到鸟居前，2) 低速穿过鸟居，3) 停在参道上
+            var intro = CreateTween();
+            intro.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+
+            intro.TweenProperty(_camera, "global_position", approach, 1.05f);
+            intro.TweenProperty(_camera, "global_position", finalPosition, 0.75f);
+
+            // 视线全程平滑转向神社
+            var look = CreateTween();
+            look.TweenMethod(Callable.From<Vector3>(v => _camera.LookAt(v, Vector3.Up)),
+                    startLook, lookAt, 1.8f)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         }
 
         private Node3D SpawnCharacter(int variant, Vector3 at)

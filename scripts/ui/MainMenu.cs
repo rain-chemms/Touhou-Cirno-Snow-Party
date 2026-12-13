@@ -78,12 +78,37 @@ namespace CirnoSnowParty.UI
                 GetTree().CreateTimer(0.5).Timeout += OnStartPressed;
             }
 
-            // UITEST-BEGIN
-            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--uitest") >= 0)
+            // 从地图选择返回：隐藏主菜单 UI，镜头由航拍落回角色选择视角
+            // 同时走 GoTo(Select) 以便恢复 3D 角色模型与选择界面状态
+            if (CirnoSnowParty.Core.GameState.Instance != null
+                && CirnoSnowParty.Core.GameState.Instance.ReturnToModeSelect)
             {
-                GetTree().CreateTimer(1.5).Timeout += () => OnModeChosen("ffa");
+                CirnoSnowParty.Core.GameState.Instance.ReturnToModeSelect = false;
+
+                if (_menuLayer != null)
+                {
+                    _menuLayer.Visible = false;
+                }
+
+                // 起始：神社上方航拍（承接地图端镜头终点）
+                ApplyCameraPose((OverviewPos + new Vector3(6f, 13f, 8f), OverviewLook));
+
+                GetTree().CreateTimer(0.05).Timeout += () =>
+                {
+                    if (IsInstanceValid(this) && IsInsideTree())
+                    {
+                        GoTo(Screen.Select);   // 恢复角色模型 + 镜头 1.5s 落到选择位
+                    }
+                };
+
+                GetTree().CreateTimer(1.15).Timeout += () =>
+                {
+                    if (IsInstanceValid(this) && IsInsideTree())
+                    {
+                        OnGoPressed();         // 模式选择卡片展开
+                    }
+                };
             }
-            // UITEST-END
         }
 
         // ---------------------------------------------------------------- 交互入口
@@ -372,6 +397,14 @@ namespace CirnoSnowParty.UI
             }
 
             _modeAnimating = true;
+
+            // 确保底层是角色选择界面（从地图返回时可能状态未同步）
+            if (_screen != Screen.Select)
+            {
+                _screen = Screen.Select;
+                ApplyLayers();
+            }
+
             SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), true, 0.32f);   // 立即弹出角色面板
             AnimateCards(false);
         }

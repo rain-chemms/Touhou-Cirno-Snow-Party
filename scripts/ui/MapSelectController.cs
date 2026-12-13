@@ -56,6 +56,7 @@ namespace CirnoSnowParty.UI
         private bool _busy;
         private Tween _cameraTween;
         private Tween _introTween;
+        private Button _menuBackButton;
         private Vector3 _lookTarget;
         private float _panelShownX;
         private bool _markersRevealed;
@@ -80,6 +81,7 @@ namespace CirnoSnowParty.UI
             _backButton.Pressed += OnBack;
             _confirmButton.Pressed += OnConfirm;
 
+            CreateMenuBackButton();
             SetupPanelStyle();
             LayoutPanel();
             _panel.Visible = false;
@@ -87,6 +89,88 @@ namespace CirnoSnowParty.UI
             LoadLocations();
             CreateMarkers();
             PlayIntroClouds();
+        }
+
+        /// <summary>右下角「返回」：复用主菜单的 uiButton 预制体（含贴图与动效）。</summary>
+        private void CreateMenuBackButton()
+        {
+            var ui = GetNodeOrNull<CanvasLayer>("UI");
+            if (ui == null)
+            {
+                return;
+            }
+
+            var buttonScene = GD.Load<PackedScene>("res://scenes/ui/common/uiButton.tscn");
+            _menuBackButton = buttonScene.Instantiate<Button>();
+            _menuBackButton.Name = "MenuBack";
+            _menuBackButton.Text = "返回";
+            _menuBackButton.TooltipText = "返回角色选择";
+            _menuBackButton.CustomMinimumSize = new Vector2(140f, 56f);
+            _menuBackButton.MouseFilter = Control.MouseFilterEnum.Stop;
+
+            _menuBackButton.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+            _menuBackButton.OffsetLeft = -164f;
+            _menuBackButton.OffsetTop = -84f;
+            _menuBackButton.OffsetRight = -24f;
+            _menuBackButton.OffsetBottom = -24f;
+
+            ui.AddChild(_menuBackButton);
+
+            // 布局完成后再校准果冻动效的缩放中心
+            _menuBackButton.CallDeferred(Control.MethodName.SetPivotOffset,
+                new Vector2(_menuBackButton.Size.X * 0.5f, _menuBackButton.Size.Y * 0.5f));
+
+            _menuBackButton.Pressed += ReturnToMenu;
+        }
+
+        private void ReturnToMenu()
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            _busy = true;
+
+            if (CirnoSnowParty.Core.GameState.Instance != null)
+            {
+                CirnoSnowParty.Core.GameState.Instance.ReturnToModeSelect = true;
+            }
+
+            // 镜头回到神社上方的无人机航拍位（进入动画的反向）
+            var shrine = GetNodeOrNull<Node3D>("Terrain/Regions/HakureiShrine");
+            var focus = shrine != null ? shrine.GlobalPosition : Vector3.Zero;
+
+            var away = _cameraRig.GlobalPosition - focus;
+            away.Y = 0f;
+            away = away.LengthSquared() > 0.001f ? away.Normalized() : Vector3.Back;
+
+            var aerial = focus + away * 32f + Vector3.Up * 30f;
+
+            var flight = CreateTween().SetParallel();
+            flight.TweenProperty(_cameraRig, "global_position", aerial, 0.85f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+
+            flight.TweenMethod(Callable.From<Vector3>(v =>
+            {
+                _lookTarget = v;
+                _cameraRig.LookAt(v, Vector3.Up);
+            }), _lookTarget, focus + Vector3.Up * 4f, 0.85f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+
+            // 镜头到位后再用统一雪幕切回角色选择界面
+            flight.Chain().TweenCallback(Callable.From(() =>
+            {
+                var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+                if (transition != null)
+                {
+                    transition.Play("res://scenes/ui/screens/mainMenu.tscn", cameraMove: false);
+                }
+                else
+                {
+                    GetTree().ChangeSceneToFile("res://scenes/ui/screens/mainMenu.tscn");
+                }
+            }));
         }
 
         /// <summary>面板贴到屏幕右边缘，并计算滑入/滑出位置。</summary>
@@ -522,6 +606,7 @@ namespace CirnoSnowParty.UI
             _descLabel.Text = loc.Desc;
             _effectLabel.Text = loc.Effect;
 
+            if (_menuBackButton != null) _menuBackButton.Visible = false;
             _panel.Visible = true;
             _panel.Modulate = new Color(1f, 1f, 1f, 0f);
 
@@ -553,7 +638,8 @@ namespace CirnoSnowParty.UI
             tween.TweenProperty(_panel, "modulate:a", 0.2f, 0.26f);
             tween.Chain().TweenCallback(Callable.From(() =>
             {
-                SetupPanelStyle();
+                CreateMenuBackButton();
+            SetupPanelStyle();
             LayoutPanel();
             _panel.Visible = false;
                 _selected = null;
@@ -573,18 +659,41 @@ namespace CirnoSnowParty.UI
             if (CirnoSnowParty.Core.GameState.Instance != null)
             {
                 CirnoSnowParty.Core.GameState.Instance.MapId = _selected.Id;
+                CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = true;
             }
 
-            // 统一使用训练室同款转场（雪幕覆盖 → 切场景 → 雪幕散去）
-            var transition = CirnoSnowParty.Core.SceneTransition.Instance;
-            if (transition != null)
+            // 镜头先俯冲到所选区域上方（神社），再播雪幕切场景
+            var focus = _selected.Position;
+
+            var away = _cameraRig.GlobalPosition - focus;
+            away.Y = 0f;
+            away = away.LengthSquared() > 0.001f ? away.Normalized() : Vector3.Back;
+
+            var aerial = focus + away * 32f + Vector3.Up * 30f;
+
+            var flight = CreateTween().SetParallel();
+            flight.TweenProperty(_cameraRig, "global_position", aerial, 0.85f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+
+            flight.TweenMethod(Callable.From<Vector3>(v =>
             {
-                transition.Play(_selected.Room);
-            }
-            else
+                _lookTarget = v;
+                _cameraRig.LookAt(v, Vector3.Up);
+            }), _lookTarget, focus + Vector3.Up * 4f, 0.85f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+
+            flight.Chain().TweenCallback(Callable.From(() =>
             {
-                GetTree().ChangeSceneToFile(_selected.Room);
-            }
+                var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+                if (transition != null)
+                {
+                    transition.Play(_selected.Room, cameraMove: false);
+                }
+                else
+                {
+                    GetTree().ChangeSceneToFile(_selected.Room);
+                }
+            }));
         }
     }
 }
