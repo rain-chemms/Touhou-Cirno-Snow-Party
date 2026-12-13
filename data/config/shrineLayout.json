@@ -1,0 +1,83 @@
+{
+  "note": "用户手动调整的博丽神社布局，构建脚本不得覆盖",
+  "nodes": [
+    {
+      "name": "HakureiShrine",
+      "type": "Node3D",
+      "parent": "Terrain/Regions",
+      "transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 198, 0, 102)"
+    },
+    {
+      "name": "MainShrine",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(6.3931074, 0, 0.29695258, 0, 6.4, 0, -0.29695258, 0, 6.3931074, 0, 0, -13.689743)"
+    },
+    {
+      "name": "Torii",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(6.0662103, 0.40928176, 0, -0.40910766, 6.0636296, 0.17732227, 0.011936635, -0.17692003, 6.0774145, 1.6287842, 1.8768568, 29.949707)"
+    },
+    {
+      "name": "Saisen",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(2.8526323, 0.16550948, 3.4504325, -0.18435405, 4.475771, -0.06227864, -3.449477, -0.10233112, 2.8567507, -11.908813, 1.8948443, 4.041626)"
+    },
+    {
+      "name": "LanternA",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(3.8400002, 0, 0, 0, 3.8400002, 0, 0, 0, 3.8400002, -5, 1.6248112, 4.421768)"
+    },
+    {
+      "name": "LanternB",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(3.8400002, 0, 0, 0, 3.8400002, 0, 0, 0, 3.8400002, 5, 1.6248112, 4.421768)"
+    },
+    {
+      "name": "SakuraA",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(4.667417, 0.43888307, 2.7597463, -0.87376666, 5.332311, 0.629758, -2.6543076, -0.9835877, 4.6455135, -17.213074, 3.8144884, 26.754059)"
+    },
+    {
+      "name": "SakuraB",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(-4.8069263, -0.21642315, -1.7495782, -0.20337144, 5.1154246, -0.074021146, 1.7511432, -1.8904771e-08, -4.8112264, 23.56746, 1.1682749, 18.881355)"
+    },
+    {
+      "name": "Pine0",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(4.8, 0, 0, 0, 4.8, 0, 0, 0, 4.8, -23.904984, 2.3731518, -12)"
+    },
+    {
+      "name": "Pine1",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(3.5527813, -1.2020162, 2.9954786, 1.171332, 4.6311865, 0.46913168, -3.00761, 0.38374537, 3.7211585, 21.336655, 6.7138386, -32.90341)"
+    },
+    {
+      "name": "Pine2",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(0.83288217, 0.18647718, 4.7235084, -0.032381434, 4.796376, -0.18364419, -4.727077, 0, 0.8335114, -10.73111, 3.249157, -34.169464)"
+    },
+    {
+      "name": "Pine3",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(-2.4398642, -0.47785607, 4.105936, 0.43593183, 4.7114863, 0.8073742, -4.110599, 0.78328997, -2.3514748, 25.811447, 3.9271336, -10.495422)"
+    },
+    {
+      "name": "stonePath",
+      "type": "instance",
+      "parent": "Terrain/Regions/HakureiShrine",
+      "transform": "Transform3D(5.1207542, 0.38208196, 0.011393744, -0.38224936, 5.1189795, 0.13480331, -0.0013278319, -0.13527746, 5.133219, -0.3061676, 1.6501331, 15.422714)"
+    }
+  ]
+}

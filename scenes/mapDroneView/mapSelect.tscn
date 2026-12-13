@@ -1,0 +1,412 @@
+[gd_scene format=3 uid="uid://vy85qxmryogm"]
+
+[ext_resource type="Script" uid="uid://dgqmtev4e5cqr" path="res://scripts/ui/MapSelectController.cs" id="1_qwmim"]
+[ext_resource type="PackedScene" uid="uid://cccsgc0vk6qdm" path="res://gameAsset/models/buildingMat/hakureiShrine/hakureiShrine.gltf" id="2_io1ao"]
+[ext_resource type="PackedScene" uid="uid://4y811jpucela" path="res://gameAsset/models/buildingMat/toriiGate/toriiGate.gltf" id="3_ar1ow"]
+[ext_resource type="PackedScene" uid="uid://cm7cutbagsbcy" path="res://gameAsset/models/buildingMat/saisenBox/saisenBox.gltf" id="4_nehbq"]
+[ext_resource type="PackedScene" uid="uid://bcc1gncotmeox" path="res://gameAsset/models/buildingMat/snowLantern/snowLantern.gltf" id="5_hawhi"]
+[ext_resource type="PackedScene" uid="uid://da68k3v8srqes" path="res://gameAsset/models/buildingMat/snowCherry/snowCherry.gltf" id="6_ikrpx"]
+[ext_resource type="PackedScene" uid="uid://c86m47wjqrflq" path="res://gameAsset/models/buildingMat/snowPine/snowPineNormal.gltf" id="7_eoid1"]
+[ext_resource type="PackedScene" uid="uid://bkuhs2y1du5v7" path="res://gameAsset/models/buildingMat/stonePath/stonePath.gltf" id="7_oyqu1"]
+[ext_resource type="PackedScene" uid="uid://b4v6xe2j2bsn0" path="res://gameAsset/models/map/gensokyoTerrain/gensokyoTerrainV19.gltf" id="8_oyqu1"]
+[ext_resource type="PackedScene" uid="uid://c86bi0cxuwony" path="res://gameAsset/models/buildingMat/snowPine/snowPineSmall.gltf" id="9_ubkkc"]
+[ext_resource type="Shader" uid="uid://b3grkjcgffb7w" path="res://gameAsset/shaders/barrierDome.gdshader" id="10_qth73"]
+[ext_resource type="Shader" uid="uid://cfi4ac0wp0f60" path="res://gameAsset/shaders/barrierOutline.gdshader" id="11_lnlpj"]
+[ext_resource type="PackedScene" uid="uid://b04kvr83icim6" path="res://gameAsset/models/buildingMat/snowRock/snowRock.gltf" id="12_ln4xc"]
+[ext_resource type="Shader" uid="uid://eh1xuhwi7ybj" path="res://gameAsset/shaders/cloudVeil.gdshader" id="13_vo4g5"]
+
+[sub_resource type="Environment" id="Environment_mua6n"]
+background_mode = 1
+background_color = Color(0.62, 0.79, 0.93, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.58, 0.68, 0.84, 1)
+ambient_light_energy = 0.2
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.7, 0.8, 0.92, 1)
+fog_density = 0.00018
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_eautp"]
+render_priority = 0
+shader = ExtResource("10_qth73")
+shader_parameter/tint = Color(0.62, 0.52, 1, 1)
+shader_parameter/dome_height = 341.0
+shader_parameter/base_alpha = 0.34
+shader_parameter/grid_amount = 0.18
+shader_parameter/grid_scale = Vector2(72, 36)
+
+[sub_resource type="SphereMesh" id="SphereMesh_w43i4"]
+radius = 620.0
+height = 620.0
+radial_segments = 128
+rings = 48
+is_hemisphere = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0tift"]
+render_priority = 0
+shader = ExtResource("11_lnlpj")
+shader_parameter/line_color = Color(0.36, 0.26, 0.72, 1)
+shader_parameter/dome_height = 345.0
+shader_parameter/strength = 0.85
+
+[sub_resource type="SphereMesh" id="SphereMesh_4sbll"]
+radius = 628.0
+height = 628.0
+radial_segments = 96
+rings = 40
+is_hemisphere = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h3oeh"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0.5)
+
+[sub_resource type="SphereMesh" id="SphereMesh_wichb"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_gfp2x"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_a30y8"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_8qngv"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_h5fg2"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_bxiyj"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_fmpwr"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_0gooi"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_2auwu"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_mw34o"]
+radius = 1.0
+height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dxtq2"]
+shader = ExtResource("13_vo4g5")
+shader_parameter/density = 1.0
+shader_parameter/cloud_color = Color(0.93, 0.97, 1, 1)
+shader_parameter/speed = 0.02
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vhdq2"]
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+bg_color = Color(0.08, 0.13, 0.22, 0.86)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.65, 0.85, 1, 0.6)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[node name="MapSelect" type="Node3D" unique_id=1020101130]
+script = ExtResource("1_qwmim")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=192909358]
+environment = SubResource("Environment_mua6n")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=51030727]
+transform = Transform3D(0.52991927, 0.47422248, -0.7030638, 0, 0.8290376, 0.5591929, 0.8480481, -0.29632708, 0.439323, 0, 0, 0)
+shadow_enabled = true
+shadow_bias = 0.04
+
+[node name="CameraRig" type="Node3D" parent="." unique_id=1120051452]
+transform = Transform3D(1, 0, 0, 0, 0.809017, 0.58778524, 0, -0.58778524, 0.809017, 0, 290, 500)
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=900935498]
+fov = 52.0
+near = 0.5
+far = 3000.0
+
+[node name="Terrain" type="Node3D" parent="." unique_id=707545620]
+
+[node name="Regions" type="Node3D" parent="Terrain" unique_id=723711462]
+
+[node name="HakureiShrine" type="Node3D" parent="Terrain/Regions" unique_id=706096834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 198, 0, 102)
+
+[node name="MainShrine" parent="Terrain/Regions/HakureiShrine" unique_id=1420439859 instance=ExtResource("2_io1ao")]
+transform = Transform3D(6.3931074, 0, 0.29695258, 0, 6.4, 0, -0.29695258, 0, 6.3931074, 0, 0, -13.689743)
+
+[node name="Torii" parent="Terrain/Regions/HakureiShrine" unique_id=2072684024 instance=ExtResource("3_ar1ow")]
+transform = Transform3D(6.0662103, 0.40928176, 0, -0.40910766, 6.0636296, 0.17732227, 0.011936635, -0.17692003, 6.0774145, 1.6287842, 1.8768568, 29.949707)
+
+[node name="Saisen" parent="Terrain/Regions/HakureiShrine" unique_id=1988809269 instance=ExtResource("4_nehbq")]
+transform = Transform3D(2.8526323, 0.16550948, 3.4504325, -0.18435405, 4.475771, -0.06227864, -3.449477, -0.10233112, 2.8567507, -11.908813, 1.8948443, 4.041626)
+
+[node name="LanternA" parent="Terrain/Regions/HakureiShrine" unique_id=1245204673 instance=ExtResource("5_hawhi")]
+transform = Transform3D(3.8400002, 0, 0, 0, 3.8400002, 0, 0, 0, 3.8400002, -5, 1.6248112, 4.421768)
+
+[node name="LanternB" parent="Terrain/Regions/HakureiShrine" unique_id=695836307 instance=ExtResource("5_hawhi")]
+transform = Transform3D(3.8400002, 0, 0, 0, 3.8400002, 0, 0, 0, 3.8400002, 5, 1.6248112, 4.421768)
+
+[node name="SakuraA" parent="Terrain/Regions/HakureiShrine" unique_id=1179645184 instance=ExtResource("6_ikrpx")]
+transform = Transform3D(4.667417, 0.43888307, 2.7597463, -0.87376666, 5.332311, 0.629758, -2.6543076, -0.9835877, 4.6455135, -17.213074, 3.8144884, 26.754059)
+
+[node name="SakuraB" parent="Terrain/Regions/HakureiShrine" unique_id=1914497342 instance=ExtResource("6_ikrpx")]
+transform = Transform3D(-4.8069263, -0.21642315, -1.7495782, -0.20337144, 5.1154246, -0.074021146, 1.7511432, -1.8904771e-08, -4.8112264, 23.56746, 1.1682749, 18.881355)
+
+[node name="Pine0" parent="Terrain/Regions/HakureiShrine" unique_id=2095173857 instance=ExtResource("7_eoid1")]
+transform = Transform3D(4.8, 0, 0, 0, 4.8, 0, 0, 0, 4.8, -23.904984, 2.3731518, -12)
+
+[node name="Pine1" parent="Terrain/Regions/HakureiShrine" unique_id=1182396389 instance=ExtResource("7_eoid1")]
+transform = Transform3D(3.5527813, -1.2020162, 2.9954786, 1.171332, 4.6311865, 0.46913168, -3.00761, 0.38374537, 3.7211585, 21.336655, 6.7138386, -32.90341)
+
+[node name="Pine2" parent="Terrain/Regions/HakureiShrine" unique_id=302558236 instance=ExtResource("7_eoid1")]
+transform = Transform3D(0.83288217, 0.18647718, 4.7235084, -0.032381434, 4.796376, -0.18364419, -4.727077, 0, 0.8335114, -10.73111, 3.249157, -34.169464)
+
+[node name="Pine3" parent="Terrain/Regions/HakureiShrine" unique_id=1805117092 instance=ExtResource("7_eoid1")]
+transform = Transform3D(-2.4398642, -0.47785607, 4.105936, 0.43593183, 4.7114863, 0.8073742, -4.110599, 0.78328997, -2.3514748, 25.811447, 3.9271336, -10.495422)
+
+[node name="stonePath" parent="Terrain/Regions/HakureiShrine" unique_id=370203537 instance=ExtResource("7_oyqu1")]
+transform = Transform3D(5.1207542, 0.38208196, 0.011393744, -0.38224936, 5.1189795, 0.13480331, -0.0013278319, -0.13527746, 5.133219, -0.3061676, 1.6501331, 15.422714)
+
+[node name="GensokyoTerrain" parent="Terrain" unique_id=128672589 instance=ExtResource("8_oyqu1")]
+
+[node name="SlopePine0" parent="Terrain" unique_id=1043941373 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(5.1200004, 0, 0, 0, 5.1200004, 0, 0, 0, 5.1200004, 400, 14, 0)
+
+[node name="SlopePine1" parent="Terrain" unique_id=497147366 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(3.491832, 0, 3.7445312, 0, 5.1200004, 0, -3.7445312, 0, 3.491832, 368.92682, 20, 191.7)
+
+[node name="SlopePine2" parent="Terrain" unique_id=545893994 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-0.3571532, 0, 5.107528, 0, 5.1200004, 0, -5.107528, 0, -0.3571532, 226, 26, 352.29913)
+
+[node name="SlopePine3" parent="Terrain" unique_id=1847244621 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-3.9789872, 0, 3.2221212, 0, 5.1200004, 0, -3.2221212, 0, -3.9789872, 2.9268092e-14, 14, 430.2)
+
+[node name="SlopePine4" parent="Terrain" unique_id=50385239 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-5.070173, 0, -0.7125664, 0, 5.1200004, 0, 0.7125664, 0, -5.070173, -200, 20, 311.76913)
+
+[node name="SlopePine5" parent="Terrain" unique_id=1199252443 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-2.936711, 0, -4.1940594, 0, 5.1200004, 0, 4.1940594, 0, -2.936711, -368.92682, 26, 191.7)
+
+[node name="SlopePine6" parent="Terrain" unique_id=802900113 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(1.0645069, 0, -5.0081162, 0, 5.1200004, 0, 5.0081162, 0, 1.0645069, -452, 14, 4.9816986e-14)
+
+[node name="SlopePine7" parent="Terrain" unique_id=1314459023 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(4.3886967, 0, -2.6369953, 0, 5.1200004, 0, 2.6369953, 0, 4.3886967, -413.96014, 20, -215.1)
+
+[node name="SlopePine8" parent="Terrain" unique_id=1744213810 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(4.9216604, 0, 1.4112636, 0, 5.1200004, 0, -1.4112636, 0, 4.9216604, -200, 26, -311.76913)
+
+[node name="SlopePine9" parent="Terrain" unique_id=1185232765 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(2.324431, 0, 4.561954, 0, 5.1200004, 0, -4.561954, 0, 2.324431, -7.8252346e-14, 14, -383.4)
+
+[node name="SlopePine10" parent="Terrain" unique_id=1326173598 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-1.7511445, 0, 4.8112264, 0, 5.1200004, 0, -4.8112264, 0, -1.7511445, 226, 20, -352.29913)
+
+[node name="SlopePine11" parent="Terrain" unique_id=1487499550 instance=ExtResource("9_ubkkc")]
+transform = Transform3D(-4.712986, 0, 2.0005417, 0, 5.1200004, 0, -2.0005417, 0, -4.712986, 413.96014, 26, -215.1)
+
+[node name="BarrierDome" type="MeshInstance3D" parent="Terrain" unique_id=1985957152]
+transform = Transform3D(1, 0, 0, 0, 0.55, 0, 0, 0, 1, 0, -10, 0)
+material_override = SubResource("ShaderMaterial_eautp")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_w43i4")
+
+[node name="BarrierDomeOutline" type="MeshInstance3D" parent="Terrain" unique_id=592636030]
+transform = Transform3D(1, 0, 0, 0, 0.55, 0, 0, 0, 1, 0, -12, 0)
+material_override = SubResource("ShaderMaterial_0tift")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_4sbll")
+
+[node name="Rock0" parent="Terrain" unique_id=418563188 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(2.8799999, 0, 0, 0, 2.8799999, 0, 0, 0, 2.8799999, 40, 0.2, 0)
+
+[node name="Rock3" parent="Terrain" unique_id=269633611 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(-1.5685604, 0, 2.4153712, 0, 2.8799999, 0, -2.4153712, 0, -1.5685604, 44.58326, 0.2, 57.804264)
+
+[node name="Rock6" parent="Terrain" unique_id=1179165534 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(-1.1714015, 0, -2.6310108, 0, 2.8799999, 0, 2.6310108, 0, -1.1714015, -26.92599, 0.2, 102.523125)
+
+[node name="Rock9" parent="Terrain" unique_id=1965858758 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(2.8445423, 0, 0.45053127, 0, 2.8799999, 0, -0.45053127, 0, 2.8445423, -57.102192, 0.2, 24.152422)
+
+[node name="Rock12" parent="Terrain" unique_id=1156125384 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(-1.9270962, 0, 2.140257, 0, 2.8799999, 0, -2.140257, 0, -1.9270962, -82.74015, 0.2, -46.680485)
+
+[node name="Rock15" parent="Terrain" unique_id=19205536 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(-0.74539864, 0, -2.7818663, 0, 2.8799999, 0, 2.7818663, 0, -0.74539864, -7.2840962, 0.2, -50.477142)
+
+[node name="Rock18" parent="Terrain" unique_id=1823292558 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(2.7390428, 0, 0.88996893, 0, 2.8799999, 0, -0.88996893, 0, 2.7390428, 58.505455, 0.2, -60.2753)
+
+[node name="Rock21" parent="Terrain" unique_id=661334864 instance=ExtResource("12_ln4xc")]
+transform = Transform3D(-2.23818, 0, 1.812443, 0, 2.8799999, 0, -1.812443, 0, -2.23818, 39.742554, 0.2, 4.530956)
+
+[node name="Cloud0" type="MeshInstance3D" parent="Terrain" unique_id=307892871]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, 46, 62, 0)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_wichb")
+
+[node name="Cloud1" type="MeshInstance3D" parent="Terrain" unique_id=962264361]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, 53.395123, 69, 38.793827)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_gfp2x")
+
+[node name="Cloud2" type="MeshInstance3D" parent="Terrain" unique_id=553995227]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, 26.575462, 76, 81.79086)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_a30y8")
+
+[node name="Cloud3" type="MeshInstance3D" parent="Terrain" unique_id=629199027]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, -32.755802, 83, 100.81199)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_8qngv")
+
+[node name="Cloud4" type="MeshInstance3D" parent="Terrain" unique_id=1255881264]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, -101.93614, 62, 74.06094)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_h5fg2")
+
+[node name="Cloud5" type="MeshInstance3D" parent="Terrain" unique_id=806436996]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, -46, 69, 5.6331892e-15)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_bxiyj")
+
+[node name="Cloud6" type="MeshInstance3D" parent="Terrain" unique_id=1476284447]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, -53.395123, 76, -38.793827)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_fmpwr")
+
+[node name="Cloud7" type="MeshInstance3D" parent="Terrain" unique_id=176283922]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, -26.575462, 83, -81.79086)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_0gooi")
+
+[node name="Cloud8" type="MeshInstance3D" parent="Terrain" unique_id=1214002348]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, 32.755802, 62, -100.81199)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_2auwu")
+
+[node name="Cloud9" type="MeshInstance3D" parent="Terrain" unique_id=1554629767]
+transform = Transform3D(7, 0, 0, 0, 1.8, 0, 0, 0, 5, 101.93614, 69, -74.06094)
+material_override = SubResource("StandardMaterial3D_h3oeh")
+mesh = SubResource("SphereMesh_mw34o")
+
+[node name="Markers" type="Node3D" parent="." unique_id=937066087]
+
+[node name="CloudLayer" type="CanvasLayer" parent="." unique_id=330192394]
+layer = 50
+
+[node name="Cloud" type="ColorRect" parent="CloudLayer" unique_id=780536154]
+material = SubResource("ShaderMaterial_dxtq2")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=930039636]
+layer = 20
+
+[node name="Panel" type="Panel" parent="UI" unique_id=1434663989]
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = 60.0
+offset_right = -24.0
+offset_bottom = -60.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_vhdq2")
+
+[node name="Title" type="Label" parent="UI/Panel" unique_id=2058449408]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 30.0
+offset_right = 568.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(0.1, 0.24, 0.38, 1)
+theme_override_font_sizes/font_size = 28
+
+[node name="Subtitle" type="Label" parent="UI/Panel" unique_id=1374536435]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 76.0
+offset_right = 568.0
+offset_bottom = 106.0
+theme_override_colors/font_color = Color(0.22, 0.38, 0.52, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Desc" type="Label" parent="UI/Panel" unique_id=1262737315]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 120.0
+offset_right = 568.0
+offset_bottom = 360.0
+theme_override_colors/font_color = Color(0.16, 0.28, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="Effect" type="Label" parent="UI/Panel" unique_id=629922556]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 380.0
+offset_right = 568.0
+offset_bottom = 480.0
+theme_override_colors/font_color = Color(0.55, 0.28, 0.1, 1)
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="UI/Panel" unique_id=1804068197]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 520.0
+offset_right = 348.0
+offset_bottom = 572.0
+theme_override_font_sizes/font_size = 20
+text = "返回"
+
+[node name="Confirm" type="Button" parent="UI/Panel" unique_id=501063778]
+layout_mode = 0
+offset_left = 372.0
+offset_top = 520.0
+offset_right = 492.0
+offset_bottom = 572.0
+theme_override_font_sizes/font_size = 20
+text = "确定"

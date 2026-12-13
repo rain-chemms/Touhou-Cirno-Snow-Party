@@ -131,7 +131,7 @@ namespace CirnoSnowParty.UI
                 GetTree().Root.AddChild(transition);
             }
 
-            transition.Play("res://scenes/ui/screens/mainMenu.tscn");
+            transition.Play("res://scenes/ui/screens/mainMenu.tscn", cameraMove: false);
         }
 
         public void SetTitle(string text)

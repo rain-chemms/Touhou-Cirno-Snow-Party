@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cmk7u5jfueucs"
+path="res://.godot/imported/Tomboyish Girl in Love.ogg-1dd649ff94e04e7489e15eb1b6b7771d.oggvorbisstr"
+
+[deps]
+
+source_file="res://gameAsset/audios/bgm/Tomboyish Girl in Love.ogg"
+dest_files=["res://.godot/imported/Tomboyish Girl in Love.ogg-1dd649ff94e04e7489e15eb1b6b7771d.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

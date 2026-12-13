@@ -77,6 +77,13 @@ namespace CirnoSnowParty.UI
             {
                 GetTree().CreateTimer(0.5).Timeout += OnStartPressed;
             }
+
+            // UITEST-BEGIN
+            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--uitest") >= 0)
+            {
+                GetTree().CreateTimer(1.5).Timeout += () => OnModeChosen("ffa");
+            }
+            // UITEST-END
         }
 
         // ---------------------------------------------------------------- 交互入口
@@ -314,7 +321,7 @@ namespace CirnoSnowParty.UI
         {
             ("training", "训练室", "熟悉手感与武器的地方。\n自由练习投掷、近战与蓄力。", true),
             ("knockout", "团队击晕赛", "分组对抗，把对手全部击晕即可获胜。\n讲究配合与集火时机。", false),
-            ("ffa", "雪球乱斗", "各自为战的无差别雪球混战。\n站到最后的就是最强妖精。", false),
+            ("ffa", "雪球乱斗", "各自为战的无差别雪球混战。\n站到最后的就是最强妖精。", true),
             ("capture", "据点雪仗", "争夺雪地上的据点，占领并守住它。\n推进与防守同样重要。", false),
         };
 
@@ -545,19 +552,20 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
-            // 其它模式待开发：给一点反馈即可
-            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
-            if (modeLayer != null)
+            // 非训练模式：进入幻想乡航拍地图选择
+            if (CirnoSnowParty.Core.GameState.Instance != null)
             {
-                var card = modeLayer.GetNodeOrNull<Control>("CardRow/Mode_" + id);
-                if (card != null)
-                {
-                    var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-                    tween.TweenProperty(card, "position:x", card.Position.X + 8f, 0.06f);
-                    tween.TweenProperty(card, "position:x", card.Position.X - 8f, 0.06f);
-                    tween.TweenProperty(card, "position:x", card.Position.X, 0.06f);
-                }
+                CirnoSnowParty.Core.GameState.Instance.Mode = id;
             }
+
+            var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+            if (transition == null)
+            {
+                transition = new CirnoSnowParty.Core.SceneTransition();
+                GetTree().Root.AddChild(transition);
+            }
+
+            transition.Play("res://scenes/mapDroneView/mapSelect.tscn");
         }
 
         /// <summary>进入训练室（战斗原型）。</summary>

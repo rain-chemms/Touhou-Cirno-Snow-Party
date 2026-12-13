@@ -2,7 +2,6 @@
 
 [ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="1_theme"]
 [ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="2_button"]
-[ext_resource type="Script" uid="uid://bbpmn3o2eguq1" path="res://scripts/ui/StartScreen.cs" id="3_script"]
 
 [node name="startScreen" type="Control" unique_id=521725366]
 layout_mode = 3
@@ -12,7 +11,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_theme")
-script = ExtResource("3_script")
 
 [node name="Background" type="ColorRect" parent="." unique_id=796018284]
 layout_mode = 1
