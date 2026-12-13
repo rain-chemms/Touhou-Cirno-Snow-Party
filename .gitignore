@@ -1,6 +1,9 @@
-# Godot 4+ specific ignores
+﻿# Godot 4+ specific ignores
 .godot/
 /android/
 
 # Godot-MCP 运行时（script-execute 的临时片段）
 .ai-game-dev/
+
+# 本地录制的过场/截图预览（--write-movie 产物）
+preview/
