@@ -13,6 +13,15 @@ namespace CirnoSnowParty.Core
         public string[] Spells { get; set; } = { "iceShardBurst" };
         public string Mode { get; set; } = "training";
 
+        public static string ModeTitle(string mode) => mode switch
+        {
+            "training" => "训练室",
+            "knockout" => "团队击晕赛",
+            "ffa" => "雪球乱斗",
+            "capture" => "据点雪仗",
+            _ => "训练室",
+        };
+
         /// <summary>本地玩家在等待界面选择的阵营：0 = 我方，1 = 敌方。</summary>
         public int TeamSide { get; set; }
 
@@ -86,6 +95,9 @@ namespace CirnoSnowParty.Core
         public bool ShowRoomPlayerPanels { get; set; }
 
         /// <summary>从地图选择返回主菜单时，是否需要直接打开模式选择层。</summary>
+        /// <summary>从房间退出后，主菜单加载时直接打开「加入房间」面板。</summary>
+        public bool ReturnToJoinPanel { get; set; }
+
         public bool ReturnToModeSelect { get; set; }
 
         public override void _Ready()

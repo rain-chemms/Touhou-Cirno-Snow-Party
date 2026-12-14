@@ -395,7 +395,25 @@ namespace CirnoSnowParty.UI
         /// <summary>命令行网络测试：--net-test-host 直接开房并进入第一张地图。</summary>
         private void SetupNetworkTestHooks()
         {
-            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--net-test-host") < 0)
+            var args = OS.GetCmdlineUserArgs();
+            var enabled = false;
+            var port = CirnoSnowParty.Core.NetworkManager.DefaultPort;
+
+            foreach (var arg in args)
+            {
+                if (arg == "--net-test-host")
+                {
+                    enabled = true;
+                }
+                else if (arg.StartsWith("--net-test-host=")
+                    && int.TryParse(arg.Substring("--net-test-host=".Length), out var parsedPort))
+                {
+                    enabled = true;
+                    port = parsedPort;
+                }
+            }
+
+            if (!enabled)
             {
                 return;
             }
@@ -416,8 +434,8 @@ namespace CirnoSnowParty.UI
                 }
 
                 var location = _locations[0];
-                var hosted = network.Host(CirnoSnowParty.Core.NetworkManager.DefaultPort);
-                network.SetRoomInfo(location.Id, location.Room);
+                var hosted = network.Host(port);
+                network.SetRoomInfo(location.Id, location.Room, location.Name, CirnoSnowParty.Core.GameState.ModeTitle(CirnoSnowParty.Core.GameState.Instance?.Mode));
                 GD.Print($"[NetTest] host {location.Id} result={hosted} ip={network.RoomIp}:{network.RoomPort}");
 
                 if (CirnoSnowParty.Core.GameState.Instance != null)
@@ -426,10 +444,17 @@ namespace CirnoSnowParty.UI
                     CirnoSnowParty.Core.GameState.Instance.ShowRoomPlayerPanels = true;
                 }
 
-                // 诊断：暂不切换场景，保持服务器在 mapSelect
-                GetTree().CreateTimer(6.0).Timeout += () =>
+                GetTree().CreateTimer(0.8).Timeout += () =>
                 {
-                    GD.Print($"[NetTest] host peers={Multiplayer.GetPeers().Length} online={network.IsOnline}");
+                    var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+                    if (transition != null)
+                    {
+                        transition.Play(location.Room, cameraMove: false);
+                    }
+                    else
+                    {
+                        GetTree().ChangeSceneToFile(location.Room);
+                    }
                 };
             };
         }
@@ -709,7 +734,7 @@ namespace CirnoSnowParty.UI
                 if (network != null)
                 {
                     network.Host(CirnoSnowParty.Core.NetworkManager.DefaultPort);
-                    network.SetRoomInfo(_selected.Id, _selected.Room);
+                    network.SetRoomInfo(_selected.Id, _selected.Room, _selected.Name, CirnoSnowParty.Core.GameState.ModeTitle(CirnoSnowParty.Core.GameState.Instance?.Mode));
                 }
             }
 

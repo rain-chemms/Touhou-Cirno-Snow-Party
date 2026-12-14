@@ -11,9 +11,16 @@ namespace CirnoSnowParty.Core
     public partial class NetworkManager : Node
     {
         public const int DefaultPort = 7777;
-        private const int MaxPlayers = 8;
+        /// <summary>房间总人数：8v8，共 16 人。</summary>
+        public const int MaxPlayers = 16;
+
+        /// <summary>每边座位数（我方/敌方各 8 个）。</summary>
+        public const int SeatsPerSide = 8;
         private const int MaxAvatarBytes = 256 * 1024;
         private const int AvatarSide = 128;
+        public const int DiscoveryPort = 7778;
+        private const string DiscoveryProbe = "CIRNO_DISCOVER";
+        private const string DiscoveryReply = "CIRNO_ROOM";
 
         public static NetworkManager Instance { get; private set; }
 
@@ -25,10 +32,13 @@ namespace CirnoSnowParty.Core
         /// <summary>房主选择的地图 ID 与对应房间场景。</summary>
         public string RoomMapId { get; private set; } = "hakureiShrine";
         public string RoomScene { get; private set; } = "res://scenes/rooms/shrineHub.tscn";
+        public string RoomMapName { get; private set; } = "博丽神社";
+        public string RoomModeName { get; private set; } = "训练室";
 
         public event Action RoomInfoReceived;
         public event Action<string> JoinRejected;
         public event Action<string> Kicked;
+        public event Action RoomsChanged;
 
         public sealed class PlayerInfo
         {
@@ -42,6 +52,25 @@ namespace CirnoSnowParty.Core
         }
 
         private readonly Dictionary<int, PlayerInfo> _players = new();
+
+        public sealed class RoomEntry
+        {
+            public string Ip = string.Empty;
+            public int Port;
+            public string Name = string.Empty;
+            public int Players;
+            public string Map = string.Empty;
+            public string MapName = string.Empty;
+            public string ModeName = string.Empty;
+            public double LastSeen;
+        }
+
+        private readonly Dictionary<string, RoomEntry> _rooms = new();
+        public IReadOnlyCollection<RoomEntry> Rooms => _rooms.Values;
+
+        private PacketPeerUdp _discoveryResponder;
+        private PacketPeerUdp _discoveryClient;
+        private double _discoverySendTimer;
         public IReadOnlyDictionary<int, PlayerInfo> Players => _players;
 
         public int LocalId => IsOnline ? Multiplayer.GetUniqueId() : 1;
@@ -68,6 +97,185 @@ namespace CirnoSnowParty.Core
             Leave();
         }
 
+        public override void _Process(double delta)
+        {
+            ReadDiscoveryProbes();
+
+            if (_discoveryClient == null)
+            {
+                return;
+            }
+
+            _discoverySendTimer -= delta;
+            if (_discoverySendTimer <= 0)
+            {
+                SendDiscoveryProbe();
+                _discoverySendTimer = 1.2;
+            }
+
+            ReadDiscoveryReplies();
+            PruneRooms();
+        }
+
+        // ---------------------------------------------------------------- 局域网发现
+
+        /// <summary>房主：监听局域网发现请求并返回房间信息。</summary>
+        private void StartDiscoveryResponder()
+        {
+            StopDiscovery();
+
+            var udp = new PacketPeerUdp();
+            if (udp.Bind(DiscoveryPort) != Error.Ok)
+            {
+                GD.Print($"[Discovery] 无法监听 {DiscoveryPort}");
+                return;
+            }
+
+            _discoveryResponder = udp;
+        }
+
+        /// <summary>客机：广播搜索局域网房间。</summary>
+        public void StartDiscovery()
+        {
+            if (_discoveryClient != null)
+            {
+                return;
+            }
+
+            var udp = new PacketPeerUdp();
+            if (udp.Bind(0) != Error.Ok)
+            {
+                return;
+            }
+
+            udp.SetBroadcastEnabled(true);
+            _discoveryClient = udp;
+            _discoverySendTimer = 0;
+        }
+
+        /// <summary>立即清空列表并重新广播搜索（手动刷新按钮）。</summary>
+        public void RefreshDiscovery()
+        {
+            if (_rooms.Count > 0)
+            {
+                _rooms.Clear();
+                NotifyRooms();
+            }
+
+            _discoverySendTimer = 0;
+        }
+
+        public void StopDiscovery()
+        {
+            _discoveryResponder?.Close();
+            _discoveryResponder = null;
+
+            _discoveryClient?.Close();
+            _discoveryClient = null;
+
+            if (_rooms.Count > 0)
+            {
+                _rooms.Clear();
+                if (IsInsideTree())
+                {
+                    NotifyRooms();
+                }
+            }
+        }
+
+        private void SendDiscoveryProbe()
+        {
+            if (_discoveryClient == null)
+            {
+                return;
+            }
+
+            var payload = DiscoveryProbe.ToUtf8Buffer();
+            _discoveryClient.SetDestAddress("255.255.255.255", DiscoveryPort);
+            _discoveryClient.PutPacket(payload);
+        }
+
+        private void ReadDiscoveryProbes()
+        {
+            if (_discoveryResponder == null)
+            {
+                return;
+            }
+
+            while (_discoveryResponder.GetAvailablePacketCount() > 0)
+            {
+                var packet = _discoveryResponder.GetPacket();
+                var text = packet.GetStringFromUtf8();
+                if (text != DiscoveryProbe)
+                {
+                    continue;
+                }
+
+                var ip = _discoveryResponder.GetPacketIP();
+                var port = _discoveryResponder.GetPacketPort();
+                var hostName = GameState.Instance?.PlayerName ?? "房主";
+                var info = $"{DiscoveryReply}|{RoomMapId}|{_players.Count}|{RoomPort}|{RoomIp}|{hostName}|{RoomMapName}|{RoomModeName}";
+                _discoveryResponder.SetDestAddress(ip, port);
+                _discoveryResponder.PutPacket(info.ToUtf8Buffer());
+            }
+        }
+
+        private void ReadDiscoveryReplies()
+        {
+            while (_discoveryClient != null && _discoveryClient.GetAvailablePacketCount() > 0)
+            {
+                var packet = _discoveryClient.GetPacket();
+                var text = packet.GetStringFromUtf8();
+                var parts = text.Split('|');
+                if (parts.Length < 8 || parts[0] != DiscoveryReply)
+                {
+                    continue;
+                }
+
+                var entry = new RoomEntry
+                {
+                    Map = parts[1],
+                    Players = int.TryParse(parts[2], out var players) ? players : 0,
+                    Port = int.TryParse(parts[3], out var port) ? port : DefaultPort,
+                    Ip = _discoveryClient.GetPacketIP(),
+                    Name = string.IsNullOrWhiteSpace(parts[5]) ? "房主的房间" : parts[5],
+                    MapName = parts[6],
+                    ModeName = parts[7],
+                    LastSeen = Time.GetTicksMsec() / 1000.0,
+                };
+
+                // 同一房间可能通过不同网卡被发现，按 房间名 + 端口 去重
+                _rooms[$"{entry.Name}:{entry.Port}"] = entry;
+                NotifyRooms();
+            }
+        }
+
+        private void PruneRooms()
+        {
+            var now = Time.GetTicksMsec() / 1000.0;
+            var stale = new System.Collections.Generic.List<string>();
+
+            foreach (var pair in _rooms)
+            {
+                if (now - pair.Value.LastSeen > 5.0)
+                {
+                    stale.Add(pair.Key);
+                }
+            }
+
+            if (stale.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var key in stale)
+            {
+                _rooms.Remove(key);
+            }
+
+            NotifyRooms();
+        }
+
         // ---------------------------------------------------------------- 房间
 
         public bool Host(int port = DefaultPort)
@@ -92,6 +300,7 @@ namespace CirnoSnowParty.Core
             _players.Clear();
             _players[1] = LocalInfo();
             NotifyRoster();
+            StartDiscoveryResponder();
             return true;
         }
 
@@ -116,10 +325,12 @@ namespace CirnoSnowParty.Core
         }
 
         /// <summary>房主设置本房间的地图，并广播给已连接的客户端。</summary>
-        public void SetRoomInfo(string mapId, string scenePath)
+        public void SetRoomInfo(string mapId, string scenePath, string mapName = null, string modeName = null)
         {
             RoomMapId = mapId;
             RoomScene = scenePath;
+            RoomMapName = string.IsNullOrEmpty(mapName) ? mapId : mapName;
+            RoomModeName = string.IsNullOrEmpty(modeName) ? GameState.ModeTitle(GameState.Instance?.Mode) : modeName;
 
             if (IsHost && IsOnline)
             {
@@ -214,6 +425,10 @@ namespace CirnoSnowParty.Core
 
         public void Leave()
         {
+            StopDiscovery();
+
+            // 主动断开，确保房主立刻收到 PeerDisconnected
+            Multiplayer.MultiplayerPeer?.Close();
             Multiplayer.MultiplayerPeer = null;
             IsHost = false;
             IsOnline = false;
@@ -271,10 +486,15 @@ namespace CirnoSnowParty.Core
 
         private void OnPeerDisconnected(long id)
         {
-            if (IsHost && _players.Remove((int)id))
+            if (!IsHost)
             {
-                BroadcastRoster();
+                return;
             }
+
+            // 无论名册里是否还有记录，都刷新一次，保证房主界面及时更新
+            var removed = _players.Remove((int)id);
+            GD.Print($"[Network] 玩家离开: {id} removed={removed} players={_players.Count}");
+            BroadcastRoster(includeAvatars: false);
         }
 
         private void OnConnectionFailedEvent() => ConnectionFailed?.Invoke();
@@ -387,7 +607,7 @@ namespace CirnoSnowParty.Core
             }
 
             side = Mathf.Clamp(side, 0, 1);
-            seat = Mathf.Clamp(seat, 0, MaxPlayers - 1);
+            seat = Mathf.Clamp(seat, 0, SeatsPerSide - 1);
 
             // 已经在该座位，无需处理（避免重复请求导致反复交换）
             if (info.Side == side && info.Seat == seat)
@@ -421,7 +641,7 @@ namespace CirnoSnowParty.Core
 
             var id = (int)Multiplayer.GetRemoteSenderId();
             side = Mathf.Clamp(side, 0, 1);
-            seat = Mathf.Clamp(seat, 0, MaxPlayers - 1);
+            seat = Mathf.Clamp(seat, 0, SeatsPerSide - 1);
 
             // 房间已满：拒绝加入并通知对方
             if (!_players.ContainsKey(id) && _players.Count >= MaxPlayers)
@@ -435,9 +655,9 @@ namespace CirnoSnowParty.Core
             {
                 var assigned = false;
 
-                for (var offset = 1; offset < MaxPlayers && !assigned; offset++)
+                for (var offset = 1; offset < SeatsPerSide && !assigned; offset++)
                 {
-                    var candidate = (seat + offset) % MaxPlayers;
+                    var candidate = (seat + offset) % SeatsPerSide;
                     if (!TryFindOccupant(id, side, candidate, out _))
                     {
                         seat = candidate;
@@ -448,7 +668,7 @@ namespace CirnoSnowParty.Core
                 if (!assigned)
                 {
                     var otherSide = side == 0 ? 1 : 0;
-                    for (var candidate = 0; candidate < MaxPlayers; candidate++)
+                    for (var candidate = 0; candidate < SeatsPerSide; candidate++)
                     {
                         if (!TryFindOccupant(id, otherSide, candidate, out _))
                         {
@@ -550,7 +770,42 @@ namespace CirnoSnowParty.Core
 
         private void NotifyRoster()
         {
-            RosterChanged?.Invoke();
+            if (!IsInsideTree())
+            {
+                return;
+            }
+
+            SafeInvoke(RosterChanged);
+        }
+
+        private void NotifyRooms()
+        {
+            if (!IsInsideTree())
+            {
+                return;
+            }
+
+            SafeInvoke(RoomsChanged);
+        }
+
+        private static void SafeInvoke(Action handlers)
+        {
+            if (handlers == null)
+            {
+                return;
+            }
+
+            foreach (var handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    ((Action)handler)();
+                }
+                catch (System.Exception ex)
+                {
+                    GD.Print($"[Network] 忽略失效回调: {ex.Message}");
+                }
+            }
         }
     }
 }

@@ -46,6 +46,10 @@ namespace CirnoSnowParty.UI
 
         public override void _Ready()
         {
+
+
+
+
             _camera = GetNodeOrNull<Camera3D>("World/SubViewport/Stage/Camera3D");
             _stage = GetNodeOrNull<Showroom>("World/SubViewport/Stage");
             _menuLayer = GetNodeOrNull<Control>("MenuLayer");
@@ -65,6 +69,7 @@ namespace CirnoSnowParty.UI
             SetupNetworkTestHooks();
 
             // 初始状态必须显式解锁，避免残留的 Disabled/MouseFilter 让整个界面点不动
+
             SetInteractive(true);
             if (_menuLayer != null)
             {
@@ -76,9 +81,39 @@ namespace CirnoSnowParty.UI
                 _selectLayer.MouseFilter = MouseFilterEnum.Ignore;
             }
 
+            // 保险：若转场状态残留导致按钮仍被禁用，稳定后强制恢复
+            GetTree().CreateTimer(0.9).Timeout += () =>
+            {
+                if (!IsInstanceValid(this) || !IsInsideTree())
+                {
+                    return;
+                }
+
+                if (_phase == Phase.Idle)
+                {
+                    SetInteractive(true);
+                    SetMenuInteractive(true);
+                }
+            };
+
             if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--autostart") >= 0)
             {
                 GetTree().CreateTimer(0.5).Timeout += OnStartPressed;
+            }
+
+            if (CirnoSnowParty.Core.GameState.Instance != null
+                && CirnoSnowParty.Core.GameState.Instance.ReturnToJoinPanel)
+            {
+                CirnoSnowParty.Core.GameState.Instance.ReturnToJoinPanel = false;
+
+                // 退出房间后：3D 背景回到角色选择视角，再加入房间面板
+                _screen = Screen.Select;
+                ApplyLayers();
+                MoveCameraTo(CameraPoseFor(Screen.Select), 1.1f);
+                SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), true, 0.32f);
+                _stage?.BeginSelect();
+
+                GetTree().CreateTimer(0.35).Timeout += OpenJoinDialog;
             }
 
             // 从地图选择返回：隐藏主菜单 UI，镜头由航拍落回角色选择视角
@@ -128,6 +163,12 @@ namespace CirnoSnowParty.UI
                 network.ServerDisconnected -= OnJoinServerDisconnected;
                 _joinHooked = false;
             }
+
+            if (network != null && _joinPanelHooked)
+            {
+                network.RoomsChanged -= RefreshRoomList;
+                _joinPanelHooked = false;
+            }
         }
 
         // ---------------------------------------------------------------- 联机：加入房间
@@ -151,9 +192,21 @@ namespace CirnoSnowParty.UI
             joinButton.Text = "加入房间";
             joinButton.Size = new Vector2(280f, 64f);
             joinButton.CustomMinimumSize = new Vector2(280f, 64f);
-            joinButton.Position = new Vector2(1920f * 0.5f - 140f, 820f);
-            joinButton.Pressed += OpenJoinDialog;
+
+            _joinButtonHome = new Vector2(1920f * 0.5f - 140f, 940f);
+            joinButton.Position = new Vector2(_joinButtonHome.X, 1080f + 90f);
+            joinButton.Modulate = new Color(1f, 1f, 1f, 0f);
+            joinButton.Visible = false;
+            joinButton.Pressed += BeginJoinPanel;
             modeLayer.AddChild(joinButton);
+            _joinButton = joinButton;
+
+            // 跟随模式选择层显示/隐藏：从屏幕底边弹出、收起
+            modeLayer.VisibilityChanged += () => AnimateJoinButton(modeLayer.Visible);
+            if (modeLayer.Visible)
+            {
+                AnimateJoinButton(true, animated: false);
+            }
 
             HookNetworkEvents();
         }
@@ -205,6 +258,55 @@ namespace CirnoSnowParty.UI
             };
         }
 
+        /// <summary>加入房间按钮：从屏幕底边滑入/滑出，并伴随淡入淡出。</summary>
+        private void AnimateJoinButton(bool show, bool animated = true)
+        {
+            if (_joinButton == null)
+            {
+                return;
+            }
+
+            _joinTween?.Kill();
+
+            var targetY = show ? _joinButtonHome.Y : 1080f + 90f;
+
+            if (!animated)
+            {
+                _joinButton.Position = new Vector2(_joinButtonHome.X, targetY);
+                _joinButton.Modulate = new Color(1f, 1f, 1f, show ? 1f : 0f);
+                _joinButton.Visible = show;
+                return;
+            }
+
+            _joinButton.Visible = true;
+
+            _joinTween = CreateTween().SetParallel(true);
+
+            if (show)
+            {
+                _joinTween.TweenProperty(_joinButton, "position:y", targetY, 0.42f)
+                    .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            }
+            else
+            {
+                _joinTween.TweenProperty(_joinButton, "position:y", targetY, 0.32f)
+                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            }
+
+            _joinTween.TweenProperty(_joinButton, "modulate:a", show ? 1f : 0f, show ? 0.3f : 0.25f);
+
+            if (!show)
+            {
+                _joinTween.Chain().TweenCallback(Callable.From(() =>
+                {
+                    if (IsInstanceValid(_joinButton))
+                    {
+                        _joinButton.Visible = false;
+                    }
+                }));
+            }
+        }
+
         private void HookNetworkEvents()
         {
             if (_joinHooked)
@@ -226,17 +328,109 @@ namespace CirnoSnowParty.UI
             network.ServerDisconnected += OnJoinServerDisconnected;
         }
 
-        private void OpenJoinDialog()
+        /// <summary>点击加入房间：先收起模式卡片，再打开局域网面板。</summary>
+        private void BeginJoinPanel()
         {
-            if (_joinDialog != null)
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer == null)
             {
-                _joinDialog.Visible = true;
+                OpenJoinDialog();
                 return;
             }
 
+            AnimateJoinButton(false);
+            AnimateCards(false);
+
+            GetTree().CreateTimer(0.34).Timeout += () =>
+            {
+                if (!IsInstanceValid(this) || !IsInsideTree())
+                {
+                    return;
+                }
+
+                modeLayer.Visible = false;
+                OpenJoinDialog();
+            };
+        }
+
+        private void OpenJoinDialog()
+        {
+            if (_joinDialog == null)
+            {
+                BuildJoinPanel();
+            }
+
+            _joinDialog.Visible = true;
+            _joinDialog.Modulate = new Color(1f, 1f, 1f, 0f);
+            CreateTween().TweenProperty(_joinDialog, "modulate:a", 1f, 0.22f);
+
+            CirnoSnowParty.Core.NetworkManager.Instance?.StartDiscovery();
+            RefreshRoomList();
+        }
+
+        private void CloseJoinPanel(bool returnToModeSelect = true)
+        {
+            if (_joinDialog == null || !_joinDialog.Visible)
+            {
+                return;
+            }
+
+            CirnoSnowParty.Core.NetworkManager.Instance?.StopDiscovery();
+
+            _roomFilterPopup?.Hide();
+
+            var panel = _joinDialog;
+            panel.MouseFilter = Control.MouseFilterEnum.Ignore;
+
+            var tween = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+            tween.TweenProperty(panel, "modulate:a", 0f, 0.16f);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                if (IsInstanceValid(panel))
+                {
+                    panel.Visible = false;
+                }
+
+                if (returnToModeSelect)
+                {
+                    RestoreModeSelectAfterJoinPanel();
+                }
+            }));
+        }
+
+        private void RestoreModeSelectAfterJoinPanel()
+        {
+
+            var modeLayer = GetNodeOrNull<Control>("ModeLayer");
+            if (modeLayer == null)
+            {
+                return;
+            }
+
+            // 保证回到模式选择时卡片已创建、底层是角色选择界面
+            if (_screen != Screen.Select)
+            {
+                _screen = Screen.Select;
+                ApplyLayers();
+            }
+
+            modeLayer.Visible = true;
+            var dim = modeLayer.GetNodeOrNull<Control>("Dim");
+            if (dim != null)
+            {
+                dim.Modulate = Colors.White;
+            }
+
+            EnsureModeCards();
+            _modeAnimating = false;
+            AnimateCards(true);
+        }
+
+        private void BuildJoinPanel()
+        {
             _joinDialog = new Control
             {
-                Name = "JoinDialog",
+                Name = "JoinPanel",
                 MouseFilter = Control.MouseFilterEnum.Stop,
             };
             AddChild(_joinDialog);
@@ -250,76 +444,395 @@ namespace CirnoSnowParty.UI
             _joinDialog.AddChild(dim);
             dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-            var panel = new Panel
+            // 左侧：本地连接
+            var localCard = new Panel
             {
-                Position = new Vector2((1920f - 520f) * 0.5f, (1080f - 300f) * 0.5f),
-                Size = new Vector2(520f, 300f),
+                Position = new Vector2(110f, 210f),
+                Size = new Vector2(560f, 540f),
             };
-            panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            localCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat
             {
-                BgColor = new Color(0.93f, 0.96f, 1f, 0.98f),
+                BgColor = new Color(0.94f, 0.97f, 1f, 0.98f),
                 BorderColor = new Color(0.42f, 0.58f, 0.78f),
                 BorderWidthLeft = 3,
                 BorderWidthTop = 3,
                 BorderWidthRight = 3,
                 BorderWidthBottom = 3,
-                CornerRadiusTopLeft = 20,
-                CornerRadiusTopRight = 20,
-                CornerRadiusBottomLeft = 20,
-                CornerRadiusBottomRight = 20,
+                CornerRadiusTopLeft = 24,
+                CornerRadiusTopRight = 24,
+                CornerRadiusBottomLeft = 24,
+                CornerRadiusBottomRight = 24,
             });
-            _joinDialog.AddChild(panel);
+            _joinDialog.AddChild(localCard);
 
-            var title = new Label
+            var localTitle = new Label
             {
-                Text = "加入房间",
-                Position = new Vector2(0f, 18f),
-                Size = new Vector2(520f, 40f),
+                Text = "本地连接",
+                Position = new Vector2(0f, 28f),
+                Size = new Vector2(560f, 42f),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
-            title.AddThemeFontSizeOverride("font_size", 28);
-            title.AddThemeColorOverride("font_color", new Color(0.14f, 0.28f, 0.44f));
-            panel.AddChild(title);
+            localTitle.AddThemeFontSizeOverride("font_size", 30);
+            localTitle.AddThemeColorOverride("font_color", new Color(0.14f, 0.28f, 0.44f));
+            localCard.AddChild(localTitle);
 
             _joinIpEdit = new LineEdit
             {
                 Text = "127.0.0.1",
                 PlaceholderText = "房主 IP",
-                Position = new Vector2(40f, 80f),
-                Size = new Vector2(280f, 48f),
+                Position = new Vector2(40f, 110f),
+                Size = new Vector2(480f, 52f),
             };
-            panel.AddChild(_joinIpEdit);
+            localCard.AddChild(_joinIpEdit);
 
             _joinPortEdit = new LineEdit
             {
                 Text = CirnoSnowParty.Core.NetworkManager.DefaultPort.ToString(),
                 PlaceholderText = "端口",
-                Position = new Vector2(336f, 80f),
-                Size = new Vector2(144f, 48f),
+                Position = new Vector2(40f, 180f),
+                Size = new Vector2(200f, 52f),
             };
-            panel.AddChild(_joinPortEdit);
+            localCard.AddChild(_joinPortEdit);
 
             _joinStatus = new Label
             {
-                Text = "输入房主的 IP 与端口",
-                Position = new Vector2(40f, 138f),
-                Size = new Vector2(440f, 40f),
+                Text = "输入房主的 IP 与端口，或从右侧列表选择",
+                Position = new Vector2(30f, 250f),
+                Size = new Vector2(500f, 60f),
                 HorizontalAlignment = HorizontalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
             };
             _joinStatus.AddThemeFontSizeOverride("font_size", 18);
-            _joinStatus.AddThemeColorOverride("font_color", new Color(0.45f, 0.35f, 0.30f));
-            panel.AddChild(_joinStatus);
+            _joinStatus.AddThemeColorOverride("font_color", new Color(0.45f, 0.38f, 0.32f));
+            localCard.AddChild(_joinStatus);
 
-            var join = CreateDialogButton("加入", new Vector2(80f, 202f), new Vector2(140f, 52f));
+            var join = CreateDialogButton("加入", new Vector2(310f, 340f), new Vector2(210f, 58f));
             join.Pressed += ConfirmJoin;
-            panel.AddChild(join);
+            localCard.AddChild(join);
 
-            var cancel = CreateDialogButton("取消", new Vector2(300f, 202f), new Vector2(140f, 52f));
-            cancel.Pressed += () => _joinDialog.Visible = false;
-            panel.AddChild(cancel);
+            // 右侧：局域网房间列表
+            var roomsCard = new Panel
+            {
+                Position = new Vector2(730f, 210f),
+                Size = new Vector2(1020f, 540f),
+            };
+            roomsCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.94f, 0.97f, 1f, 0.98f),
+                BorderColor = new Color(0.42f, 0.58f, 0.78f),
+                BorderWidthLeft = 3,
+                BorderWidthTop = 3,
+                BorderWidthRight = 3,
+                BorderWidthBottom = 3,
+                CornerRadiusTopLeft = 24,
+                CornerRadiusTopRight = 24,
+                CornerRadiusBottomLeft = 24,
+                CornerRadiusBottomRight = 24,
+            });
+            _joinDialog.AddChild(roomsCard);
+
+            var roomsTitle = new Label
+            {
+                Text = "局域网房间",
+                Position = new Vector2(32f, 16f),
+                Size = new Vector2(360f, 64f),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            roomsTitle.AddThemeFontSizeOverride("font_size", 28);
+            roomsTitle.AddThemeColorOverride("font_color", new Color(0.14f, 0.28f, 0.44f));
+            roomsCard.AddChild(roomsTitle);
+
+            _joinFilterButton = CreateDialogButton("全部模式", new Vector2(470f, 16f), new Vector2(220f, 64f));
+            _joinFilterButton.AddThemeFontSizeOverride("font_size", 18);
+            _joinFilterButton.Pressed += ToggleRoomFilterMenu;
+            roomsCard.AddChild(_joinFilterButton);
+
+            _joinRefreshButton = CreateDialogButton("刷新", new Vector2(740f, 16f), new Vector2(220f, 64f));
+            _joinRefreshButton.AddThemeFontSizeOverride("font_size", 18);
+            _joinRefreshButton.Pressed += RefreshRoomSearch;
+            roomsCard.AddChild(_joinRefreshButton);
+
+            var divider = new ColorRect
+            {
+                Color = new Color(0.55f, 0.65f, 0.78f, 0.55f),
+                Position = new Vector2(28f, 96f),
+                Size = new Vector2(964f, 2f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            roomsCard.AddChild(divider);
+
+            var scroll = new ScrollContainer
+            {
+                Position = new Vector2(28f, 108f),
+                Size = new Vector2(964f, 382f),
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            };
+            roomsCard.AddChild(scroll);
+
+            _joinRoomList = new VBoxContainer
+            {
+                Size = new Vector2(944f, 0f),
+                CustomMinimumSize = new Vector2(944f, 0f),
+            };
+            _joinRoomList.AddThemeConstantOverride("separation", 12);
+            scroll.AddChild(_joinRoomList);
+
+            _joinRoomHint = new Label
+            {
+                Text = "正在搜索局域网房间…",
+                Position = new Vector2(0f, 508f),
+                Size = new Vector2(1020f, 26f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            _joinRoomHint.AddThemeFontSizeOverride("font_size", 18);
+            _joinRoomHint.AddThemeColorOverride("font_color", new Color(0.45f, 0.52f, 0.62f));
+            roomsCard.AddChild(_joinRoomHint);
+
+            // 左下角返回：复用主界面按钮素材与动画
+            var back = CreateDialogButton("返回", new Vector2(90f, 930f), new Vector2(240f, 64f));
+            back.Pressed += () => CloseJoinPanel();
+
+            // 兜底：某些情况下首次点击可能只用于恢复窗口焦点，GuiInput 直接兜住
+            back.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    CloseJoinPanel();
+                }
+            };
+            _joinDialog.AddChild(back);
+
+            if (!_joinPanelHooked)
+            {
+                _joinPanelHooked = true;
+                var network = CirnoSnowParty.Core.NetworkManager.Instance;
+                if (network != null)
+                {
+                    network.RoomsChanged += RefreshRoomList;
+                }
+            }
         }
 
-        /// <summary>弹窗按钮复用主界面按钮预制体（带悬停/点击动画）。</summary>
+        private void RefreshRoomList()
+        {
+            if (_joinRoomList == null || !IsInstanceValid(_joinRoomList) || !IsInsideTree())
+            {
+                return;
+            }
+
+            foreach (var child in _joinRoomList.GetChildren())
+            {
+                // 立即从容器移除，避免下一轮统计/布局仍把旧行算进去
+                _joinRoomList.RemoveChild(child);
+                child.QueueFree();
+            }
+
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            var rooms = network?.Rooms;
+
+            if (rooms == null || rooms.Count == 0)
+            {
+                if (_joinRoomHint != null)
+                {
+                    _joinRoomHint.Text = "正在搜索局域网房间…";
+                }
+
+                return;
+            }
+
+            var shown = 0;
+            foreach (var room in rooms)
+            {
+                if (RoomMatchesFilter(room.ModeName))
+                {
+                    shown++;
+                }
+            }
+
+            if (_joinRoomHint != null)
+            {
+                _joinRoomHint.Text = shown == 0 ? "没有符合筛选条件的房间" : $"发现 {shown} 个房间";
+            }
+
+            foreach (var room in rooms)
+            {
+                var target = room;
+                var filtered = RoomMatchesFilter(target.ModeName);
+
+                if (!filtered)
+                {
+                    continue;
+                }
+
+                var full = target.Players >= CirnoSnowParty.Core.NetworkManager.MaxPlayers;
+                var row = CreateDialogButton(
+                    $"{target.Name}    {target.ModeName} · {target.MapName}    {target.Players}/16 人    {target.Ip}:{target.Port}"
+                    + (full ? "    [已满]" : string.Empty),
+                    Vector2.Zero,
+                    new Vector2(944f, 82f));
+                row.AddThemeFontSizeOverride("font_size", 20);
+                row.CustomMinimumSize = new Vector2(944f, 82f);
+
+                if (row is CirnoSnowParty.UI.UiButtonFx fx)
+                {
+                    fx.HoverScale = 1.02f;
+                    fx.HoverTiltDegrees = 0.4f;
+                }
+
+                if (full)
+                {
+                    row.Disabled = true;
+                    row.Modulate = new Color(1f, 1f, 1f, 0.55f);
+                    _joinRoomList.AddChild(row);
+                    continue;
+                }
+                row.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+
+                row.Pressed += () =>
+                {
+                    _joinIpEdit.Text = target.Ip;
+                    _joinPortEdit.Text = target.Port.ToString();
+                    ConfirmJoin();
+                };
+
+                _joinRoomList.AddChild(row);
+            }
+        }
+
+        /// <summary>模式筛选：下拉多选；一个都不选时显示全部房间。</summary>
+        private void ToggleRoomFilterMenu()
+        {
+            if (_roomFilterPopup == null)
+            {
+                BuildRoomFilterPopup();
+            }
+
+            if (_roomFilterPopup.Visible)
+            {
+                _roomFilterPopup.Hide();
+                return;
+            }
+
+            RefreshRoomFilterOptions();
+            _roomFilterPopup.Position = (Vector2I)(_joinFilterButton.GlobalPosition + new Vector2(0f, _joinFilterButton.Size.Y + 6f));
+            _roomFilterPopup.Popup();
+        }
+
+        private void BuildRoomFilterPopup()
+        {
+            _roomFilterPopup = new PopupPanel { Name = "RoomFilterPopup" };
+            _roomFilterPopup.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.96f, 0.99f, 1f, 0.99f),
+                BorderColor = new Color(0.45f, 0.60f, 0.80f),
+                BorderWidthLeft = 2,
+                BorderWidthTop = 2,
+                BorderWidthRight = 2,
+                BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 14,
+                CornerRadiusTopRight = 14,
+                CornerRadiusBottomLeft = 14,
+                CornerRadiusBottomRight = 14,
+                ContentMarginLeft = 12,
+                ContentMarginTop = 10,
+                ContentMarginRight = 12,
+                ContentMarginBottom = 10,
+            });
+            _joinDialog.AddChild(_roomFilterPopup);
+
+            var box = new VBoxContainer { CustomMinimumSize = new Vector2(230f, 0f) };
+            box.AddThemeConstantOverride("separation", 2);
+            _roomFilterPopup.AddChild(box);
+
+            foreach (var (id, titleText) in RoomFilters)
+            {
+                if (id == "all")
+                {
+                    continue;
+                }
+
+                var optionId = id;
+                var option = new Button
+                {
+                    Text = titleText,
+                    Alignment = HorizontalAlignment.Left,
+                    Flat = true,
+                    CustomMinimumSize = new Vector2(220f, 36f),
+                };
+                option.AddThemeFontSizeOverride("font_size", 19);
+                option.Pressed += () =>
+                {
+                    if (!_selectedRoomModes.Remove(optionId))
+                    {
+                        _selectedRoomModes.Add(optionId);
+                    }
+
+                    UpdateRoomFilterLabel();
+                    RefreshRoomFilterOptions();
+                    RefreshRoomList();
+                };
+
+                _roomFilterOptions.Add((optionId, option));
+                box.AddChild(option);
+            }
+
+            RefreshRoomFilterOptions();
+        }
+
+        private void RefreshRoomFilterOptions()
+        {
+            foreach (var (id, option) in _roomFilterOptions)
+            {
+                var selected = _selectedRoomModes.Contains(id);
+                option.Text = (selected ? "●  " : "○  ") + CirnoSnowParty.Core.GameState.ModeTitle(id);
+                option.AddThemeColorOverride("font_color",
+                    selected ? new Color(0.14f, 0.32f, 0.52f) : new Color(0.30f, 0.38f, 0.48f));
+            }
+        }
+
+        private void UpdateRoomFilterLabel()
+        {
+            if (_joinFilterButton == null)
+            {
+                return;
+            }
+
+            _joinFilterButton.Text = _selectedRoomModes.Count == 0
+                ? "全部模式"
+                : $"已选 {_selectedRoomModes.Count} 种模式";
+        }
+
+        /// <summary>筛选集合里存的是模式 id，房间列表给的是显示名，需要按标题比较。</summary>
+        private bool RoomMatchesFilter(string modeName)
+        {
+            if (_selectedRoomModes.Count == 0)
+            {
+                return true;
+            }
+
+            foreach (var id in _selectedRoomModes)
+            {
+                if (CirnoSnowParty.Core.GameState.ModeTitle(id) == modeName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void RefreshRoomSearch()
+        {
+            CirnoSnowParty.Core.NetworkManager.Instance?.RefreshDiscovery();
+            RefreshRoomList();
+        }
+
+        private void OnJoinPanelClosed()
+        {
+            CloseJoinPanel();
+        }
+
+        /// <summary>弹窗/面板按钮复用主界面按钮预制体（带悬停/点击动画）。</summary>
         private static Button CreateDialogButton(string text, Vector2 position, Vector2 size, Color? tint = null)
         {
             var scene = GD.Load<PackedScene>("res://scenes/ui/common/uiButton.tscn");
@@ -397,6 +910,7 @@ namespace CirnoSnowParty.UI
         /// <summary>进入房主所在的房间场景。</summary>
         private void JoinResolved()
         {
+            CirnoSnowParty.Core.NetworkManager.Instance?.StopDiscovery();
             if (!_joining)
             {
                 return;
@@ -1222,6 +1736,26 @@ namespace CirnoSnowParty.UI
         private Label _joinStatus;
         private bool _joining;
         private bool _joinHooked;
+        private Button _joinButton;
+        private Vector2 _joinButtonHome;
+        private Tween _joinTween;
+        private VBoxContainer _joinRoomList;
+        private Label _joinRoomHint;
+        private bool _joinPanelHooked;
+        private Button _joinRefreshButton;
+        private Button _joinFilterButton;
+        private PopupPanel _roomFilterPopup;
+        private readonly System.Collections.Generic.HashSet<string> _selectedRoomModes = new();
+        private readonly System.Collections.Generic.List<(string id, Button button)> _roomFilterOptions = new();
+
+        private static readonly (string id, string title)[] RoomFilters =
+        {
+            ("all", "全部模式"),
+            ("training", "训练室"),
+            ("knockout", "团队击晕赛"),
+            ("ffa", "雪球乱斗"),
+            ("capture", "据点雪仗"),
+        };
         private TextureRect _avatarImage;
         private Label _avatarHint;
         private FileDialog _avatarDialog;
@@ -1255,6 +1789,7 @@ namespace CirnoSnowParty.UI
             }
 
             EnsureModeCards();
+            _modeAnimating = false;
             AnimateCards(true);
         }
 
@@ -1273,6 +1808,9 @@ namespace CirnoSnowParty.UI
             }
 
             _modeAnimating = true;
+
+            // 加入房间按钮跟着卡片一起向下收起
+            AnimateJoinButton(false);
 
             // 确保底层是角色选择界面（从地图返回时可能状态未同步）
             if (_screen != Screen.Select)

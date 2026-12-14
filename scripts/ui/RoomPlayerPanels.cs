@@ -39,11 +39,22 @@ namespace CirnoSnowParty.UI
         private Label _playerNameLabel;
         private Label _roomInfoLabel;
         private Label _startHint;
+        private Button _roomActionButton;
+        private bool _leavingVoluntarily;
+        private bool _confirmClosing;
         private Control _profileCard;
         private readonly System.Collections.Generic.Dictionary<int, int> _seatPeers = new();
         private readonly System.Collections.Generic.Dictionary<int, RemoteSeat> _remoteSeats = new();
         private bool _rosterHooked;
         private bool _roomClosedShown;
+        private Control _closureOverlay;
+        private Panel _closureCard;
+        private bool _closureClosing;
+        private bool _sidesCollapsed;
+        private Vector2 _leftHome;
+        private Vector2 _rightHome;
+        private Tween _sidesTween;
+        private readonly System.Collections.Generic.Dictionary<Button, Vector2> _seatHomes = new();
         private bool _localPlaced;
 
         private sealed class RemoteSeat
@@ -76,7 +87,6 @@ namespace CirnoSnowParty.UI
                 network.RosterChanged += RefreshRoster;
                 network.Kicked += OnKicked;
             }
-
             RefreshRoster();
 
             if (network != null)
@@ -108,6 +118,8 @@ namespace CirnoSnowParty.UI
 
             _leftRoot = CreateSide("EnemySide", panelTexture, viewport, true);
             _rightRoot = CreateSide("AllySide", panelTexture, viewport, false);
+            _leftHome = _leftRoot.Position;
+            _rightHome = _rightRoot.Position;
 
             BuildPlayerButton();
             MeasureSlotSize();
@@ -501,6 +513,7 @@ namespace CirnoSnowParty.UI
             ResetColumn(_enemySlots, true);
 
             var target = positions[_playerSeat] - new Vector2(ButtonPadX, ButtonPadY);
+            _seatHomes[_playerButton] = target;
             _playerButton.Visible = true;
             _playerButton.Size = new Vector2(SlotWidth + ButtonPadX * 2f, SlotHeight + ButtonPadY * 2f);
 
@@ -530,6 +543,11 @@ namespace CirnoSnowParty.UI
         public override void _UnhandledInput(InputEvent @event)
         {
             if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+            {
+                return;
+            }
+
+            if (_roomClosedShown)
             {
                 return;
             }
@@ -600,9 +618,120 @@ namespace CirnoSnowParty.UI
             return button;
         }
 
+        /// <summary>收起 / 展开左右两侧的玩家列表（等待时准备状态切换）。</summary>
+        private void SetSidesCollapsed(bool collapsed, bool animate)
+        {
+            if (_leftRoot == null || _rightRoot == null)
+            {
+                return;
+            }
+
+            if (_sidesCollapsed == collapsed && animate)
+            {
+                return;
+            }
+
+            _sidesCollapsed = collapsed;
+            _sidesTween?.Kill();
+
+            var leftTarget = _leftHome + new Vector2(collapsed ? -_panelWidth - 40f : 0f, 0f);
+            var rightTarget = _rightHome + new Vector2(collapsed ? _panelWidth + 40f : 0f, 0f);
+
+            // 座位按钮是 CanvasLayer 的直接子节点，需要按所在阵营跟随面板一起移动
+            var seatButtons = new System.Collections.Generic.List<(Button Button, int Side, Vector2 Home)>();
+
+            if (_playerButton != null)
+            {
+                var home = _seatHomes.TryGetValue(_playerButton, out var h) ? h : _playerButton.Position;
+                seatButtons.Add((_playerButton, _playerSide, home));
+            }
+
+            foreach (var view in _remoteSeats.Values)
+            {
+                if (!IsInstanceValid(view.Button))
+                {
+                    continue;
+                }
+
+                var home = _seatHomes.TryGetValue(view.Button, out var h) ? h : view.Button.Position;
+                seatButtons.Add((view.Button, view.Side, home));
+            }
+
+            Vector2 Shift(int side) => new(collapsed ? (side == 1 ? -_panelWidth - 40f : _panelWidth + 40f) : 0f, 0f);
+
+            if (!animate)
+            {
+                _leftRoot.Position = leftTarget;
+                _rightRoot.Position = rightTarget;
+                _leftRoot.Visible = !collapsed;
+                _rightRoot.Visible = !collapsed;
+
+                foreach (var (button, side, home) in seatButtons)
+                {
+                    button.Position = home + Shift(side);
+                    button.Visible = !collapsed;
+                }
+
+                return;
+            }
+
+            _leftRoot.Visible = true;
+            _rightRoot.Visible = true;
+
+            _sidesTween = CreateTween().SetParallel(true)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+            _sidesTween.TweenProperty(_leftRoot, "position", leftTarget, 0.35f);
+            _sidesTween.TweenProperty(_rightRoot, "position", rightTarget, 0.35f);
+            _sidesTween.TweenProperty(_leftRoot, "modulate:a", collapsed ? 0f : 1f, 0.3f);
+            _sidesTween.TweenProperty(_rightRoot, "modulate:a", collapsed ? 0f : 1f, 0.3f);
+
+            foreach (var (button, side, home) in seatButtons)
+            {
+                button.Visible = true;
+
+                if (!collapsed)
+                {
+                    // 展开时从屏幕外滑回原位
+                    var offscreen = new Vector2(side == 1 ? -_panelWidth - 40f : _panelWidth + 40f, 0f);
+                    button.Position = home + offscreen;
+                    button.Modulate = new Color(1f, 1f, 1f, 0f);
+                }
+
+                _sidesTween.TweenProperty(button, "position", home + Shift(side), 0.35f);
+                _sidesTween.TweenProperty(button, "modulate:a", collapsed ? 0f : 1f, 0.3f);
+            }
+
+            _sidesTween.Chain().TweenCallback(Callable.From(() =>
+            {
+                if (!collapsed)
+                {
+                    return;
+                }
+
+                if (IsInstanceValid(_leftRoot) && IsInstanceValid(_rightRoot))
+                {
+                    _leftRoot.Visible = false;
+                    _rightRoot.Visible = false;
+                }
+
+                foreach (var (button, _, home) in seatButtons)
+                {
+                    if (IsInstanceValid(button))
+                    {
+                        button.Visible = false;
+                    }
+                }
+            }));
+        }
+
         /// <summary>房主退出后：遮罩提示并返回主菜单。</summary>
         private void ShowRoomClosed()
         {
+            if (_leavingVoluntarily)
+            {
+                return;
+            }
+
             ShowClosure("房主已离开", "房间已关闭，即将返回主菜单", 5.0);
         }
 
@@ -620,7 +749,12 @@ namespace CirnoSnowParty.UI
 
             _roomClosedShown = true;
 
-            var overlay = new Control { Name = "RoomClosed", MouseFilter = Control.MouseFilterEnum.Stop };
+            var overlay = new Control
+            {
+                Name = "RoomClosed",
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                ProcessMode = ProcessModeEnum.Always,
+            };
             AddChild(overlay);
             var viewport = GetViewport().GetVisibleRect().Size;
             overlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -648,6 +782,18 @@ namespace CirnoSnowParty.UI
                 CornerRadiusBottomRight = 20,
             });
             overlay.AddChild(panel);
+            _closureOverlay = overlay;
+            _closureCard = panel;
+
+            overlay.Modulate = new Color(1f, 1f, 1f, 0f);
+            panel.PivotOffset = panel.Size * 0.5f;
+            panel.Scale = new Vector2(0.92f, 0.92f);
+
+            var enter = CreateTween().SetParallel(true)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            enter.TweenProperty(overlay, "modulate:a", 1f, 0.18f);
+            enter.TweenProperty(panel, "scale", Vector2.One, 0.24f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 
             var title = new Label
             {
@@ -710,7 +856,12 @@ namespace CirnoSnowParty.UI
             }
 
             var viewport = GetViewport().GetVisibleRect().Size;
-            var overlay = new Control { Name = "ProfileCard", MouseFilter = Control.MouseFilterEnum.Stop };
+            var overlay = new Control
+            {
+                Name = "ProfileCard",
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                ProcessMode = ProcessModeEnum.Always,
+            };
             _profileCard = overlay;
             AddChild(overlay);
             overlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -825,7 +976,10 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
-            var tween = CreateTween();
+            // 立即取消输入拦截，避免淡出过程中/暂停时挡住所有按钮
+            overlay.MouseFilter = Control.MouseFilterEnum.Ignore;
+
+            var tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Process);
             tween.TweenProperty(overlay, "modulate:a", 0f, 0.14f);
             tween.TweenCallback(Callable.From(() =>
             {
@@ -834,9 +988,48 @@ namespace CirnoSnowParty.UI
                     overlay.QueueFree();
                 }
             }));
+
+            // 兜底：无论动画是否运行都保证释放
+            GetTree().CreateTimer(0.4, processAlways: true).Timeout += () =>
+            {
+                if (IsInstanceValid(overlay))
+                {
+                    overlay.QueueFree();
+                }
+            };
         }
 
         private void ReturnToMenuAfterClose()
+        {
+            if (_closureClosing)
+            {
+                return;
+            }
+
+            _closureClosing = true;
+
+            if (IsInstanceValid(_closureOverlay))
+            {
+                _closureOverlay.MouseFilter = Control.MouseFilterEnum.Ignore;
+
+                var exit = CreateTween().SetParallel(true)
+                    .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+                exit.TweenProperty(_closureOverlay, "modulate:a", 0f, 0.16f);
+
+                if (IsInstanceValid(_closureCard))
+                {
+                    exit.TweenProperty(_closureCard, "scale", new Vector2(0.94f, 0.94f), 0.16f);
+                }
+
+                exit.Chain().TweenCallback(Callable.From(TransitionToMainMenu));
+            }
+            else
+            {
+                TransitionToMainMenu();
+            }
+        }
+
+        private void TransitionToMainMenu()
         {
             var transition = CirnoSnowParty.Core.SceneTransition.Instance;
             if (transition != null)
@@ -915,6 +1108,11 @@ namespace CirnoSnowParty.UI
 
                     // 首次落位不播动画；之后任何位置变化都从当前位置滑过去
                     PlacePlayer(wasPlaced && changed);
+                    if (_sidesCollapsed)
+                    {
+                        _playerButton.Modulate = new Color(1f, 1f, 1f, 0f);
+                        _playerButton.Visible = false;
+                    }
                     used.Add((side, seat));
                     _seatPeers[side * 10 + seat] = pair.Key;
                     continue;
@@ -965,6 +1163,17 @@ namespace CirnoSnowParty.UI
                 }));
             }
 
+            // 非房主准备后收起两侧面板，取消准备再弹出
+            var localReady = network.Players.TryGetValue(localId, out var localInfo) && localInfo.Ready;
+            SetSidesCollapsed(!network.IsHost && localReady, true);
+
+            // 房主：关闭房间；客机：退出房间
+            if (_roomActionButton != null)
+            {
+                _roomActionButton.Visible = true;
+                _roomActionButton.Text = network.IsHost ? "关闭房间" : "退出房间";
+            }
+
             // 开始/准备按钮文案
             if (_startButton != null)
             {
@@ -993,6 +1202,7 @@ namespace CirnoSnowParty.UI
                     _enemySlots[i].Modulate = new Color(1f, 1f, 1f, 0f);
                 }
             }
+
         }
 
         private void CreateRemoteSeat(int peerId, CirnoSnowParty.Core.NetworkManager.PlayerInfo info, int side, int seat)
@@ -1004,6 +1214,7 @@ namespace CirnoSnowParty.UI
             button.Size = new Vector2(SlotWidth + ButtonPadX * 2f, SlotHeight + ButtonPadY * 2f);
             button.CustomMinimumSize = new Vector2(SlotWidth, SlotHeight);
             button.Position = SlotPosition(side, seat);
+            _seatHomes[button] = button.Position;
             button.MouseFilter = Control.MouseFilterEnum.Stop;
             button.Modulate = new Color(1f, 1f, 1f, 0f);
             AddChild(button);
@@ -1062,6 +1273,12 @@ namespace CirnoSnowParty.UI
             _remoteSeats[peerId] = view;
             ApplyRemoteVisual(view, info, peerId, side, seat);
 
+            if (_sidesCollapsed)
+            {
+                button.Modulate = new Color(1f, 1f, 1f, 0f);
+                button.Visible = false;
+            }
+
             // 左键点击远端玩家按钮 = 请求移动到该位置（同队交换 / 跨队互换）
             button.Pressed += () => OnSlotPressed(view.Side == 1, view.Seat);
 
@@ -1078,6 +1295,7 @@ namespace CirnoSnowParty.UI
             if (moved)
             {
                 var target = SlotPosition(side, seat);
+                _seatHomes[view.Button] = target;
                 if (IsInsideTree())
                 {
                     var button = view.Button;
@@ -1213,7 +1431,7 @@ namespace CirnoSnowParty.UI
             _startButton.Text = "开始";
             _startButton.CustomMinimumSize = new Vector2(260f, 76f);
             _startButton.Size = new Vector2(260f, 76f);
-            _startButton.Position = new Vector2(viewport.X * 0.5f - 130f, viewport.Y - 150f);
+            _startButton.Position = new Vector2(0f, viewport.Y - 150f);
             _startButton.PivotOffset = new Vector2(130f, 38f);
             _startButton.Pressed += OnStartPressed;
             AddChild(_startButton);
@@ -1232,6 +1450,17 @@ namespace CirnoSnowParty.UI
             _startHint.AddThemeColorOverride("font_outline_color", new Color(0.18f, 0.28f, 0.42f, 0.9f));
             _startHint.AddThemeConstantOverride("outline_size", 5);
             AddChild(_startHint);
+
+            _roomActionButton = CreatePrefabButton("关闭房间",
+                new Vector2(0f, viewport.Y - 150f), new Vector2(240f, 76f),
+                new Color(1f, 0.55f, 0.55f));
+            _roomActionButton.Visible = false;
+            _roomActionButton.Pressed += OnRoomActionPressed;
+            AddChild(_roomActionButton);
+
+            // 等一帧拿到真实尺寸后，把两个按钮整体居中排一行
+            GetTree().CreateTimer(0.05).Timeout += RelayoutBottomButtons;
+            GetTree().CreateTimer(0.5).Timeout += RelayoutBottomButtons;
         }
 
         private void OnStartPressed()
@@ -1259,6 +1488,174 @@ namespace CirnoSnowParty.UI
 
             var ready = network.Players.TryGetValue(network.LocalId, out var info) && info.Ready;
             network.SetReady(!ready);
+        }
+
+        /// <summary>底部「开始/准备」与「关闭/退出」按钮整体居中，间距固定。</summary>
+        private void RelayoutBottomButtons()
+        {
+            if (_startButton == null || _roomActionButton == null
+                || !IsInstanceValid(_startButton) || !IsInstanceValid(_roomActionButton))
+            {
+                return;
+            }
+
+            var viewport = GetViewport().GetVisibleRect().Size;
+            const float gap = 80f;
+
+            var startWidth = Mathf.Max(_startButton.Size.X, 260f);
+            var actionWidth = Mathf.Max(_roomActionButton.Size.X, 240f);
+            var total = startWidth + gap + actionWidth;
+            var x = (viewport.X - total) * 0.5f;
+            var y = viewport.Y - 150f;
+
+            _startButton.Size = new Vector2(startWidth, 76f);
+            _roomActionButton.Size = new Vector2(actionWidth, 76f);
+
+            _startButton.Position = new Vector2(x, y);
+            _roomActionButton.Position = new Vector2(x + startWidth + gap, y);
+        }
+
+        private void OnRoomActionPressed()
+        {
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            if (network == null || !network.IsOnline)
+            {
+                return;
+            }
+
+            if (network.IsHost)
+            {
+                ShowCloseRoomConfirm();
+            }
+            else
+            {
+                LeaveRoom(returnToJoinPanel: true);
+            }
+        }
+
+        private void ShowCloseRoomConfirm()
+        {
+            var viewport = GetViewport().GetVisibleRect().Size;
+            var overlay = new Control
+            {
+                Name = "CloseConfirm",
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                ProcessMode = ProcessModeEnum.Always,
+            };
+            AddChild(overlay);
+            overlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+
+            var dim = new ColorRect { Color = new Color(0.06f, 0.10f, 0.18f, 0.62f) };
+            overlay.AddChild(dim);
+            dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+
+            var card = new Panel
+            {
+                Position = new Vector2((viewport.X - 560f) * 0.5f, (viewport.Y - 260f) * 0.5f),
+                Size = new Vector2(560f, 260f),
+            };
+            card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.94f, 0.97f, 1f, 0.98f),
+                BorderColor = new Color(0.72f, 0.42f, 0.42f),
+                BorderWidthLeft = 3,
+                BorderWidthTop = 3,
+                BorderWidthRight = 3,
+                BorderWidthBottom = 3,
+                CornerRadiusTopLeft = 20,
+                CornerRadiusTopRight = 20,
+                CornerRadiusBottomLeft = 20,
+                CornerRadiusBottomRight = 20,
+            });
+            overlay.AddChild(card);
+            overlay.Modulate = new Color(1f, 1f, 1f, 0f);
+            card.PivotOffset = card.Size * 0.5f;
+            card.Scale = new Vector2(0.92f, 0.92f);
+
+            var enter = CreateTween().SetParallel(true)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            enter.TweenProperty(overlay, "modulate:a", 1f, 0.16f);
+            enter.TweenProperty(card, "scale", Vector2.One, 0.22f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+
+            var title = new Label
+            {
+                Text = "关闭房间？",
+                Position = new Vector2(0f, 42f),
+                Size = new Vector2(560f, 46f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            title.AddThemeFontSizeOverride("font_size", 30);
+            title.AddThemeColorOverride("font_color", new Color(0.55f, 0.18f, 0.20f));
+            card.AddChild(title);
+
+            var desc = new Label
+            {
+                Text = "关闭后房间内所有玩家都会被移出房间",
+                Position = new Vector2(0f, 104f),
+                Size = new Vector2(560f, 34f),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            desc.AddThemeFontSizeOverride("font_size", 19);
+            desc.AddThemeColorOverride("font_color", new Color(0.34f, 0.42f, 0.52f));
+            card.AddChild(desc);
+
+            var confirm = CreatePrefabButton("确认关闭", new Vector2(96f, 172f), new Vector2(180f, 56f),
+                new Color(1f, 0.55f, 0.55f));
+            confirm.Pressed += () => CloseCloseConfirm(overlay, card, () => LeaveRoom(returnToJoinPanel: false));
+            card.AddChild(confirm);
+
+            var cancel = CreatePrefabButton("取消", new Vector2(294f, 172f), new Vector2(180f, 56f));
+            cancel.Pressed += () => CloseCloseConfirm(overlay, card, null);
+            card.AddChild(cancel);
+        }
+
+        /// <summary>关闭「关闭房间」确认框：淡出 + 缩小后再释放。</summary>
+        private void CloseCloseConfirm(Control overlay, Panel card, System.Action afterClose)
+        {
+            if (!IsInstanceValid(overlay) || _confirmClosing)
+            {
+                return;
+            }
+
+            _confirmClosing = true;
+
+            var exit = CreateTween().SetParallel(true)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+            exit.TweenProperty(overlay, "modulate:a", 0f, 0.14f);
+            exit.TweenProperty(card, "scale", new Vector2(0.94f, 0.94f), 0.16f);
+            exit.Chain().TweenCallback(Callable.From(() =>
+            {
+                if (IsInstanceValid(overlay))
+                {
+                    overlay.QueueFree();
+                }
+
+                _confirmClosing = false;
+                afterClose?.Invoke();
+            }));
+        }
+
+        private void LeaveRoom(bool returnToJoinPanel)
+        {
+            _leavingVoluntarily = true;
+
+            CirnoSnowParty.Core.NetworkManager.Instance?.Leave();
+
+            if (returnToJoinPanel && CirnoSnowParty.Core.GameState.Instance != null)
+            {
+                CirnoSnowParty.Core.GameState.Instance.ReturnToJoinPanel = true;
+            }
+
+            var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+            if (transition != null)
+            {
+                transition.Play("res://scenes/ui/screens/mainMenu.tscn", cameraMove: false);
+            }
+            else
+            {
+                GetTree().ChangeSceneToFile("res://scenes/ui/screens/mainMenu.tscn");
+            }
         }
 
         private void ShowStartHint(string text)
@@ -1385,7 +1782,14 @@ namespace CirnoSnowParty.UI
 
             if (_startButton != null)
             {
-                var home = new Vector2(viewport.X * 0.5f - 130f, viewport.Y - 150f);
+                const float gap = 80f;
+                var startWidth = Mathf.Max(_startButton.Size.X, 260f);
+                var actionWidth = Mathf.Max(_roomActionButton?.Size.X ?? 240f, 240f);
+                var total = startWidth + gap + actionWidth;
+                var groupX = (viewport.X - total) * 0.5f;
+                var home = new Vector2(groupX, viewport.Y - 150f);
+                var actionHome = new Vector2(groupX + startWidth + gap, viewport.Y - 150f);
+
                 _startButton.Position = home + new Vector2(0f, 160f);
                 _startButton.Modulate = new Color(1f, 1f, 1f, 0f);
 
@@ -1394,6 +1798,17 @@ namespace CirnoSnowParty.UI
                     .SetDelay(0.55f)
                     .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
                 startTween.TweenProperty(_startButton, "modulate:a", 1f, 0.3f).SetDelay(0.55f);
+
+                if (_roomActionButton != null && _roomActionButton.Visible)
+                {
+                    _roomActionButton.Position = actionHome + new Vector2(0f, 160f);
+                    _roomActionButton.Modulate = new Color(1f, 1f, 1f, 0f);
+                    var actionTween = CreateTween().SetParallel();
+                    actionTween.TweenProperty(_roomActionButton, "position", actionHome, 0.42f)
+                        .SetDelay(0.6f)
+                        .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                    actionTween.TweenProperty(_roomActionButton, "modulate:a", 1f, 0.3f).SetDelay(0.6f);
+                }
             }
 
             if (_playerButton != null && _playerButton.Visible)

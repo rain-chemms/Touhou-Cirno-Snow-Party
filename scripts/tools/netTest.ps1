@@ -54,7 +54,7 @@ function Start-Instance {
 
 Write-Host "网络测试开始：房主 1 + 客户端 $Clients，端口 $Port，日志目录 $logDir"
 
-$instances += Start-Instance -Name "host" -Scene "res://scenes/mapDroneView/mapSelect.tscn" -ExtraArgs @("--net-test-host")
+$instances += Start-Instance -Name "host" -Scene "res://scenes/mapDroneView/mapSelect.tscn" -ExtraArgs @("--net-test-host=$Port")
 Start-Sleep -Seconds 3
 
 for ($i = 1; $i -le $Clients; $i++) {

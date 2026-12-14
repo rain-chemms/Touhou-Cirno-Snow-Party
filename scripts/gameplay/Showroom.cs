@@ -18,6 +18,9 @@ namespace CirnoSnowParty.Gameplay
         private Camera3D _camera;
         private Node3D _center;
         private readonly List<Node3D> _characters = new();
+        private readonly System.Collections.Generic.Dictionary<int, Node3D> _roomAvatars = new();
+        private bool _roomAvatarsHooked;
+        private readonly System.Collections.Generic.Dictionary<Node3D, Tween> _seatMoveTweens = new();
         private int _activeIndex;
         private bool _isJumping;
         private bool _airborne;
@@ -64,6 +67,16 @@ namespace CirnoSnowParty.Gameplay
 
                 // 镜头：从航拍位反向落回本房间的玩家选择机位
                 PlayWaitingCameraIntro();
+
+                // 等待房间：为每个玩家显示模型，并跟随座位移动
+                var network = CirnoSnowParty.Core.NetworkManager.Instance;
+                if (network != null && !_roomAvatarsHooked)
+                {
+                    _roomAvatarsHooked = true;
+                    network.RosterChanged += SyncRoomCharacters;
+                }
+
+                SyncRoomCharacters();
             }
         }
 
@@ -78,12 +91,12 @@ namespace CirnoSnowParty.Gameplay
             var spot = _center != null ? _center.GlobalPosition : Vector3.Zero;
 
             // 鸟居在 z=7.8，镜头从它前方穿过，最终停在鸟居内侧的参道上
-            var aerial = spot + new Vector3(0f, 40f, 16f);
-            var approach = spot + new Vector3(0f, 2.5f, 11.5f);
-            var finalPosition = spot + new Vector3(0f, 2.3f, 5.6f);
+            var aerial = spot + new Vector3(0f, 40f, 20f);
+            var approach = spot + new Vector3(0f, 2.8f, 14.2f);
+            var finalPosition = spot + new Vector3(0f, 2.3f, 11.155f);
 
             var startLook = spot + Vector3.Up * 1.2f;
-            var lookAt = spot + Vector3.Up * 1.4f;
+            var lookAt = spot + Vector3.Up * 1.55f;
 
             _camera.GlobalPosition = aerial;
             _camera.LookAt(startLook, Vector3.Up);
@@ -100,6 +113,260 @@ namespace CirnoSnowParty.Gameplay
             look.TweenMethod(Callable.From<Vector3>(v => _camera.LookAt(v, Vector3.Up)),
                     startLook, lookAt, 1.8f)
                 .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        }
+
+        /// <summary>等待房间中把每个已加入玩家放到石板两侧：左敌方、右己方。</summary>
+        private void SyncRoomCharacters()
+        {
+            var network = CirnoSnowParty.Core.NetworkManager.Instance;
+            if (network == null)
+            {
+                return;
+            }
+
+            var center = _center != null ? _center.GlobalPosition : Vector3.Zero;
+            var localId = network.LocalId;
+            var alive = new System.Collections.Generic.HashSet<int>();
+
+            foreach (var pair in network.Players)
+            {
+                var info = pair.Value;
+                var side = info.Side == 1 ? 1 : 0;
+                var seat = Mathf.Clamp(info.Seat, 0, 7);
+
+                Vector3 target;
+                var jitter = SeatJitter(pair.Key, seat);
+
+                if (seat == 7)
+                {
+                    // 最末位：神社台阶两侧，与神社保持距离
+                    var shrine = GetNodeOrNull<Node3D>("Shrine");
+                    var shrinePos = shrine != null
+                        ? shrine.GlobalPosition
+                        : center + new Vector3(0f, 0f, -24f);
+
+                    var stairX = side == 1 ? -5.4f : 5.4f;
+                    target = shrinePos + new Vector3(stairX, 0f, 6.4f);
+                }
+                else if (seat >= 5)
+                {
+                    // 6、7 号位：石灯后面站两个人
+                    var lanternName = side == 1 ? "LanternL" : "LanternR";
+                    var lantern = GetNodeOrNull<Node3D>(lanternName);
+                    var basePos = lantern != null
+                        ? lantern.GlobalPosition
+                        : center + new Vector3(side == 1 ? -2.6f : 2.6f, 0f, -6.6f);
+
+                    var index = seat - 5;
+                    var sideOffset = index == 0 ? -0.55f : 0.55f;
+                    var depth = index == 0 ? -2.0f : -2.7f;
+                    target = basePos + new Vector3(sideOffset, 0f, depth);
+                }
+                else
+                {
+                    // 1~5 号位：以石灯为终点参照，从鸟居内侧均匀排到灯前
+                    // 前排靠近镜头，横向收得更窄，避免被两侧 UI 遮住
+                    var baseX = side == 1 ? -1.8f : 1.6f;
+                    var frontFactor = seat == 0 ? 0.62f : seat == 1 ? 0.85f : 1f;
+
+                    // 2~4 号位在 x 轴上再向外错开，避免排成一条直线
+                    var widen = seat switch
+                    {
+                        1 => 0.25f,
+                        2 => 0.42f,
+                        3 => 0.52f,
+                        4 => 0.40f,
+                        _ => 0f,
+                    };
+
+                    var staggerSign = side == 1 ? -1f : 1f;
+                    var jitterScale = seat == 0 ? 0.6f : seat <= 3 ? 1.35f : 1f;
+                    var x = baseX * frontFactor + staggerSign * widen + jitter.X * jitterScale;
+                    var firstZ = 4.4f;
+                    var lastZ = -5.0f;
+                    var z = Mathf.Lerp(firstZ, lastZ, seat / 4f) + jitter.Y;
+                    target = center + new Vector3(x, 0f, z);
+                }
+
+                alive.Add(pair.Key);
+
+                // 左（敌方）朝 +X，右（我方）朝 -X；每人再加一点随机偏转
+                var baseYaw = side == 1 ? Mathf.Pi / 2f : -Mathf.Pi / 2f;
+                var facing = new Vector3(0f, baseYaw + SeatYaw(pair.Key, seat), 0f);
+
+                if (_roomAvatars.TryGetValue(pair.Key, out var model) && IsInstanceValid(model))
+                {
+                    // 只有真正换了位置的人才跑动；没受影响的模型保持 Idle
+                    if (model.Position.DistanceTo(target) > 0.05f)
+                    {
+                        MoveRoomCharacter(model, target, facing.Y);
+                    }
+                    else if (Mathf.Abs(Mathf.AngleDifference(model.Rotation.Y, facing.Y)) > 0.02f)
+                    {
+                        // 位置没变但朝向变了：只转身，不跑步
+                        var turnOnly = CreateTween();
+                        turnOnly.TweenProperty(model, "rotation:y", facing.Y, 0.25f)
+                            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+                    }
+
+                    continue;
+                }
+
+                Node3D spawned;
+
+                if (pair.Key == localId && _characters.Count > 0)
+                {
+                    spawned = _characters[0];
+                }
+                else
+                {
+                    spawned = SpawnCharacter(System.Math.Abs(pair.Key) % Tints.Length, target);
+                }
+
+                if (spawned == null)
+                {
+                    continue;
+                }
+
+                spawned.Position = target;
+                _roomAvatars[pair.Key] = spawned;
+
+                var turn = CreateTween();
+                turn.TweenProperty(spawned, "rotation:y", facing.Y, 0.3f)
+                    .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+            }
+
+            var stale = new System.Collections.Generic.List<int>();
+            foreach (var pair in _roomAvatars)
+            {
+                if (!alive.Contains(pair.Key))
+                {
+                    stale.Add(pair.Key);
+                }
+            }
+
+            foreach (var id in stale)
+            {
+                if (!_roomAvatars.Remove(id, out var model) || !IsInstanceValid(model))
+                {
+                    continue;
+                }
+
+                // 本地角色保留（场景退出时一起释放），远端离开的模型立即销毁
+                if (id == localId)
+                {
+                    continue;
+                }
+
+                _characters.Remove(model);
+                model.QueueFree();
+            }
+        }
+
+        /// <summary>先转向目标方向并慢速起步，再跑到目标点，到位后转身面向对面阵营。</summary>
+        private void MoveRoomCharacter(Node3D model, Vector3 target, float facingY)
+        {
+            if (!IsInsideTree())
+            {
+                model.Position = target;
+                model.Rotation = new Vector3(0f, facingY, 0f);
+                return;
+            }
+
+            var delta = target - model.GlobalPosition;
+            delta.Y = 0f;
+            var distance = delta.Length();
+
+            if (distance < 0.05f)
+            {
+                if (Mathf.Abs(Mathf.AngleDifference(model.Rotation.Y, facingY)) > 0.02f)
+                {
+                    var onlyTurn = CreateTween();
+                    onlyTurn.TweenProperty(model, "rotation:y", facingY, 0.25f)
+                        .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+                }
+
+                return;
+            }
+
+            // 目标方向：模型正面为 -Z
+            // 模型正面为 +Z：朝向目标方向
+            var moveYaw = Mathf.Atan2(delta.X, delta.Z);
+            var duration = Mathf.Clamp(0.3f + distance * 0.16f, 0.4f, 1.1f);
+
+            if (_seatMoveTweens.TryGetValue(model, out var previous) && previous != null && previous.IsValid())
+            {
+                previous.Kill();
+            }
+
+            PlayClip(model, FindRunClip(model));
+
+            var tween = CreateTween().SetParallel(true)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+            _seatMoveTweens[model] = tween;
+
+            // 先快速转向移动方向，位移用缓入（起步慢）
+            tween.TweenProperty(model, "rotation:y", moveYaw, 0.2f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tween.TweenProperty(model, "position", target, duration);
+
+            tween.Chain().TweenCallback(Callable.From(() =>
+            {
+                if (!IsInstanceValid(model))
+                {
+                    return;
+                }
+
+                _seatMoveTweens.Remove(model);
+                PlayClip(model, "Idle");
+
+                // 到位后转向该座位对应的正面朝向
+                var turn = CreateTween();
+                turn.TweenProperty(model, "rotation:y", facingY, 0.25f)
+                    .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+            }));
+        }
+
+        /// <summary>按玩家与座位生成稳定的随机偏移，避免站成一列。</summary>
+        private static Vector2 SeatJitter(int peerId, int seat)
+        {
+            unchecked
+            {
+                var hash = (uint)(peerId * 73856093) ^ (uint)(seat * 19349663);
+                var a = ((hash >> 8) & 0xFF) / 255f;
+                var b = ((hash >> 16) & 0xFF) / 255f;
+                return new Vector2((a - 0.5f) * 0.9f, (b - 0.5f) * 0.5f);
+            }
+        }
+
+        /// <summary>每个等待位对应的轻微朝向偏转（约 ±12°），位置稳定。</summary>
+        private static float SeatYaw(int peerId, int seat)
+        {
+            unchecked
+            {
+                var hash = (uint)(peerId * 83492791) ^ (uint)(seat * 2654435761);
+                var value = ((hash >> 20) & 0xFF) / 255f;
+                return (value - 0.5f) * 0.42f;   // ±0.21 rad ≈ ±12°
+            }
+        }
+
+        private static string FindRunClip(Node3D character)
+        {
+            var player = GetPlayer(character);
+            if (player == null)
+            {
+                return "Idle";
+            }
+
+            foreach (var name in new[] { "Run", "run", "Walk", "walk", "Move" })
+            {
+                if (player.HasAnimation(name))
+                {
+                    return name;
+                }
+            }
+
+            return "Idle";
         }
 
         private Node3D SpawnCharacter(int variant, Vector3 at)
