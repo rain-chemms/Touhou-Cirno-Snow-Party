@@ -13,13 +13,177 @@ namespace CirnoSnowParty.UI
             public string Path;
             public string TitleKey;
             public string DescKey;
+            public string FallbackTitle;
+            public string PaletteName;
+            public int Order;
         }
 
-        private static readonly TrackInfo[] Tracks =
+        private sealed class TrackMeta
         {
-            new TrackInfo { Path = "res://gameAsset/audios/bgm/Spring Lane ~ Colorful Path.ogg", TitleKey = "UI_MUSIC_TRACK1_TITLE", DescKey = "UI_MUSIC_TRACK1_DESC" },
-            new TrackInfo { Path = "res://gameAsset/audios/bgm/Tomboyish Girl in Love.ogg", TitleKey = "UI_MUSIC_TRACK2_TITLE", DescKey = "UI_MUSIC_TRACK2_DESC" },
+            public string TitleKey;
+            public string DescKey;
+            public string PaletteName;
+            public int Order;
+        }
+
+        private sealed class PaletteInfo
+        {
+            public string TexturePath;
+            public Color LabelColor;
+            public Color VinylColor;
+        }
+
+        // 已知曲目的本地化与配色；其余文件自动按文件名生成并循环分配配色
+        private static readonly System.Collections.Generic.Dictionary<string, TrackMeta> KnownTracks = new()
+        {
+            ["Spring Lane ~ Colorful Path"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK1_TITLE", DescKey = "UI_MUSIC_TRACK1_DESC", PaletteName = "red", Order = 0 },
+            ["Tomboyish Girl in Love"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK2_TITLE", DescKey = "UI_MUSIC_TRACK2_DESC", PaletteName = "blue", Order = 1 },
+            ["ReverseIdeology"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK3_TITLE", DescKey = "UI_MUSIC_TRACK3_DESC", PaletteName = "violet", Order = 2 },
         };
+
+        private static readonly string[] UnknownPalettes = { "teal", "emerald", "amber", "rose", "silver", "gold", "ivory" };
+
+        private static readonly System.Collections.Generic.Dictionary<string, PaletteInfo> Palettes = BuildPalettes();
+
+        private static System.Collections.Generic.Dictionary<string, PaletteInfo> BuildPalettes()
+        {
+            const string tex = "res://gameAsset/models/buildingMat/scarletDevilMansion/vinylRecord/textures/vinyl_palette_";
+            PaletteInfo Make(string name, int labelR, int labelG, int labelB, int vinylR, int vinylG, int vinylB)
+            {
+                return new PaletteInfo
+                {
+                    TexturePath = tex + name + ".png",
+                    LabelColor = new Color(labelR / 255f, labelG / 255f, labelB / 255f, 1f).SrgbToLinear(),
+                    VinylColor = new Color(vinylR / 255f, vinylG / 255f, vinylB / 255f, 1f).SrgbToLinear(),
+                };
+            }
+
+            return new System.Collections.Generic.Dictionary<string, PaletteInfo>
+            {
+                ["red"] = Make("red", 188, 76, 66, 27, 30, 36),
+                ["blue"] = Make("blue", 61, 110, 155, 18, 28, 38),
+                ["violet"] = Make("violet", 119, 82, 145, 30, 24, 38),
+                ["teal"] = Make("teal", 48, 137, 153, 12, 29, 35),
+                ["emerald"] = Make("emerald", 47, 128, 92, 14, 30, 24),
+                ["amber"] = Make("amber", 201, 139, 55, 34, 23, 13),
+                ["rose"] = Make("rose", 214, 105, 135, 32, 20, 27),
+                ["silver"] = Make("silver", 218, 224, 232, 30, 32, 37),
+                ["gold"] = Make("gold", 211, 174, 101, 31, 26, 19),
+                ["ivory"] = Make("ivory", 232, 218, 192, 38, 35, 32),
+            };
+        }
+
+        private static readonly TrackInfo[] Tracks = DiscoverTracks();
+
+        /// <summary>自动扫描 gameAsset/audios/bgm 下的音频文件生成唱片列表；已知曲目用本地化与专属配色，未知文件自动追加。</summary>
+        private static TrackInfo[] DiscoverTracks()
+        {
+            const string folder = "res://gameAsset/audios/bgm";
+            var found = new System.Collections.Generic.List<TrackInfo>();
+            var unknownIndex = 0;
+
+            var dir = DirAccess.Open(folder);
+            if (dir != null)
+            {
+                dir.ListDirBegin();
+                var file = dir.GetNext();
+                while (!string.IsNullOrEmpty(file))
+                {
+                    if (!dir.CurrentIsDir() && !file.StartsWith("."))
+                    {
+                        var extension = file.GetExtension().ToLowerInvariant();
+                        if (extension == "ogg" || extension == "mp3" || extension == "wav" || extension == "flac")
+                        {
+                            var baseName = file.GetBaseName();
+                            var path = folder + "/" + file;
+                            if (!ResourceLoader.Exists(path) && GD.Load<AudioStream>(path) == null)
+                            {
+                                file = dir.GetNext();
+                                continue;
+                            }
+
+                            if (KnownTracks.TryGetValue(baseName, out var meta))
+                            {
+                                found.Add(new TrackInfo
+                                {
+                                    Path = path,
+                                    TitleKey = meta.TitleKey,
+                                    DescKey = meta.DescKey,
+                                    FallbackTitle = baseName,
+                                    PaletteName = meta.PaletteName,
+                                    Order = meta.Order,
+                                });
+                            }
+                            else
+                            {
+                                found.Add(new TrackInfo
+                                {
+                                    Path = path,
+                                    TitleKey = string.Empty,
+                                    DescKey = "UI_MUSIC_TRACK_UNKNOWN_DESC",
+                                    FallbackTitle = baseName,
+                                    PaletteName = UnknownPalettes[unknownIndex % UnknownPalettes.Length],
+                                    Order = 100 + unknownIndex,
+                                });
+                                unknownIndex++;
+                            }
+                        }
+                    }
+
+                    file = dir.GetNext();
+                }
+
+                dir.ListDirEnd();
+            }
+
+            if (found.Count == 0)
+            {
+                // 目录读取失败时退回内置曲目（保证旧版本存档/导出仍可用）
+                foreach (var key in KnownTracks.Keys)
+                {
+                    var meta = KnownTracks[key];
+                    var fallbackPath = folder + "/" + key + ".ogg";
+                    if (!ResourceLoader.Exists(fallbackPath))
+                    {
+                        continue;
+                    }
+
+                    found.Add(new TrackInfo
+                    {
+                        Path = fallbackPath,
+                        TitleKey = meta.TitleKey,
+                        DescKey = meta.DescKey,
+                        FallbackTitle = key,
+                        PaletteName = meta.PaletteName,
+                        Order = meta.Order,
+                    });
+                }
+            }
+
+            found.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.Compare(a.FallbackTitle, b.FallbackTitle, System.StringComparison.OrdinalIgnoreCase));
+            return found.ToArray();
+        }
+
+        private static PaletteInfo GetPalette(int trackIndex)
+        {
+            if (trackIndex < 0 || trackIndex >= Tracks.Length)
+            {
+                return Palettes["red"];
+            }
+
+            var name = Tracks[trackIndex].PaletteName;
+            return Palettes.TryGetValue(name, out var palette) ? palette : Palettes["red"];
+        }
+
+        private static string GetTrackTitle(TrackInfo track)
+        {
+            return string.IsNullOrEmpty(track.TitleKey) ? track.FallbackTitle : TranslationServer.Translate(track.TitleKey);
+        }
+
+        private static string GetTrackDesc(TrackInfo track)
+        {
+            return string.IsNullOrEmpty(track.DescKey) ? string.Empty : TranslationServer.Translate(track.DescKey);
+        }
 
         private const float DrawerScale = 0.72f;
         private const int ClosedVisible = 100;
@@ -307,10 +471,7 @@ namespace CirnoSnowParty.UI
         /// <summary>抽屉里展示的唱片配色：琪露诺的主题曲（第 2 首）使用蓝色唱片贴图，其余保持红色。</summary>
         private void ApplyDrawerPalette(int trackIndex)
         {
-            var isBlue = trackIndex == 1;
-            var palette = GD.Load<Texture2D>(isBlue
-                ? "res://gameAsset/models/buildingMat/scarletDevilMansion/vinylRecord/textures/vinyl_palette_blue.png"
-                : "res://gameAsset/models/buildingMat/scarletDevilMansion/vinylRecord/textures/vinyl_palette_red.png");
+            var palette = GD.Load<Texture2D>(GetPalette(trackIndex).TexturePath);
 
             foreach (var (mesh, surface) in _drawerVinylSurfaces)
             {
@@ -334,13 +495,10 @@ namespace CirnoSnowParty.UI
         /// <summary>唱片机上那张唱片的配色（可能与抽屉当前浏览的唱片不同）。</summary>
         private void ApplyGramophonePalette(int trackIndex)
         {
-            var isBlue = trackIndex == 1;
-            var labelColor = isBlue
-                ? new Color(0.0467f, 0.1559f, 0.3278f)
-                : new Color(0.5029f, 0.0704f, 0.0545f);
-            var vinylColor = isBlue
-                ? new Color(0.006f, 0.0116f, 0.0194f)
-                : new Color(0.01096f, 0.01298f, 0.01764f);
+            // 唱片机上没有唱片时按默认红色处理
+            var palette = trackIndex >= 0 ? GetPalette(trackIndex) : Palettes["red"];
+            var labelColor = palette.LabelColor;
+            var vinylColor = palette.VinylColor;
 
             foreach (var (mesh, surface) in _gramophoneRecordSurfaces)
             {
@@ -436,12 +594,12 @@ namespace CirnoSnowParty.UI
 
             if (_title != null)
             {
-                _title.Text = TranslationServer.Translate(track.TitleKey);
+                _title.Text = GetTrackTitle(track);
             }
 
             if (_desc != null)
             {
-                _desc.Text = TranslationServer.Translate(track.DescKey);
+                _desc.Text = GetTrackDesc(track);
             }
 
             UpdateProgressVisual(0f);
@@ -1245,12 +1403,12 @@ namespace CirnoSnowParty.UI
 
             if (_title != null)
             {
-                _title.Text = TranslationServer.Translate(Tracks[trackIndex].TitleKey);
+                _title.Text = GetTrackTitle(Tracks[trackIndex]);
             }
 
             if (_desc != null)
             {
-                _desc.Text = TranslationServer.Translate(Tracks[trackIndex].DescKey);
+                _desc.Text = GetTrackDesc(Tracks[trackIndex]);
             }
         }
 
