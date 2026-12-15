@@ -1,0 +1,202 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/musicNote/noteQuarter.png" id="1_quarter"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/musicNote/noteEighth.png" id="2_eighth"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/musicNote/noteBeamed.png" id="3_beamed"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/musicNote/noteBeamedDouble.png" id="4_double"]
+
+[sub_resource type="Gradient" id="Gradient_warm"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(1, 0.8, 0.22, 0.98, 1, 0.9, 0.42, 1, 0.52, 0.82, 1, 0.92, 0.48, 0.75, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_warm"]
+gradient = SubResource("Gradient_warm")
+
+[sub_resource type="Gradient" id="Gradient_cool"]
+offsets = PackedFloat32Array(0, 0.25, 0.7, 1)
+colors = PackedColorArray(0.62, 0.9, 1, 0.98, 0.86, 0.97, 1, 1, 1, 0.86, 0.45, 0.92, 1, 0.83, 0.4, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_cool"]
+gradient = SubResource("Gradient_cool")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_quarter"]
+emission_shape = 1
+emission_sphere_radius = 0.1
+direction = Vector3(0.1, 0.85, 0.45)
+spread = 52.0
+initial_velocity_min = 0.26
+initial_velocity_max = 0.75
+angular_velocity_min = -28.0
+angular_velocity_max = 28.0
+angle_min = -22.0
+angle_max = 22.0
+gravity = Vector3(0.06, 0.24, 0.03)
+damping_min = 0.15
+damping_max = 0.45
+scale_min = 0.55
+scale_max = 0.95
+color_ramp = SubResource("GradientTexture_warm")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_eighth"]
+emission_shape = 1
+emission_sphere_radius = 0.11
+direction = Vector3(0.05, 0.88, 0.4)
+spread = 55.0
+initial_velocity_min = 0.3
+initial_velocity_max = 0.72
+angular_velocity_min = -36.0
+angular_velocity_max = 36.0
+angle_min = -25.0
+angle_max = 25.0
+gravity = Vector3(0.05, 0.26, 0.03)
+damping_min = 0.15
+damping_max = 0.45
+scale_min = 0.45
+scale_max = 0.82
+color_ramp = SubResource("GradientTexture_cool")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_beamed"]
+emission_shape = 1
+emission_sphere_radius = 0.12
+direction = Vector3(0.08, 0.8, 0.5)
+spread = 58.0
+initial_velocity_min = 0.28
+initial_velocity_max = 0.68
+angular_velocity_min = -24.0
+angular_velocity_max = 24.0
+angle_min = -18.0
+angle_max = 18.0
+gravity = Vector3(0.04, 0.22, 0.02)
+damping_min = 0.15
+damping_max = 0.4
+scale_min = 0.4
+scale_max = 0.72
+color_ramp = SubResource("GradientTexture_warm")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_double"]
+emission_shape = 1
+emission_sphere_radius = 0.13
+direction = Vector3(0.12, 0.82, 0.45)
+spread = 54.0
+initial_velocity_min = 0.32
+initial_velocity_max = 0.64
+angular_velocity_min = -30.0
+angular_velocity_max = 30.0
+angle_min = -20.0
+angle_max = 20.0
+gravity = Vector3(0.05, 0.24, 0.03)
+damping_min = 0.15
+damping_max = 0.42
+scale_min = 0.36
+scale_max = 0.66
+color_ramp = SubResource("GradientTexture_cool")
+
+[sub_resource type="StandardMaterial3D" id="Mat_quarter"]
+transparency = 1
+shading_mode = 0
+blend_mode = 0
+cull_mode = 2
+depth_draw_mode = 0
+albedo_texture = ExtResource("1_quarter")
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_eighth"]
+transparency = 1
+shading_mode = 0
+blend_mode = 0
+cull_mode = 2
+depth_draw_mode = 0
+albedo_texture = ExtResource("2_eighth")
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_beamed"]
+transparency = 1
+shading_mode = 0
+blend_mode = 0
+cull_mode = 2
+depth_draw_mode = 0
+albedo_texture = ExtResource("3_beamed")
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_double"]
+transparency = 1
+shading_mode = 0
+blend_mode = 0
+cull_mode = 2
+depth_draw_mode = 0
+albedo_texture = ExtResource("4_double")
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="Quad_quarter"]
+material = SubResource("Mat_quarter")
+size = Vector2(0.46, 0.46)
+
+[sub_resource type="QuadMesh" id="Quad_eighth"]
+material = SubResource("Mat_eighth")
+size = Vector2(0.46, 0.46)
+
+[sub_resource type="QuadMesh" id="Quad_beamed"]
+material = SubResource("Mat_beamed")
+size = Vector2(0.46, 0.46)
+
+[sub_resource type="QuadMesh" id="Quad_double"]
+material = SubResource("Mat_double")
+size = Vector2(0.46, 0.46)
+
+[node name="MusicNoteFx" type="Node3D"]
+
+[node name="NoteQuarter" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 7
+lifetime = 3.2
+preprocess = 0.5
+randomness = 0.6
+fixed_fps = 30
+local_coords = false
+visibility_aabb = AABB(-1.5, -0.5, -1.5, 3, 4, 3)
+process_material = SubResource("PPM_quarter")
+draw_pass_1 = SubResource("Quad_quarter")
+
+[node name="NoteEighth" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 6
+lifetime = 3.6
+preprocess = 0.4
+randomness = 0.65
+fixed_fps = 30
+local_coords = false
+visibility_aabb = AABB(-1.5, -0.5, -1.5, 3, 4, 3)
+process_material = SubResource("PPM_eighth")
+draw_pass_1 = SubResource("Quad_eighth")
+
+[node name="NoteBeamed" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 5
+lifetime = 3.9
+preprocess = 0.3
+randomness = 0.6
+fixed_fps = 30
+local_coords = false
+visibility_aabb = AABB(-1.5, -0.5, -1.5, 3, 4, 3)
+process_material = SubResource("PPM_beamed")
+draw_pass_1 = SubResource("Quad_beamed")
+
+[node name="NoteBeamedDouble" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 4
+lifetime = 4.2
+preprocess = 0.2
+randomness = 0.55
+fixed_fps = 30
+local_coords = false
+visibility_aabb = AABB(-1.5, -0.5, -1.5, 3, 4, 3)
+process_material = SubResource("PPM_double")
+draw_pass_1 = SubResource("Quad_double")

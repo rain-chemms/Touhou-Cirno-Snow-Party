@@ -40,3 +40,10 @@ UI_SETTINGS_MASTER,Master,主音量,主音量,マスター音量,마스터 볼�
 UI_SETTINGS_MUSIC,Music,音乐,音樂,音楽,음악
 UI_SETTINGS_SFX,Sound FX,音效,音效,効果音,효과음
 UI_BACK,Back,返回,返回,戻る,뒤로
+UI_MUSIC_TITLE,Music Room,音乐室,音樂室,音楽室,음악실
+UI_MUSIC_SUBTITLE,Relax for a while,来放松一下吧,來放鬆一下吧,少しリラックスしましょう,잠시 쉬어가세요
+UI_MUSIC_DRAWER,Record Drawer,唱片抽屉,唱片抽屜,レコード棚,레코드 서랍
+UI_MUSIC_TRACK1_TITLE,Spring Lane ~ Colorful Path,春色小径 ～ Colorful Path,春色小徑 ～ Colorful Path,春色小径 ～ Colorful Path,봄빛 오솔길 ~ Colorful Path
+UI_MUSIC_TRACK1_DESC,"A spring path before the Scarlet Devil Mansion, its lively melody echoing over the snow.",红魔馆前的春日小径，轻快的旋律在雪地上回响。,紅魔館前的春日小徑，輕快的旋律在雪地上迴響。,紅魔館前の春の小道、軽やかな旋律が雪の上に響く。,홍마관 앞의 봄날 오솔길, 경쾌한 선율이 눈 위로 울려 퍼진다.
+UI_MUSIC_TRACK2_TITLE,Tomboyish Girl in Love,活泼的恋爱少女,活潑的戀愛少女,おてんば恋娘,장난꾸러기 연애소녀
+UI_MUSIC_TRACK2_DESC,"Cirno's own theme, turning softly in the snowy gramophone.",琪露诺的主题曲，在雪夜留声机中缓缓旋转。,琪露諾的主題曲，在雪夜留聲機中緩緩旋轉。,チルノのテーマ曲、雪の夜の蓄音機でゆっくり回る。,치르노의 테마곡, 눈 내린 밤의 축음기 속에서 천천히 돌아간다.

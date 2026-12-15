@@ -1,0 +1,255 @@
+[gd_scene format=3 uid="uid://cp62e6fawxeus"]
+
+[ext_resource type="Script" uid="uid://c6k82d38hrt8f" path="res://scripts/ui/RecordDrawer.cs" id="1_drawer"]
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="2_theme"]
+[ext_resource type="FontFile" uid="uid://c7wykbc58nndx" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="3_fontcn"]
+[ext_resource type="FontFile" uid="uid://d0f8wuakopkxb" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="4_fonten"]
+[ext_resource type="PackedScene" uid="uid://dy22vpe7o8x87" path="res://gameAsset/models/buildingMat/scarletDevilMansion/vinylRecord/vinylRecord.gltf" id="5_vinyl"]
+[ext_resource type="Texture2D" uid="uid://4uvlejaqp2la" path="res://gameAsset/textures/ui/recordDisplayer/mainPanel.png" id="6_panel"]
+[ext_resource type="Texture2D" uid="uid://co7vkjscbg7ja" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_normal.png" id="7_left_n"]
+[ext_resource type="Texture2D" uid="uid://cai02xrrvrykf" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_hover.png" id="8_left_h"]
+[ext_resource type="Texture2D" uid="uid://btqrulrq8dpqb" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_pressed.png" id="9_left_p"]
+[ext_resource type="Texture2D" uid="uid://dxpgk0jgv1i02" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_normal.png" id="10_right_n"]
+[ext_resource type="Texture2D" uid="uid://cxvbhar68ofi6" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_hover.png" id="11_right_h"]
+[ext_resource type="Texture2D" uid="uid://bxy0d7q6gb8hc" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_pressed.png" id="12_right_p"]
+[ext_resource type="Texture2D" uid="uid://bkpv7jbt7wocf" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_normal.png" id="13_play_n"]
+[ext_resource type="Texture2D" uid="uid://cljofd8arti0d" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_hover.png" id="14_play_h"]
+[ext_resource type="Texture2D" uid="uid://dmmfgqperiqsc" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_pressed.png" id="15_play_p"]
+[ext_resource type="Texture2D" uid="uid://dru7cnfd6ors2" path="res://gameAsset/textures/ui/recordDisplayer/horizonTrack/song_progress_track.png" id="19_track"]
+[ext_resource type="Texture2D" uid="uid://dld0w4nb4qvxn" path="res://gameAsset/textures/ui/recordDisplayer/horizonTrack/song_progress_fill.png" id="20_fill"]
+[ext_resource type="Texture2D" uid="uid://btcp6xgver7jf" path="res://gameAsset/textures/ui/recordDisplayer/horizonTrack/song_progress_knob.png" id="21_knob"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_desc"]
+
+[node name="RecordDrawer" type="Control" unique_id=653362858]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_drawer")
+
+[node name="DrawerSlide" type="Control" parent="." unique_id=1845004732]
+anchors_preset = 0
+offset_left = 980.0
+offset_top = 406.0
+offset_right = 1620.0
+offset_bottom = 1306.0
+scale = Vector2(0.72, 0.72)
+mouse_filter = 2
+
+[node name="MainPanel" type="TextureRect" parent="DrawerSlide" unique_id=189708500]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 900.0
+mouse_filter = 2
+texture = ExtResource("6_panel")
+expand_mode = 1
+
+[node name="HandleButton" type="Button" parent="DrawerSlide" unique_id=1804890819]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 140.0
+tooltip_text = "UI_MUSIC_DRAWER"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+flat = true
+
+[node name="HandleHint" type="Label" parent="DrawerSlide" unique_id=1252114673]
+layout_mode = 0
+offset_left = 430.0
+offset_top = 88.0
+offset_right = 610.0
+offset_bottom = 124.0
+theme_override_colors/font_color = Color(0.86, 0.93, 1, 0.95)
+theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.14, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+text = "UI_MUSIC_DRAWER"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="RecordSlot" type="Control" parent="DrawerSlide" unique_id=586667269]
+anchors_preset = 0
+offset_left = 36.0
+offset_top = 165.0
+offset_right = 604.0
+offset_bottom = 490.0
+mouse_filter = 2
+
+[node name="VinylView" type="SubViewportContainer" parent="DrawerSlide/RecordSlot" unique_id=1574837520]
+layout_mode = 0
+offset_left = 134.0
+offset_top = 6.0
+offset_right = 434.0
+offset_bottom = 306.0
+mouse_filter = 0
+mouse_default_cursor_shape = 2
+stretch = true
+
+[node name="VinylViewport" type="SubViewport" parent="DrawerSlide/RecordSlot/VinylView" unique_id=79912682]
+own_world_3d = true
+transparent_bg = true
+handle_input_locally = false
+size = Vector2i(300, 300)
+render_target_update_mode = 4
+
+[node name="Camera3D" type="Camera3D" parent="DrawerSlide/RecordSlot/VinylView/VinylViewport" unique_id=393255248]
+transform = Transform3D(1, 0, 0, 0, 0.99084234, 0.13502386, 0, -0.13502386, 0.99084234, 0, 0.45, 3.3)
+current = true
+fov = 30.0
+
+[node name="KeyLight" type="DirectionalLight3D" parent="DrawerSlide/RecordSlot/VinylView/VinylViewport" unique_id=688016238]
+transform = Transform3D(0.88294756, -0.31413782, 0.34888536, 0, 0.7431448, 0.6691306, -0.46947157, -0.59080726, 0.6561579, 0, 0, 0)
+light_color = Color(0.95, 0.97, 1, 1)
+light_energy = 1.25
+
+[node name="FillLight" type="DirectionalLight3D" parent="DrawerSlide/RecordSlot/VinylView/VinylViewport" unique_id=191880188]
+transform = Transform3D(-0.8660254, 0.15450852, -0.47552833, 0, 0.95105654, 0.309017, 0.50000006, 0.26761657, -0.8236391, 0, 0, 0)
+light_color = Color(0.75, 0.85, 1, 1)
+light_energy = 0.45
+
+[node name="VinylPivot" type="Node3D" parent="DrawerSlide/RecordSlot/VinylView/VinylViewport" unique_id=1432785956]
+
+[node name="VinylModel" parent="DrawerSlide/RecordSlot/VinylView/VinylViewport/VinylPivot" unique_id=118600006 instance=ExtResource("5_vinyl")]
+transform = Transform3D(4.1, 0, 0, 0, -1.7921668e-07, 4.1, 0, -4.1, -1.7921668e-07, 0, 0, 0)
+
+[node name="TrackTitle" type="Label" parent="DrawerSlide" unique_id=424123125]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 506.0
+offset_right = 580.0
+offset_bottom = 556.0
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.07, 0.14, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("3_fontcn")
+theme_override_font_sizes/font_size = 32
+vertical_alignment = 1
+clip_text = true
+
+[node name="DescScroll" type="ScrollContainer" parent="DrawerSlide" unique_id=499341661]
+layout_mode = 0
+offset_left = 48.61109
+offset_top = 568.05554
+offset_right = 592.6111
+offset_bottom = 737.18054
+theme_override_styles/panel = SubResource("StyleBoxEmpty_desc")
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+
+[node name="TrackDesc" type="Label" parent="DrawerSlide/DescScroll" unique_id=1392418599]
+custom_minimum_size = Vector2(486, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.78, 0.86, 0.96, 0.92)
+theme_override_fonts/font = ExtResource("3_fontcn")
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="Controller" type="Control" parent="DrawerSlide" unique_id=608353329]
+anchors_preset = 0
+offset_left = 41.666668
+offset_top = 773.6111
+offset_right = 81.666664
+offset_bottom = 813.6111
+
+[node name="Buttons" type="Control" parent="DrawerSlide/Controller" unique_id=891002733]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="PlayButton" type="TextureButton" parent="DrawerSlide/Controller/Buttons" unique_id=744929955]
+layout_mode = 0
+offset_left = 45.0
+offset_top = -2.0
+offset_right = 107.0
+offset_bottom = 60.0
+scale = Vector2(0.7777642, 0.7777913)
+focus_mode = 0
+texture_normal = ExtResource("13_play_n")
+texture_pressed = ExtResource("15_play_p")
+texture_hover = ExtResource("14_play_h")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Timer" type="Control" parent="DrawerSlide/Controller" unique_id=1456104102]
+anchors_preset = 0
+offset_left = 135.0
+offset_right = 175.0
+offset_bottom = 40.0
+
+[node name="TimeBar" type="Control" parent="DrawerSlide/Controller/Timer" unique_id=1625438450]
+anchors_preset = 0
+offset_left = 92.777855
+offset_top = 13.88889
+offset_right = 132.77785
+offset_bottom = 53.88889
+
+[node name="ProgressTrack" type="TextureRect" parent="DrawerSlide/Controller/Timer/TimeBar" unique_id=449107459]
+layout_mode = 0
+offset_right = 250.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = ExtResource("19_track")
+expand_mode = 1
+
+[node name="ProgressFill" type="TextureRect" parent="DrawerSlide/Controller/Timer/TimeBar" unique_id=1509790651]
+layout_mode = 0
+offset_left = 4.166661
+offset_top = 4.166661
+offset_right = 13.176661
+offset_bottom = 15.431662
+mouse_filter = 2
+texture = ExtResource("20_fill")
+expand_mode = 1
+
+[node name="ProgressKnob" type="TextureRect" parent="DrawerSlide/Controller/Timer/TimeBar" unique_id=759455441]
+layout_mode = 0
+offset_left = -2.777778
+offset_top = -4.166667
+offset_right = 25.222221
+offset_bottom = 23.833332
+mouse_filter = 2
+texture = ExtResource("21_knob")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ProgressHit" type="Control" parent="DrawerSlide/Controller/Timer/TimeBar" unique_id=2106174117]
+anchors_preset = 0
+offset_left = 4.166667
+offset_top = -6.0
+offset_right = 246.98668
+offset_bottom = 24.0
+mouse_default_cursor_shape = 2
+
+[node name="TimeNow" type="Label" parent="DrawerSlide/Controller/Timer" unique_id=1986090620]
+layout_mode = 0
+offset_left = 13.611179
+offset_top = 11.111112
+offset_right = 84.90617
+offset_bottom = 39.11111
+theme_override_colors/font_color = Color(0.86, 0.92, 1, 0.95)
+theme_override_fonts/font = ExtResource("4_fonten")
+theme_override_font_sizes/font_size = 16
+text = "00:00"
+vertical_alignment = 1
+
+[node name="TimeTotal" type="Label" parent="DrawerSlide/Controller/Timer" unique_id=1692133810]
+layout_mode = 0
+offset_left = 348.3334
+offset_top = 11.111112
+offset_right = 419.6284
+offset_bottom = 39.11111
+theme_override_colors/font_color = Color(0.86, 0.92, 1, 0.95)
+theme_override_fonts/font = ExtResource("4_fonten")
+theme_override_font_sizes/font_size = 16
+text = "00:00"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=815566694]
+volume_db = -9.0

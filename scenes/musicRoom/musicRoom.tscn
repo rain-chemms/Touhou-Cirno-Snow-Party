@@ -13,6 +13,12 @@
 [ext_resource type="PackedScene" uid="uid://78deqeyly245" path="res://gameAsset/models/buildingMat/deadTree/deadTree.gltf" id="11_deadtree"]
 [ext_resource type="PackedScene" uid="uid://cvwggt1x3qej2" path="res://gameAsset/models/buildingMat/iceCrystalTree/iceCrystalTreeNormal.gltf" id="12_icetree"]
 [ext_resource type="PackedScene" uid="uid://565gryvcvyji" path="res://gameAsset/models/buildingMat/iceCrystalCluster/iceCrystalCluster.gltf" id="13_icecluster"]
+[ext_resource type="FontFile" uid="uid://c7wykbc58nndx" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="14_fontcn"]
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="16_theme"]
+[ext_resource type="Shader" uid="uid://b0prjsfo6kyra" path="res://gameAsset/shaders/uiGradientLabel.gdshader" id="17_grad"]
+[ext_resource type="Shader" uid="uid://cplsgl5tc14m4" path="res://gameAsset/shaders/uiSnowLabel.gdshader" id="18_snow"]
+[ext_resource type="PackedScene" path="res://scenes/ui/recordDisplayer/recordDrawer.tscn" id="19_drawer"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/musicNoteFx.tscn" id="20_noteFx"]
 
 [sub_resource type="Environment" id="Environment_music"]
 background_mode = 1
@@ -66,6 +72,40 @@ size = Vector3(0.19421387, 0.024, 10)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qthon"]
 albedo_color = Color(0.9550349, 0.9550348, 3.85046e-06, 1)
 roughness = 0.92
+
+[sub_resource type="ShaderMaterial" id="MatGradCn"]
+shader = ExtResource("17_grad")
+shader_parameter/top_color = Color(0.2, 0.5, 0.96, 1)
+shader_parameter/bottom_color = Color(0.98039216, 0.99215686, 1, 1)
+shader_parameter/text_color = Color(0.94, 0.97, 1, 1)
+shader_parameter/outline_color = Color(0.46, 0.72, 0.98, 0.95)
+shader_parameter/height = 72.0
+shader_parameter/top_y = 52.0
+shader_parameter/skew = 0.055
+
+[sub_resource type="ShaderMaterial" id="MatSnowCn"]
+shader = ExtResource("18_snow")
+shader_parameter/skew = 0.055
+shader_parameter/snow_depth = 12.0
+shader_parameter/top_y = 106.0
+shader_parameter/snow_color = Color(0.9607843, 0.98039216, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="MatGradEn"]
+shader = ExtResource("17_grad")
+shader_parameter/top_color = Color(0.28, 0.56, 0.96, 1)
+shader_parameter/bottom_color = Color(0.98039216, 0.99215686, 1, 1)
+shader_parameter/text_color = Color(0.78, 0.87, 0.99, 1)
+shader_parameter/outline_color = Color(0.46, 0.72, 0.98, 0.95)
+shader_parameter/height = 40.0
+shader_parameter/top_y = 132.0
+shader_parameter/skew = 0.055
+
+[sub_resource type="ShaderMaterial" id="MatSnowEn"]
+shader = ExtResource("18_snow")
+shader_parameter/skew = 0.055
+shader_parameter/snow_depth = 5.0
+shader_parameter/top_y = 206.0
+shader_parameter/snow_color = Color(0.9607843, 0.98039216, 1, 1)
 
 [node name="MusicRoom" type="Node3D" unique_id=53767321]
 script = ExtResource("1_music")
@@ -148,6 +188,9 @@ transform = Transform3D(0.7982425, 0, -0.40476394, 0, 0.895, 0, 0.40476394, 0, 0
 [node name="Gramophone" parent="." unique_id=101995335 instance=ExtResource("6_gramophone")]
 transform = Transform3D(0.8304824, 0, -0.33365232, 0, 0.895, 0, 0.33365232, 0, 0.8304824, -5.0835595, 0.8354807, -1.913707)
 
+[node name="MusicNoteFx" parent="Gramophone" instance=ExtResource("20_noteFx")]
+position = Vector3(-0.32, 1.28, -0.05)
+
 [node name="OutsidePineBigL" parent="." unique_id=2000151865 instance=ExtResource("8_pinebig")]
 transform = Transform3D(0.998609, 0, -0.324468, 0, 1.05, 0, 0.324468, 0, 0.998609, -6, 0, -9)
 
@@ -212,3 +255,81 @@ offset_top = 960.0
 offset_right = 1830.0
 offset_bottom = 1024.0
 text = "返回"
+
+[node name="ShadowCn" type="Label" parent="UI" unique_id=1789012361]
+offset_left = 91.0
+offset_top = 112.0
+offset_right = 611.0
+offset_bottom = 184.0
+rotation = -0.09
+scale = Vector2(1.22, 1.22)
+theme = ExtResource("16_theme")
+theme_override_colors/font_color = Color(0.04, 0.1, 0.22, 0.55)
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 52
+text = "UI_MUSIC_TITLE"
+
+[node name="TitleCn" type="Label" parent="UI" unique_id=1789012345]
+material = SubResource("MatGradCn")
+offset_left = 86.0
+offset_top = 106.0
+offset_right = 606.0
+offset_bottom = 178.0
+rotation = -0.09
+scale = Vector2(1.22, 1.22)
+theme = ExtResource("16_theme")
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+theme_override_colors/font_outline_color = Color(0.46, 0.72, 0.98, 0.95)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 52
+text = "UI_MUSIC_TITLE"
+
+[node name="SnowCn" type="Label" parent="UI/TitleCn" unique_id=1789012351]
+material = SubResource("MatSnowCn")
+layout_mode = 0
+offset_right = 520.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 52
+text = "UI_MUSIC_TITLE"
+
+[node name="ShadowEn" type="Label" parent="UI" unique_id=1789012362]
+offset_left = 208.0
+offset_top = 212.0
+offset_right = 928.0
+offset_bottom = 252.0
+rotation = -0.09
+theme = ExtResource("16_theme")
+theme_override_colors/font_color = Color(0.04, 0.1, 0.22, 0.55)
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 24
+text = "UI_MUSIC_SUBTITLE"
+
+[node name="TitleEn" type="Label" parent="UI" unique_id=1789012346]
+material = SubResource("MatGradEn")
+offset_left = 202.0
+offset_top = 206.0
+offset_right = 922.0
+offset_bottom = 248.0
+rotation = -0.09
+theme = ExtResource("16_theme")
+theme_override_colors/font_color = Color(0.78, 0.87, 0.99, 0.98)
+theme_override_colors/font_outline_color = Color(0.46, 0.72, 0.98, 0.95)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 24
+text = "UI_MUSIC_SUBTITLE"
+
+[node name="SnowEn" type="Label" parent="UI/TitleEn" unique_id=1789012352]
+material = SubResource("MatSnowEn")
+layout_mode = 0
+offset_right = 720.0
+offset_bottom = 40.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("14_fontcn")
+theme_override_font_sizes/font_size = 24
+text = "UI_MUSIC_SUBTITLE"
+
+[node name="RecordDrawer" parent="UI" unique_id=1789012400 instance=ExtResource("19_drawer")]
