@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bt66ad4x5m7dc"
+path="res://.godot/imported/Spring Lane ~ Colorful Path.ogg-3cf1ead9225f53d69a2121029a1f58f4.oggvorbisstr"
+
+[deps]
+
+source_file="res://gameAsset/audios/bgm/Spring Lane ~ Colorful Path.ogg"
+dest_files=["res://.godot/imported/Spring Lane ~ Colorful Path.ogg-3cf1ead9225f53d69a2121029a1f58f4.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

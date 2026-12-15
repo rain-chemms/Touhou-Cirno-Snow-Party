@@ -1,0 +1,214 @@
+[gd_scene format=3 uid="uid://jcg8pwekdfw4"]
+
+[ext_resource type="Script" uid="uid://cokvxwnbm41i4" path="res://scripts/ui/MusicRoom.cs" id="1_music"]
+[ext_resource type="PackedScene" uid="uid://dajj4pnvt4mrr" path="res://gameAsset/models/buildingMat/scarletDevilMansion/scarletGate/scarletGate.gltf" id="2_gate"]
+[ext_resource type="PackedScene" uid="uid://jrl546nseqv7" path="res://gameAsset/models/buildingMat/scarletDevilMansion/scarletFencePanel/scarletFencePanel.gltf" id="3_fence"]
+[ext_resource type="PackedScene" uid="uid://ctmy0vnjgjuis" path="res://gameAsset/models/buildingMat/scarletDevilMansion/scarletFencePillar/scarletFencePillar.gltf" id="4_pillar"]
+[ext_resource type="PackedScene" uid="uid://c1dyv8slv2n5e" path="res://gameAsset/models/buildingMat/scarletDevilMansion/recordPlayerFurniture/recordPlayerFurniture.gltf" id="5_table"]
+[ext_resource type="PackedScene" uid="uid://bqqwsxly4mr82" path="res://gameAsset/models/buildingMat/scarletDevilMansion/snowRecordPlayer/snowRecordPlayer.gltf" id="6_gramophone"]
+[ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="7_button"]
+[ext_resource type="PackedScene" uid="uid://b11hq5clw2i15" path="res://gameAsset/models/buildingMat/snowPine/snowPineBig.gltf" id="8_pinebig"]
+[ext_resource type="PackedScene" uid="uid://c86m47wjqrflq" path="res://gameAsset/models/buildingMat/snowPine/snowPineNormal.gltf" id="9_pinenormal"]
+[ext_resource type="PackedScene" uid="uid://c86bi0cxuwony" path="res://gameAsset/models/buildingMat/snowPine/snowPineSmall.gltf" id="10_pinesmall"]
+[ext_resource type="PackedScene" uid="uid://78deqeyly245" path="res://gameAsset/models/buildingMat/deadTree/deadTree.gltf" id="11_deadtree"]
+[ext_resource type="PackedScene" uid="uid://cvwggt1x3qej2" path="res://gameAsset/models/buildingMat/iceCrystalTree/iceCrystalTreeNormal.gltf" id="12_icetree"]
+[ext_resource type="PackedScene" uid="uid://565gryvcvyji" path="res://gameAsset/models/buildingMat/iceCrystalCluster/iceCrystalCluster.gltf" id="13_icecluster"]
+
+[sub_resource type="Environment" id="Environment_music"]
+background_mode = 1
+background_color = Color(0.023529412, 0.03137255, 0.05490196, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.47058824, 0.56078434, 0.7607843, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.6
+glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.08
+fog_enabled = true
+fog_light_color = Color(0.28627452, 0.34509805, 0.49019608, 1)
+fog_light_energy = 0.6
+fog_density = 0.004
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(90, 90)
+
+[sub_resource type="StandardMaterial3D" id="Material_snow"]
+albedo_color = Color(0.9254902, 0.9490196, 0.9843137, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_carpet_border"]
+size = Vector3(3.4835205, 0.02, 10.6)
+
+[sub_resource type="StandardMaterial3D" id="Material_carpet_border"]
+albedo_color = Color(0.16862746, 0.2, 0.24313726, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_carpet"]
+size = Vector3(2.5, 0.024, 9.996826)
+
+[sub_resource type="StandardMaterial3D" id="Material_carpet"]
+albedo_color = Color(0.47, 0.08, 0.1, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_w6pw3"]
+size = Vector3(0.19421387, 0.024, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xnu25"]
+albedo_color = Color(0.9550349, 0.9550348, 3.85046e-06, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_pgu5q"]
+size = Vector3(0.19421387, 0.024, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qthon"]
+albedo_color = Color(0.9550349, 0.9550348, 3.85046e-06, 1)
+roughness = 0.92
+
+[node name="MusicRoom" type="Node3D" unique_id=53767321]
+script = ExtResource("1_music")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1593239170]
+environment = SubResource("Environment_music")
+
+[node name="MoonLight" type="DirectionalLight3D" parent="." unique_id=197255465]
+transform = Transform3D(0.8480481, -0.41758206, 0.32625088, 0, 0.6156615, 0.7880107, -0.52991927, -0.668271, 0.5221106, 0, 0, 0)
+light_color = Color(0.82, 0.88, 1, 1)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=1594572959]
+transform = Transform3D(-0.76604444, 0.26144528, -0.5872157, 0, 0.9135454, 0.40673664, 0.64278764, 0.31157833, -0.6998164, 0, 0, 0)
+light_color = Color(1, 0.84, 0.72, 1)
+light_energy = 0.35
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=157825263]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.4002993, 0, -0.49705684)
+mesh = SubResource("PlaneMesh_ground")
+surface_material_override/0 = SubResource("Material_snow")
+
+[node name="Gate" parent="." unique_id=1786466164 instance=ExtResource("2_gate")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -6)
+
+[node name="PillarL" parent="." unique_id=119890835 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.975, 0, -6)
+
+[node name="PillarR" parent="." unique_id=2070407730 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.975, 0, -6)
+
+[node name="FenceL1" parent="." unique_id=1930343854 instance=ExtResource("3_fence")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -4.983, 0, -6)
+
+[node name="FenceR1" parent="." unique_id=714289822 instance=ExtResource("3_fence")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 4.982686, 0, -6)
+
+[node name="PillarL2" parent="." unique_id=1273811860 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -7.02, 0, -6)
+
+[node name="PillarR2" parent="." unique_id=364260187 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 7.02, 0, -6)
+
+[node name="FenceL2" parent="." unique_id=1493316385 instance=ExtResource("3_fence")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -9.045, 0, -6)
+
+[node name="FenceR2" parent="." unique_id=1081684867 instance=ExtResource("3_fence")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 9.044991, 0, -6)
+
+[node name="PillarL3" parent="." unique_id=814950237 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -11.065, 0, -6)
+
+[node name="PillarR3" parent="." unique_id=931310442 instance=ExtResource("4_pillar")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11.065, 0, -6)
+
+[node name="CarpetBorder" type="MeshInstance3D" parent="." unique_id=499997328]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -0.41)
+mesh = SubResource("BoxMesh_carpet_border")
+surface_material_override/0 = SubResource("Material_carpet_border")
+
+[node name="Carpet" type="MeshInstance3D" parent="CarpetBorder" unique_id=253156554]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.014999999, 0.0014599562)
+mesh = SubResource("BoxMesh_carpet")
+surface_material_override/0 = SubResource("Material_carpet")
+
+[node name="GoldenLine2" type="MeshInstance3D" parent="CarpetBorder/Carpet" unique_id=364894273]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.311, -0.01, 0)
+mesh = SubResource("BoxMesh_w6pw3")
+surface_material_override/0 = SubResource("StandardMaterial3D_xnu25")
+
+[node name="GoldenLine1" type="MeshInstance3D" parent="CarpetBorder/Carpet" unique_id=206017233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.311, -0.01, 0)
+mesh = SubResource("BoxMesh_pgu5q")
+surface_material_override/0 = SubResource("StandardMaterial3D_qthon")
+
+[node name="Table" parent="." unique_id=1410971957 instance=ExtResource("5_table")]
+transform = Transform3D(0.7982425, 0, -0.40476394, 0, 0.895, 0, 0.40476394, 0, 0.7982425, -4.9959397, 0.0129470825, -1.9489565)
+
+[node name="Gramophone" parent="." unique_id=101995335 instance=ExtResource("6_gramophone")]
+transform = Transform3D(0.8304824, 0, -0.33365232, 0, 0.895, 0, 0.33365232, 0, 0.8304824, -5.0835595, 0.8354807, -1.913707)
+
+[node name="OutsidePineBigL" parent="." unique_id=2000151865 instance=ExtResource("8_pinebig")]
+transform = Transform3D(0.998609, 0, -0.324468, 0, 1.05, 0, 0.324468, 0, 0.998609, -6, 0, -9)
+
+[node name="OutsidePineBigR" parent="." unique_id=1396756215 instance=ExtResource("8_pinebig")]
+transform = Transform3D(0.913545, 0, 0.406737, 0, 1, 0, -0.406737, 0, 0.913545, 6.2, 0, -9.7)
+
+[node name="OutsidePineNormalL" parent="." unique_id=1683402459 instance=ExtResource("9_pinenormal")]
+transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, -3.8, 0, -10.3)
+
+[node name="OutsidePineNormalR" parent="." unique_id=2107508493 instance=ExtResource("9_pinenormal")]
+transform = Transform3D(0.882948, 0, -0.469472, 0, 1, 0, 0.469472, 0, 0.882948, 3.9144485, 0, -12.470299)
+
+[node name="OutsidePineSmallL" parent="." unique_id=1000930983 instance=ExtResource("10_pinesmall")]
+transform = Transform3D(0.996939, 0, -0.46488, 0, 1.1, 0, 0.46488, 0, 0.996939, -8.4, 0, -8)
+
+[node name="OutsidePineSmallR" parent="." unique_id=726808804 instance=ExtResource("10_pinesmall")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 8.1, 0, -8.6)
+
+[node name="OutsideFarPineL" parent="." unique_id=1308911196 instance=ExtResource("8_pinebig")]
+transform = Transform3D(0.842649, 0, -0.707066, 0, 1.1, 0, 0.707066, 0, 0.842649, -10.5, 0, -13)
+
+[node name="OutsideFarPineR" parent="." unique_id=765086530 instance=ExtResource("8_pinebig")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 10.2, 0, -13.5)
+
+[node name="OutsideFarPineCenterL" parent="." unique_id=1808278273 instance=ExtResource("9_pinenormal")]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, -5.19099, 0, -14.797922)
+
+[node name="OutsideFarPineCenterR" parent="." unique_id=1089261496 instance=ExtResource("9_pinenormal")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, 5.940851, 9.536743e-07, -16.420599)
+
+[node name="OutsideDeadTreeL" parent="." unique_id=1825802505 instance=ExtResource("11_deadtree")]
+transform = Transform3D(0.927184, 0, -0.374607, 0, 1, 0, 0.374607, 0, 0.927184, -4.6, 0, -7.8)
+
+[node name="OutsideDeadTreeR" parent="." unique_id=751239028 instance=ExtResource("11_deadtree")]
+transform = Transform3D(0.961262, 0, 0.275637, 0, 1, 0, -0.275637, 0, 0.961262, 4.8, 0, -8.4)
+
+[node name="OutsideIceTreeL" parent="." unique_id=2116702741 instance=ExtResource("12_icetree")]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, -7.2, 0, -11.6)
+
+[node name="OutsideIceTreeR" parent="." unique_id=1394595508 instance=ExtResource("12_icetree")]
+transform = Transform3D(0.819152, 0, 0.573576, 0, 1, 0, -0.573576, 0, 0.819152, 7.220229, 0, -12.828658)
+
+[node name="OutsideIceTreeCenter" parent="." unique_id=223522529 instance=ExtResource("12_icetree")]
+transform = Transform3D(0.940755, 0, -0.132214, 0, 0.95, 0, 0.132214, 0, 0.940755, -2.3017592, 9.536743e-07, -19.297394)
+
+[node name="OutsideIceClusterL" parent="." unique_id=790650330 instance=ExtResource("13_icecluster")]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, -3.1, 0, -7.2)
+
+[node name="OutsideIceClusterR" parent="." unique_id=1577244139 instance=ExtResource("13_icecluster")]
+transform = Transform3D(0.996195, 0, 0.087156, 0, 1, 0, -0.087156, 0, 0.996195, 3.4, 0, -7.6)
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=868809595]
+transform = Transform3D(0.9721328, 0.06971629, -0.22382513, 1.3503911e-08, 0.9547578, 0.29738483, 0.23443128, -0.28909752, 0.92815137, -4.610699, 2.7726572, 2.4063551)
+fov = 45.0
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=499720877]
+layer = 20
+
+[node name="BackButton" parent="UI" unique_id=1542698196 instance=ExtResource("7_button")]
+offset_left = 1590.0
+offset_top = 960.0
+offset_right = 1830.0
+offset_bottom = 1024.0
+text = "返回"

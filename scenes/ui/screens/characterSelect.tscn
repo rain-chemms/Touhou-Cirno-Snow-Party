@@ -23,6 +23,14 @@ ambient_light_source = 2
 ambient_light_color = Color(0.752941, 0.807843, 0.898039, 1)
 ambient_light_energy = 0.85
 tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.08
+glow_hdr_threshold = 1.0
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.6
+ssao_power = 1.5
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
 size = Vector2(60, 60)

@@ -8,6 +8,8 @@
 
 config_version=5
 
+"ï»¿config_version"=5
+
 [application]
 
 config/name="Touhou Cirno Snowball Fight"
@@ -51,5 +53,4 @@ locale/translations=PackedStringArray("res://data/localization/strings.en.transl
 [rendering]
 
 rendering_device/driver.windows="d3d12"
-renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2

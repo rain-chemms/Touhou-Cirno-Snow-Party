@@ -66,6 +66,7 @@ namespace CirnoSnowParty.UI
             StartDrift();
             SetupNamePlate();
             SetupJoinRoomUi();
+            SetupMusicRoomButton();
             SetupNetworkTestHooks();
 
             // 初始状态必须显式解锁，避免残留的 Disabled/MouseFilter 让整个界面点不动
@@ -151,6 +152,15 @@ namespace CirnoSnowParty.UI
 
         // ---------------------------------------------------------------- 交互入口
 
+        /// <summary>若个人名片板仍展开，则播放收起动画。</summary>
+        private void CloseNameBoardIfOpen()
+        {
+            if (_nameBoardOpen && _nameBoard != null)
+            {
+                ToggleNameBoard();
+            }
+        }
+
         public override void _ExitTree()
         {
             var network = CirnoSnowParty.Core.NetworkManager.Instance;
@@ -169,6 +179,49 @@ namespace CirnoSnowParty.UI
                 network.RoomsChanged -= RefreshRoomList;
                 _joinPanelHooked = false;
             }
+        }
+
+        /// <summary>主菜单按钮区增加「音乐室」入口。</summary>
+        private void SetupMusicRoomButton()
+        {
+            var menu = GetNodeOrNull<VBoxContainer>("MenuLayer/Menu");
+            if (menu == null || menu.GetNodeOrNull<Button>("MusicRoomButton") != null)
+            {
+                return;
+            }
+
+            var scene = GD.Load<PackedScene>("res://scenes/ui/common/uiButton.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var button = scene.Instantiate<Button>();
+            button.Name = "MusicRoomButton";
+            button.Text = "音乐室";
+            button.CustomMinimumSize = new Vector2(260f, 64f);
+            button.Pressed += () =>
+            {
+                var transition = CirnoSnowParty.Core.SceneTransition.Instance;
+                if (transition != null)
+                {
+                    transition.Play("res://scenes/musicRoom/musicRoom.tscn", cameraMove: false);
+                }
+                else
+                {
+                    GetTree().ChangeSceneToFile("res://scenes/musicRoom/musicRoom.tscn");
+                }
+            };
+
+            menu.AddChild(button);
+
+            var quit = menu.GetNodeOrNull<Button>("QuitButton");
+            if (quit != null)
+            {
+                menu.MoveChild(button, quit.GetIndex());
+            }
+
+            HookMenuButton(button);
         }
 
         // ---------------------------------------------------------------- 联机：加入房间
@@ -378,6 +431,7 @@ namespace CirnoSnowParty.UI
             CirnoSnowParty.Core.NetworkManager.Instance?.StopDiscovery();
 
             _roomFilterPopup?.Hide();
+            CloseNameBoardIfOpen();
 
             var panel = _joinDialog;
             panel.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -746,7 +800,8 @@ namespace CirnoSnowParty.UI
 
             foreach (var (id, titleText) in RoomFilters)
             {
-                if (id == "all")
+                // 训练室是单机玩法，不参与局域网房间筛选
+                if (id == "all" || id == "training")
                 {
                     continue;
                 }
@@ -1809,6 +1864,8 @@ namespace CirnoSnowParty.UI
 
             _modeAnimating = true;
 
+            CloseNameBoardIfOpen();
+
             // 加入房间按钮跟着卡片一起向下收起
             AnimateJoinButton(false);
 
@@ -2188,6 +2245,8 @@ namespace CirnoSnowParty.UI
 
             _screen = target;
             _phase = Phase.Transitioning;
+
+            CloseNameBoardIfOpen();
             SetInteractive(false);
             CrossFade(target, 0.45f);
             SlideDrawer(target);

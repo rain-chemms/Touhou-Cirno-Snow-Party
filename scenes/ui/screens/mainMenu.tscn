@@ -115,9 +115,9 @@ text = "TOUHOU  ·  CIRNO SNOWBALL FIGHT"
 [node name="Menu" type="VBoxContainer" parent="MenuLayer" unique_id=522930590]
 layout_mode = 0
 offset_left = 1540.0
-offset_top = 720.0
+offset_top = 600.0
 offset_right = 1800.0
-offset_bottom = 960.0
+offset_bottom = 840.0
 theme_override_constants/separation = 18
 
 [node name="StartButton" parent="MenuLayer/Menu" unique_id=1009902834 instance=ExtResource("b1")]

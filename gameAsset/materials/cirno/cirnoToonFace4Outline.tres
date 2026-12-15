@@ -10,5 +10,5 @@ shader = ExtResource("1_67aog")
 shader_parameter/albedo_texture = ExtResource("2_qo1li")
 shader_parameter/alpha_cutoff = 0.1
 shader_parameter/outline_color = Color(0.4, 0.37, 0.44, 1)
-shader_parameter/outline_pixels = 1.5
-shader_parameter/max_pixels = 3.0
+shader_parameter/outline_pixels = 0.9
+shader_parameter/max_pixels = 2.0
