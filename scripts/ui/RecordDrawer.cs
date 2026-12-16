@@ -39,9 +39,10 @@ namespace CirnoSnowParty.UI
             ["Spring Lane ~ Colorful Path"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK1_TITLE", DescKey = "UI_MUSIC_TRACK1_DESC", PaletteName = "red", Order = 0 },
             ["Tomboyish Girl in Love"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK2_TITLE", DescKey = "UI_MUSIC_TRACK2_DESC", PaletteName = "blue", Order = 1 },
             ["ReverseIdeology"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK3_TITLE", DescKey = "UI_MUSIC_TRACK3_DESC", PaletteName = "violet", Order = 2 },
+            ["Heian Alien"] = new TrackMeta { TitleKey = "UI_MUSIC_TRACK4_TITLE", DescKey = "UI_MUSIC_TRACK4_DESC", PaletteName = "teal", Order = 3 },
         };
 
-        private static readonly string[] UnknownPalettes = { "teal", "emerald", "amber", "rose", "silver", "gold", "ivory" };
+        private static readonly string[] UnknownPalettes = { "emerald", "amber", "rose", "silver", "gold", "ivory" };
 
         private static readonly System.Collections.Generic.Dictionary<string, PaletteInfo> Palettes = BuildPalettes();
 
@@ -1032,10 +1033,6 @@ namespace CirnoSnowParty.UI
                 _timeTotal.Text = FormatTime(length);
             }
 
-            if (_vinylPivot != null && _audio.Playing && !_audio.StreamPaused)
-            {
-                _vinylPivot.RotateZ((float)(-delta * 0.9f));
-            }
         }
 
         private static string FormatTime(double seconds)
