@@ -15,6 +15,7 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float ProbeRadius { get; set; } = 0.28f;   // 扫掠球半径（防高速穿透）
 
         public Vector3 Direction { get; set; } = Vector3.Forward;
+        public PlayerController Shooter { get; set; }
 
         private float _speed;
         private float _travelled;
@@ -44,14 +45,19 @@ namespace CirnoSnowParty.Gameplay
             var to = from + motion;
 
             // ① 射线：细长目标/薄墙
+            // 翻滚中的角色：导弹本体穿过，不触发直击/提前爆炸；之后的爆炸冲击波范围伤害仍会命中
+            var rollingExclude = BuildRollingExclude();
+
             var ray = PhysicsRayQueryParameters3D.Create(from, to);
             ray.CollideWithAreas = true;
             ray.CollideWithBodies = true;
+            ray.Exclude = rollingExclude;
             var rayHit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (rayHit.Count > 0)
             {
                 GlobalPosition = rayHit["position"].AsVector3();
-                Explode(FindDummy(rayHit["collider"].As<GodotObject>() as Node));
+                var rayNode = rayHit["collider"].As<GodotObject>() as Node;
+                Explode(FindDummy(rayNode), FindPlayerTarget(rayNode));
                 return;
             }
 
@@ -63,12 +69,14 @@ namespace CirnoSnowParty.Gameplay
                 Motion = motion,
                 CollideWithAreas = true,
                 CollideWithBodies = true,
+                Exclude = rollingExclude,
             };
             var rest = GetWorld3D().DirectSpaceState.GetRestInfo(sweep);
             if (rest.Count > 0)
             {
                 GlobalPosition = rest["point"].AsVector3();
-                Explode(FindDummy(rest["collider"].As<GodotObject>() as Node));
+                // GetRestInfo 的字典不保证包含 collider 字段；这里直接按范围结算
+                Explode(null, null);
                 return;
             }
 
@@ -85,6 +93,13 @@ namespace CirnoSnowParty.Gameplay
                     Explode(dummy);
                     return;
                 }
+
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead &&
+                    pc.GlobalPosition.DistanceTo(GlobalPosition) <= ExplosionRadius * 0.6f)
+                {
+                    Explode(null, pc);
+                    return;
+                }
             }
 
             if (GlobalPosition.Y <= 0.2f)
@@ -97,6 +112,33 @@ namespace CirnoSnowParty.Gameplay
             {
                 Explode(null);
             }
+        }
+
+        /// <summary>收集翻滚无敌角色的刚体与受击盒 RID，让导弹本体直接穿过。</summary>
+        private Godot.Collections.Array<Rid> BuildRollingExclude()
+        {
+            var exclude = new Godot.Collections.Array<Rid>();
+            foreach (var group in new[] { "player", "trainingDummy" })
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is not PlayerController pc || !pc.IsInvulnerable)
+                    {
+                        continue;
+                    }
+
+                    exclude.Add(pc.GetRid());
+                    foreach (var child in pc.GetChildren())
+                    {
+                        if (child is Hitbox hitbox)
+                        {
+                            exclude.Add(hitbox.GetRid());
+                        }
+                    }
+                }
+            }
+
+            return exclude;
         }
 
         private static TrainingDummy FindDummy(Node node)
@@ -114,7 +156,22 @@ namespace CirnoSnowParty.Gameplay
             return null;
         }
 
-        private void Explode(TrainingDummy directHit)
+        private PlayerController FindPlayerTarget(Node node)
+        {
+            while (node != null)
+            {
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable)
+                {
+                    return pc;
+                }
+
+                node = node.GetParent();
+            }
+
+            return null;
+        }
+
+        private void Explode(TrainingDummy directHit, PlayerController directPlayer = null)
         {
             if (_exploded)
             {
@@ -123,10 +180,21 @@ namespace CirnoSnowParty.Gameplay
 
             _exploded = true;
 
+            // 翻滚中的目标不会被导弹本体直击，但仍在爆炸半径内时由后面的冲击波逻辑结算
+            if (directPlayer != null && directPlayer.IsInvulnerable)
+            {
+                directPlayer = null;
+            }
+
             // 直接命中的目标必定吃满伤害（避免贴脸时被半径判定漏掉）
             if (directHit != null && !directHit.IsDead)
             {
                 directHit.TakeDamage(Damage);
+            }
+
+            if (directPlayer != null && !directPlayer.IsDead)
+            {
+                directPlayer.TakeDamage(Damage, GlobalPosition, 9f, true, 2.6f);
             }
 
             foreach (var node in GetTree().GetNodesInGroup("trainingDummy"))
@@ -139,6 +207,32 @@ namespace CirnoSnowParty.Gameplay
                     {
                         dummy.TakeDamage(Damage);
                     }
+                }
+                else if (node is PlayerController pc && pc != Shooter && !pc.IsDead && pc != directPlayer)
+                {
+                    var center = pc.GlobalPosition + new Vector3(0f, 0.75f, 0f);
+                    var distance = center.DistanceTo(GlobalPosition);
+                    if (distance <= ExplosionRadius)
+                    {
+                        var force = Mathf.Lerp(10f, 4f, Mathf.Clamp(distance / Mathf.Max(ExplosionRadius, 0.01f), 0f, 1f));
+                        pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
+                    }
+                }
+            }
+
+            foreach (var node in GetTree().GetNodesInGroup("player"))
+            {
+                if (node is not PlayerController pc || pc == Shooter || pc.IsDead || pc == directPlayer)
+                {
+                    continue;
+                }
+
+                var center = pc.GlobalPosition + new Vector3(0f, 0.75f, 0f);
+                var distance = center.DistanceTo(GlobalPosition);
+                if (distance <= ExplosionRadius)
+                {
+                    var force = Mathf.Lerp(10f, 4f, Mathf.Clamp(distance / Mathf.Max(ExplosionRadius, 0.01f), 0f, 1f));
+                    pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
                 }
             }
 

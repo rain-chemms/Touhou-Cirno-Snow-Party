@@ -32,6 +32,7 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float UltimateWidthScale { get; set; } = 2.5f;
 
         public float Charge { get; private set; }
+        public float BeamWidth => _beamCurrentWidth;
 
         /// <summary>潜行开火时扫射速度提升。</summary>
         public bool SneakFiring { get; set; }
@@ -103,6 +104,12 @@ namespace CirnoSnowParty.Gameplay
         private AudioStreamPlayer3D _masterSparkSfx;
         private AudioStreamPlayer3D _overloadSfx;
         private readonly System.Collections.Generic.List<AudioStreamPlayer3D> _hitSfxPool = new();
+        private readonly System.Collections.Generic.Dictionary<PlayerController, float> _playerDamageAccum = new();
+        private readonly System.Collections.Generic.Dictionary<PlayerController, float> _ultimatePlayerDamageAccum = new();
+        private readonly System.Collections.Generic.Dictionary<AudioStreamPlayer3D, Tween> _sfxFades = new();
+        private float _playerDamageFlushTimer;
+        private const float PlayerDamageInterval = 0.18f;
+        private const float UltimateKnockbackForce = 2f;
         private int _hitSfxIndex;
         private RayState _prevState;
         private StandardMaterial3D _overloadOverlay;
@@ -163,26 +170,67 @@ namespace CirnoSnowParty.Gameplay
             return player;
         }
 
+        /// <summary>播放音效同时重置音量并取消残余淡出。</summary>
+        private void PlaySfx(AudioStreamPlayer3D player, float baseVolumeDb)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            if (_sfxFades.TryGetValue(player, out var fade))
+            {
+                fade?.Kill();
+                _sfxFades.Remove(player);
+            }
+
+            player.VolumeDb = baseVolumeDb;
+            player.Play();
+        }
+
+        /// <summary>快速降低音量后停止（而不是直接 Stop），用于打断极光/光束音效。</summary>
+        private void FadeOutSfx(AudioStreamPlayer3D player, float duration)
+        {
+            if (player == null || !player.Playing || _sfxFades.ContainsKey(player))
+            {
+                return;
+            }
+
+            var tween = CreateTween();
+            tween.TweenProperty(player, "volume_db", -60f, duration)
+                .SetTrans(Tween.TransitionType.Quad)
+                .SetEase(Tween.EaseType.In);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                _sfxFades.Remove(player);
+                if (IsInstanceValid(player))
+                {
+                    player.Stop();
+                }
+            }));
+            _sfxFades[player] = tween;
+        }
+
         private void UpdateSfx()
         {
             if (State != _prevState)
             {
                 if (State == RayState.Startup)
                 {
-                    _chargeSfx?.Play();
+                    PlaySfx(_chargeSfx, 3f);
                 }
                 else if (State == RayState.Ultimate)
                 {
-                    _masterSparkSfx?.Play();
+                    PlaySfx(_masterSparkSfx, 6f);
                 }
                 else if (State == RayState.Cooldown)
                 {
-                    _overloadSfx?.Play();   // 每次过载只播一次
+                    PlaySfx(_overloadSfx, 4f);   // 每次过载只播一次
                 }
 
                 if (_prevState == RayState.Firing && State != RayState.Firing)
                 {
-                    _beamSfx?.Stop();
+                    FadeOutSfx(_beamSfx, 0.12f);
                 }
 
                 _prevState = State;
@@ -192,12 +240,12 @@ namespace CirnoSnowParty.Gameplay
             {
                 if (_beamSfx != null && !_beamSfx.Playing)
                 {
-                    _beamSfx.Play();
+                    PlaySfx(_beamSfx, 4f);
                 }
             }
-            else if (_beamSfx != null && _beamSfx.Playing)
+            else
             {
-                _beamSfx.Stop();
+                FadeOutSfx(_beamSfx, 0.15f);
             }
         }
 
@@ -503,18 +551,41 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
-        /// <summary>打断当前发射（翻滚等动作调用）。</summary>
+        /// <summary>
+        /// 打断当前发射（翻滚、被击飞等动作调用）。
+        /// 若处于蓄力后的极光发射过程（UltimateAim/Ultimate），被打断时浮游炮直接进入冷却。
+        /// </summary>
         public void CancelFire()
         {
             _fireHeld = false;
 
-            if (State is RayState.Startup or RayState.Firing or RayState.UltimateAim)
+            if (State is RayState.UltimateAim or RayState.Ultimate)
+            {
+                // 极光发射被击飞打断：直接冷却，立即停止后续判定与伤害结算
+                State = RayState.Cooldown;
+                _stateTimer = 0f;
+                _lockedHitbox = null;
+                _lockGraceTimer = 0f;
+                _playerDamageAccum.Clear();
+                _ultimatePlayerDamageAccum.Clear();
+                // 不立即隐藏，交给 UpdateBeam 播放收束动画
+                ShowChargeFocus(false);
+                // 极光音效快速淡出后停止，避免直接切断
+                FadeOutSfx(_masterSparkSfx, 0.18f);
+                FadeOutSfx(_beamSfx, 0.12f);
+                FadeOutSfx(_chargeSfx, 0.12f);
+                return;
+            }
+
+            if (State is RayState.Startup or RayState.Firing)
             {
                 // 回到 Idle：下次开火必须重新走 0.45s 蓄能
                 State = RayState.Idle;
                 _stateTimer = 0f;
                 // 不立即隐藏，交给 UpdateBeam 播放收束动画
                 ShowChargeFocus(false);
+                FadeOutSfx(_beamSfx, 0.12f);
+                FadeOutSfx(_chargeSfx, 0.12f);
             }
         }
 
@@ -610,6 +681,7 @@ namespace CirnoSnowParty.Gameplay
             UpdateOverloadFlash(dt);
             UpdateImpactLife(dt);
             UpdateSfx();
+            FlushPlayerDamage(dt);
         }
 
         /// <summary>浮游炮：平时绕角色漂浮，瞄准/开火时回到手边瞄准位。</summary>
@@ -925,6 +997,12 @@ namespace CirnoSnowParty.Gameplay
             // 瞄准方向由 UpdateFloatPose 在开火时应用，平时保持漂浮自转
         }
 
+        private bool IsFrostRayTarget(GodotObject owner)
+        {
+            return owner != null && owner != GetParent()
+                && (owner is TrainingDummy || owner is PlayerController);
+        }
+
         /// <summary>用鼠标视线直接打受击盒来找锁定目标（比在落点上打竖线可靠）。</summary>
         private Hitbox FindLockTarget(Vector3 aimPoint)
         {
@@ -940,8 +1018,7 @@ namespace CirnoSnowParty.Gameplay
                 rayQuery.CollideWithAreas = true;
                 var rayHit = GetWorld3D().DirectSpaceState.IntersectRay(rayQuery);
                 if (rayHit.Count > 0 && rayHit["collider"].As<GodotObject>() is Hitbox hitBox
-                    && hitBox.Owner3D is TrainingDummy
-                    && hitBox.Owner3D != GetParent())   // 不要锁到自己
+                    && IsFrostRayTarget(hitBox.Owner3D))   // 不要锁到自己
                 {
                     return hitBox;   // 鼠标指头就锁头，指身体就锁身体
                 }
@@ -964,8 +1041,7 @@ namespace CirnoSnowParty.Gameplay
             foreach (var overlap in GetWorld3D().DirectSpaceState.IntersectShape(assistQuery, 8))
             {
                 if (overlap["collider"].As<GodotObject>() is Hitbox assistBox
-                    && assistBox.Owner3D is TrainingDummy
-                    && assistBox.Owner3D != GetParent())
+                    && IsFrostRayTarget(assistBox.Owner3D))
                 {
                     return assistBox;
                 }
@@ -984,8 +1060,7 @@ namespace CirnoSnowParty.Gameplay
             foreach (var overlap in overlaps)
             {
                 if (overlap["collider"].As<GodotObject>() is Hitbox box
-                    && box.Owner3D is TrainingDummy
-                    && box.Owner3D != GetParent())
+                    && IsFrostRayTarget(box.Owner3D))
                 {
                     return box;
                 }
@@ -1080,10 +1155,7 @@ namespace CirnoSnowParty.Gameplay
                 {
                     var query = PhysicsRayQueryParameters3D.Create(from, to);
                     query.CollideWithAreas = true;
-                    if (GetParent() is CollisionObject3D body)
-                    {
-                        query.Exclude = new Godot.Collections.Array<Rid> { body.GetRid() };
-                    }
+                    query.Exclude = BuildLaserExclude();
 
                     var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (hit.Count > 0)
@@ -1099,9 +1171,17 @@ namespace CirnoSnowParty.Gameplay
                             PlayHitSfx(hitPoint);
                         }
 
-                        if (hit["collider"].As<GodotObject>() is Hitbox box && box.Owner3D is TrainingDummy dummy)
+                        if (hit["collider"].As<GodotObject>() is Hitbox box && box.Owner3D != GetParent())
                         {
-                            dummy.TakeDamage(DamagePerSecond * box.DamageMultiplier * dt);
+                            var damage = DamagePerSecond * box.DamageMultiplier * dt;
+                            if (box.Owner3D is TrainingDummy dummy)
+                            {
+                                dummy.TakeDamage(damage);
+                            }
+                            else if (box.Owner3D is PlayerController pc && !pc.IsInvulnerable)
+                            {
+                                AccumulatePlayerDamage(pc, damage, ultimate: false);
+                            }
                         }
                     }
                 }
@@ -1183,6 +1263,94 @@ namespace CirnoSnowParty.Gameplay
         // ---------------------------------------------------------------- 视觉辅助
 
         /// <summary>极光贯穿：用盒体沿光柱扫描，命中路径上所有敌人的受击盒。</summary>
+        /// <summary>普通激光射线需要忽略的目标：自身，以及翻滚/倒地起身无敌或已死亡的角色。</summary>
+        private Godot.Collections.Array<Rid> BuildLaserExclude()
+        {
+            var exclude = new Godot.Collections.Array<Rid>();
+            if (GetParent() is CollisionObject3D body)
+            {
+                exclude.Add(body.GetRid());
+            }
+
+            foreach (var group in new[] { "player", "trainingDummy" })
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is not PlayerController pc || (!pc.IsInvulnerable && !pc.IsDead))
+                    {
+                        continue;
+                    }
+
+                    exclude.Add(pc.GetRid());
+                    foreach (var child in pc.GetChildren())
+                    {
+                        if (child is Hitbox hitbox)
+                        {
+                            exclude.Add(hitbox.GetRid());
+                        }
+                    }
+                }
+            }
+
+            return exclude;
+        }
+
+        private void AccumulatePlayerDamage(PlayerController target, float damage, bool ultimate)
+        {
+            if (target == null || !IsInstanceValid(target) || target.IsDead || target.IsInvulnerable)
+            {
+                return;
+            }
+
+            var accum = ultimate ? _ultimatePlayerDamageAccum : _playerDamageAccum;
+            accum.TryGetValue(target, out var current);
+            accum[target] = current + damage;
+        }
+
+        private void FlushPlayerDamage(float dt)
+        {
+            _playerDamageFlushTimer -= dt;
+            if (_playerDamageFlushTimer > 0f)
+            {
+                return;
+            }
+
+            _playerDamageFlushTimer = PlayerDamageInterval;
+
+            foreach (var pair in _playerDamageAccum)
+            {
+                var target = pair.Key;
+                if (pair.Value <= 0f || target == null || !IsInstanceValid(target) || target.IsDead)
+                {
+                    continue;
+                }
+
+                // 普通冰冻射线：触发普通受击动画
+                target.TakeDamage(pair.Value, GlobalPosition, 0f, false);
+            }
+
+            _playerDamageAccum.Clear();
+
+            foreach (var pair in _ultimatePlayerDamageAccum)
+            {
+                var target = pair.Key;
+                if (pair.Value <= 0f || target == null || !IsInstanceValid(target) || target.IsDead)
+                {
+                    continue;
+                }
+
+                // 极光（蓄力攻击）：较小的击飞，按 TakeDamage 的击飞叠加规则继续累积；
+                // 命中后使目标浮空定身，避免落地保护中断持续伤害/击飞
+                target.TakeDamage(pair.Value, GlobalPosition, UltimateKnockbackForce, true, 2.6f);
+                if (!target.IsDead)
+                {
+                    target.ApplyFrostSuspension(0.35f, 0.85f);
+                }
+            }
+
+            _ultimatePlayerDamageAccum.Clear();
+        }
+
         private bool ApplyPiercingDamage(Vector3 from, Vector3 dir, float dt)
         {
             var length = MaxRange;
@@ -1205,23 +1373,40 @@ namespace CirnoSnowParty.Gameplay
             _impactTimer -= dt;
 
             var damaged = new System.Collections.Generic.HashSet<TrainingDummy>();
+            var damagedPlayers = new System.Collections.Generic.HashSet<PlayerController>();
             Vector3? firstHitPoint = null;
 
             foreach (var overlap in hits)
             {
-                if (overlap["collider"].As<GodotObject>() is not Hitbox box
-                    || box.Owner3D is not TrainingDummy dummy
-                    || box.Owner3D == GetParent())
+                if (overlap["collider"].As<GodotObject>() is not Hitbox box || box.Owner3D == GetParent())
                 {
                     continue;
                 }
 
-                if (!damaged.Add(dummy))
+                if (box.Owner3D is TrainingDummy dummy)
                 {
-                    continue;   // 同一目标多个受击盒只结算一次
-                }
+                    if (!damaged.Add(dummy))
+                    {
+                        continue;   // 同一目标多个受击盒只结算一次
+                    }
 
-                dummy.TakeDamage(UltimateDamagePerSecond * box.DamageMultiplier * dt);
+                    dummy.TakeDamage(UltimateDamagePerSecond * box.DamageMultiplier * dt);
+                }
+                else if (box.Owner3D is PlayerController pc)
+                {
+                    // 翻滚 / 倒地起身无敌期间，激光直接从角色身上穿过
+                    if (pc.IsInvulnerable || !damagedPlayers.Add(pc))
+                    {
+                        continue;
+                    }
+
+                    // 极光为蓄力攻击：蓄力伤害使用小击飞，与其它击飞来源可叠加
+                    AccumulatePlayerDamage(pc, UltimateDamagePerSecond * box.DamageMultiplier * dt, ultimate: true);
+                }
+                else
+                {
+                    continue;
+                }
 
                 firstHitPoint ??= HitboxCenter(box);
             }
@@ -1233,7 +1418,7 @@ namespace CirnoSnowParty.Gameplay
                 PlayHitSfx(firstHitPoint.Value);
             }
 
-            return damaged.Count > 0;
+            return damaged.Count > 0 || damagedPlayers.Count > 0;
         }
 
         /// <summary>命中点：晶体爆发 + 环形冲击 + 霜冻贴花。</summary>

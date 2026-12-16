@@ -1,8 +1,15 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/PauseMenu.cs" id="pm"]
+[ext_resource type="Script" path="res://scripts/ui/PauseBotRail.cs" id="botrail"]
 [ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="th"]
 [ext_resource type="Texture2D" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_normal.png" id="danger_normal"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_hover.png" id="danger_hover"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_pressed.png" id="danger_pressed"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_disabled.png" id="danger_disabled"]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/common/uiButton.tscn" id="uiButton"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_curve"]
 texture = ExtResource("curveTex")
@@ -17,6 +24,50 @@ content_margin_bottom = 30.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dim"]
 bg_color = Color(0.03, 0.1, 0.18, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_danger_normal"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture = ExtResource("danger_normal")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_danger_hover"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture = ExtResource("danger_hover")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_danger_pressed"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture = ExtResource("danger_pressed")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_danger_disabled"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture = ExtResource("danger_disabled")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
 
 [node name="pauseMenu" type="CanvasLayer"]
 layer = 20
@@ -73,7 +124,103 @@ text = "继续"
 [node name="MainMenuButton" type="Button" parent="Root/Panel/Content/Options"]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+theme_override_styles/disabled = SubResource("StyleBoxTexture_danger_disabled")
+theme_override_styles/hover = SubResource("StyleBoxTexture_danger_hover")
+theme_override_styles/normal = SubResource("StyleBoxTexture_danger_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_danger_pressed")
 text = "返回主菜单"
+
+[node name="BotReserve" type="Control" parent="Root/Panel/Content"]
+visible = false
+custom_minimum_size = Vector2(0, 560)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BotRail" type="Control" parent="Root/Panel"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("botrail")
+
+[node name="BotTitle" type="Label" parent="Root/Panel/BotRail"]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 470.0
+offset_right = 456.0
+offset_bottom = 504.0
+theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
+theme_override_font_sizes/font_size = 24
+text = "人偶控制"
+
+[node name="AttackToggle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 522.0
+offset_right = 456.0
+offset_bottom = 576.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "人偶攻击：关"
+
+[node name="ChargeToggle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 592.0
+offset_right = 456.0
+offset_bottom = 646.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "人偶蓄力攻击：开"
+
+[node name="MoveToggle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 592.0
+offset_right = 456.0
+offset_bottom = 646.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "人偶移动跳跃：关"
+
+[node name="ResetButton" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 662.0
+offset_right = 456.0
+offset_bottom = 716.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "人偶归位"
+
+[node name="RangedCycle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 732.0
+offset_right = 456.0
+offset_bottom = 786.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "远程武器：雪球"
+
+[node name="MeleeCycle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 802.0
+offset_right = 456.0
+offset_bottom = 856.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "近战武器：雪剑"
+
+[node name="SpellCycle" parent="Root/Panel/BotRail" instance=ExtResource("uiButton")]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 872.0
+offset_right = 456.0
+offset_bottom = 926.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "符卡：冰晶爆发"
 
 [connection signal="pressed" from="Root/Panel/Content/Options/ContinueButton" to="." method="OnContinuePressed"]
 [connection signal="pressed" from="Root/Panel/Content/Options/MainMenuButton" to="." method="OnMainMenuPressed"]

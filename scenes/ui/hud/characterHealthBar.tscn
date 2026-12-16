@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/OverheadHealthBar.cs" id="1_script"]
+[ext_resource type="Shader" path="res://gameAsset/shaders/characterHealthBar.gdshader" id="2_shader"]
+[ext_resource type="FontFile" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="3_font"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bar"]
+shader = ExtResource("2_shader")
+shader_parameter/fill = 1.0
+shader_parameter/trail = 1.0
+shader_parameter/breath = 1.0
+shader_parameter/bar_size = Vector2(98, 26)
+shader_parameter/corner_radius = 12.0
+shader_parameter/outline_color = Color(0.09, 0.15, 0.22, 1)
+shader_parameter/panel_color = Color(0.93, 0.97, 1, 1)
+shader_parameter/fill_left = Color(0.62, 0.94, 0.78, 1)
+shader_parameter/fill_right = Color(0.32, 0.72, 0.95, 1)
+shader_parameter/low_fill_left = Color(1, 0.82, 0.48, 1)
+shader_parameter/low_fill_right = Color(1, 0.42, 0.38, 1)
+
+[node name="CharacterHealthBar" type="CanvasLayer"]
+layer = 5
+script = ExtResource("1_script")
+
+[node name="BarRoot" type="Control" parent="."]
+offset_right = 98.0
+offset_bottom = 26.0
+mouse_filter = 2
+
+[node name="BarVisual" type="ColorRect" parent="BarRoot"]
+material = SubResource("ShaderMaterial_bar")
+offset_right = 98.0
+offset_bottom = 26.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="HealthText" type="Label" parent="BarRoot"]
+offset_right = 98.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
+theme_override_colors/font_outline_color = Color(0.96, 0.98, 1, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 11
+theme_override_fonts/font = ExtResource("3_font")
+text = "100 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1

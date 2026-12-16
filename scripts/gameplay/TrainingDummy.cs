@@ -32,6 +32,20 @@ namespace CirnoSnowParty.Gameplay
             }
 
             _meshes = list.ToArray();
+            CreateHealthBar();
+        }
+
+        private void CreateHealthBar()
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/ui/hud/characterHealthBar.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var bar = scene.Instantiate<CanvasLayer>();
+            bar.Name = "HealthBar";
+            AddChild(bar);
         }
 
         public override void _Process(double delta)
@@ -82,6 +96,11 @@ namespace CirnoSnowParty.Gameplay
             }
 
             Health = Mathf.Max(0f, Health - amount);
+            if (amount > 0f)
+            {
+                DamageNumberFx.Spawn(this, amount, GlobalPosition + Vector3.Up * 1.05f);
+            }
+
             _hitCount++;
             _flashTimer = HitFlashTime;
             SetTint(new Color(1f, 0.75f, 0.75f));

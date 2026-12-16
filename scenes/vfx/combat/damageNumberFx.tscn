@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/DamageNumberFx.cs" id="1_script"]
+[ext_resource type="FontFile" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="2_font"]
+
+[node name="DamageNumberFx" type="Label3D"]
+billboard = 1
+no_depth_test = true
+shaded = false
+double_sided = true
+pixel_size = 0.005
+font = ExtResource("2_font")
+font_size = 64
+outline_size = 14
+modulate = Color(1, 0.88, 0.46, 1)
+outline_modulate = Color(0.07, 0.12, 0.2, 1)
+text = "0"
+script = ExtResource("1_script")

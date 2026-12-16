@@ -180,6 +180,27 @@ namespace CirnoSnowParty.Gameplay
             _waveMesh.GlobalTransform = new Transform3D(basis, groundPosition);
         }
 
+        /// <summary>设置扇形与剑气预显示的颜色（自己的绿色 / 队友的蓝色）。</summary>
+        public void SetPreviewColors(Color fill, Color edge)
+        {
+            foreach (var material in _materials)
+            {
+                if (material == null)
+                {
+                    continue;
+                }
+
+                material.SetShaderParameter("fill_color", fill);
+                material.SetShaderParameter("edge_color", edge);
+            }
+
+            if (_waveMaterial != null)
+            {
+                _waveMaterial.SetShaderParameter("fill_color", fill);
+                _waveMaterial.SetShaderParameter("edge_color", edge);
+            }
+        }
+
         public void SetVisible(bool visible)
         {
             Visible = visible;

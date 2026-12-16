@@ -38,10 +38,27 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float MaxStamina { get; set; } = 100f;
         [Export] public NodePath CameraPath { get; set; } = new NodePath("../Camera3D");
 
+        /// <summary>是否为可操控角色。训练人偶设为 false：外观/动画/碰撞/受击盒与玩家相同，但不读取输入、不控制相机。</summary>
+        [Export] public bool IsControllable { get; set; } = true;
+
+        /// <summary>是否为训练室里的木桩式琪露诺人偶（脚下圈固定为敌人红色）。</summary>
+        [Export] public bool IsTrainingDummy { get; set; } = false;
+
+        /// <summary>角色所在阵营：0 = 我方，1 = 敌方。用于远程角色脚下圈的红/蓝白判断。</summary>
+        [Export] public int TeamSide { get; set; } = 0;
+
         public float Health { get; private set; }
         public float Mana { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
-        public bool IsInvulnerable => _rollTimer > 0f;
+        /// <summary>倒地/起身保护期间：完全无敌，且子弹不会命中。</summary>
+        public bool IsKnockdownInvulnerable => !IsDead &&
+            (_stunPhase == 3 || (_stunPhase == 1 && IsOnFloor() && Velocity.Y <= 0.1f));
+
+        public bool IsInvulnerable => _rollTimer > 0f || IsKnockdownInvulnerable;
+        public bool IsDazed => _stunPhase == 2;
+        public bool IsHovering => _hovering;
+        public bool IsCharging => _charging;
+        public bool IsMeleeCharging => _meleeCharging;
         public float ItemCharges { get; private set; } = 3f;
 
         private const float ClipBlend = 0.28f;
@@ -104,6 +121,196 @@ namespace CirnoSnowParty.Gameplay
         private float _previewOffsetSmooth;
         private readonly System.Collections.Generic.Dictionary<string, string> _filteredClips = new();
         private Camera3D _camera;
+        private CharacterRing _characterRing;
+
+        private bool _botActive;
+        private Vector2 _botMoveInput;
+        private bool _botJumpHeld;
+        private bool _botJumpQueued;
+        private bool _botAttackHeld;
+        private bool _botMeleeHeld;
+        private Vector3 _botAimPoint;
+        private string _botRangedWeapon = string.Empty;
+        private string _botMeleeWeapon = string.Empty;
+        private string _botSpell = string.Empty;
+        private Vector3 _homePosition;
+        private float _homeYaw;
+
+        private float _hitLockTimer;
+        private int _stunPhase;          // 0 无 / 1 击飞 / 2 眩晕 / 3 起身
+        private float _stunPhaseTimer;
+        private float _stunTimer;
+        private bool _revivePending;
+        private float _frostSuspensionTimer;
+        private Vector3 _frostSuspensionPoint;
+        private bool _frostSuspensionActive;
+        private const float HitLockTime = 0.3f;
+        private const float KnockbackAnimTime = 1.6f;
+        private const float GetUpAnimTime = 0.6667f;
+
+        // 普通受击（轻击硬直）不封锁移动/跳跃/攻击输入，只保留动画硬直与减速
+        private bool IsControlLocked => _stunPhase > 0;
+        private bool IsLightHitStun => _hitLockTimer > 0f && _stunPhase == 0;
+        private const float LightHitMoveSpeedScale = 0.35f;
+        private const float LightHitJumpHeightScale = 0.7f;
+        public bool IsDead => Health <= 0f;
+
+        /// <summary>人偶 Bot 是否可以下达输入（未死亡、未处于受击硬直/眩晕）。</summary>
+        public bool CanUseBotInput => _botActive && !IsControlLocked && !IsDead;
+
+        /// <summary>启用/关闭虚拟输入。Bot 与玩家共用同一套移动、蓄力、射击、近战与取消链逻辑。</summary>
+        public void SetBotControl(bool enabled)
+        {
+            _botActive = enabled;
+            if (!enabled)
+            {
+                _botMoveInput = Vector2.Zero;
+                _botJumpHeld = false;
+                _botJumpQueued = false;
+                _botAttackHeld = false;
+                _botMeleeHeld = false;
+            }
+        }
+
+        public void BotSetMoveInput(Vector2 input)
+        {
+            _botMoveInput = input.LimitLength(1f);
+        }
+
+        public void BotSetJumpHeld(bool held)
+        {
+            _botJumpHeld = held;
+        }
+
+        public void BotRequestJump()
+        {
+            _botJumpQueued = true;
+        }
+
+        /// <summary>Bot 关闭蓄力时直接进行一次普通远程射击。</summary>
+        public void BotFireRanged()
+        {
+            if (!CanUseBotInput)
+            {
+                return;
+            }
+
+            Shoot(0f);
+        }
+
+        /// <summary>取消 Bot 当前正在进行的远程/近战蓄力（不触发攻击）。</summary>
+        public void CancelBotCharge()
+        {
+            if (!_botActive)
+            {
+                return;
+            }
+
+            _charging = false;
+            _chargeTimer = 0f;
+            if (_rangedRing != null)
+            {
+                _rangedRing.Visible = false;
+                _rangedRing.Progress = 0f;
+            }
+
+            _meleeCharging = false;
+            _meleeChargeTimer = 0f;
+            if (_meleeRing != null)
+            {
+                _meleeRing.Visible = false;
+                _meleeRing.Progress = 0f;
+            }
+        }
+
+        public void BotSetAimPoint(Vector3 point)
+        {
+            _botAimPoint = point;
+        }
+
+        /// <summary>左键：按住蓄力，松开按蓄力比例射击/发射导弹。</summary>
+        public void BotSetAttackHeld(bool held)
+        {
+            _botAttackHeld = held;
+        }
+
+        /// <summary>右键：按住蓄力，松开挥砍（蓄满释放剑气）。</summary>
+        public void BotSetMeleeHeld(bool held)
+        {
+            _botMeleeHeld = held;
+        }
+
+        public void BotSetLoadout(string rangedId, string meleeId, string spellId)
+        {
+            _botRangedWeapon = rangedId ?? string.Empty;
+            _botMeleeWeapon = meleeId ?? string.Empty;
+            _botSpell = spellId ?? string.Empty;
+            SyncBotFrostRay();
+        }
+
+        /// <summary>人偶装备/卸下冰冻射线时创建或移除 FrostRay 子节点。</summary>
+        private void SyncBotFrostRay()
+        {
+            if (!_botActive || IsControllable)
+            {
+                return;
+            }
+
+            if (_botRangedWeapon == "frostRay")
+            {
+                if (_frostRay == null)
+                {
+                    _frostRay = new FrostRay { Name = "FrostRay" };
+                    AddChild(_frostRay);
+                }
+            }
+            else if (_frostRay != null)
+            {
+                _frostRay.QueueFree();
+                _frostRay = null;
+            }
+        }
+
+        /// <summary>归位：回到初始位置/朝向，回满状态并清除受击、蓄力、翻滚。</summary>
+        public void ResetToHome()
+        {
+            GlobalPosition = _homePosition;
+            GlobalRotation = new Vector3(0f, _homeYaw, 0f);
+            Velocity = Vector3.Zero;
+            Health = MaxHealth;
+            Mana = MaxMana;
+            Stamina = MaxStamina;
+            _stunPhase = 0;
+            _stunPhaseTimer = 0f;
+            _stunTimer = 0f;
+            _revivePending = false;
+            _frostSuspensionActive = false;
+            _frostSuspensionTimer = 0f;
+            _hitLockTimer = 0f;
+            _attackLock = 0f;
+            _cooldown = 0f;
+            _rollTimer = 0f;
+            _rollDistanceLeft = 0f;
+            _rollRecovery = 0f;
+            _speedScale = 1f;
+            _meleeTimer = 0f;
+            _skill1Timer = 0f;
+            _skill2Timer = 0f;
+            _spellTimer = 0f;
+            CancelHitInterruptedStates();
+
+            if (_botActive)
+            {
+                _botMoveInput = Vector2.Zero;
+                _botJumpHeld = false;
+                _botJumpQueued = false;
+                _botAttackHeld = false;
+                _botMeleeHeld = false;
+            }
+
+            _currentClip = string.Empty;
+            PlayClipForce("Idle");
+        }
         private PackedScene _snowballScene;
         private TextureRect _reticle;
         private Tween _reticleTween;
@@ -193,8 +400,17 @@ namespace CirnoSnowParty.Gameplay
         {
             CirnoSnowParty.Core.AudioBusSetup.EnsureBuses();
             InputBindings.EnsureDefaults();
-            AddToGroup("player");
+            if (IsControllable)
+            {
+                AddToGroup("player");
+            }
+            else if (IsTrainingDummy)
+            {
+                AddToGroup("trainingDummy");
+            }
             Health = MaxHealth;
+            _homePosition = GlobalPosition;
+            _homeYaw = Rotation.Y;
 
             _anims = FindChild("AnimationPlayer", true, false) as AnimationPlayer;
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
@@ -220,6 +436,8 @@ namespace CirnoSnowParty.Gameplay
             CreateSwordRig();
             CreateCharacterRing();
             CreateMeleeRange();
+            CreateHealthBar();
+            CreateDizzyStars();
 
             var rangedId = GameState.Instance?.RangedWeapon ?? "snowball";
             if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--frostray") >= 0)
@@ -227,12 +445,15 @@ namespace CirnoSnowParty.Gameplay
                 rangedId = "frostRay";   // 调试用：直接装备冰冻射线
             }
 
-            if (rangedId == "frostRay")
+            if (IsControllable && rangedId == "frostRay")
             {
                 _frostRay = new FrostRay { Name = "FrostRay" };
                 AddChild(_frostRay);
             }
-            CreateReticle();
+            if (IsControllable)
+            {
+                CreateReticle();
+            }
             PlayClip("Idle");
         }
 
@@ -263,7 +484,23 @@ namespace CirnoSnowParty.Gameplay
         {
             var dt = (float)delta;
             TickTimers(dt);
-            PollMouse();
+            if ((IsControllable || _botActive) && !IsControlLocked)
+            {
+                PollMouse();
+            }
+
+            // 击飞过程中处于空中时，按空格可立即受身起身（无无敌）
+            if (_stunPhase == 1 && !IsOnFloor() && TryConsumeAirRecoverInput())
+            {
+                BeginAirRecover();
+                return;
+            }
+
+            if (_stunPhase > 0)
+            {
+                UpdateStunState(dt);
+                return;
+            }
 
             if (_rollTimer > 0f)
             {
@@ -273,6 +510,17 @@ namespace CirnoSnowParty.Gameplay
             {
                 HandleMovement(dt);
                 HandleVertical(dt);
+            }
+
+            if (_botActive && !IsControlLocked)
+            {
+                var aimDir = _botAimPoint - GlobalPosition;
+                aimDir.Y = 0f;
+                if (aimDir.LengthSquared() > 0.0001f)
+                {
+                    var targetYaw = Mathf.Atan2(aimDir.X, aimDir.Z);
+                    Rotation = new Vector3(0f, Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 8f, 0f, 1f)), 0f);
+                }
             }
 
             MoveAndSlide();
@@ -309,12 +557,23 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
-            FollowCamera(dt);
-            UpdateReticle();
+            if (IsControllable)
+            {
+                FollowCamera(dt);
+                UpdateReticle();
+            }
         }
 
         private void TickTimers(float dt)
         {
+            var wasHitLocked = _hitLockTimer > 0f;
+            _hitLockTimer = Mathf.Max(0f, _hitLockTimer - dt);
+            if (wasHitLocked && _hitLockTimer <= 0f && _stunPhase == 0 && (_charging || _meleeCharging))
+            {
+                // 普通受击硬直结束后，继续之前的蓄力动画（蓄力进度本身未被中断）
+                PlayChargeAnim();
+            }
+
             _cooldown -= dt;
             _attackLock = Mathf.Max(0f, _attackLock - dt);
 
@@ -364,19 +623,30 @@ namespace CirnoSnowParty.Gameplay
 
         private void HandleMovement(float dt)
         {
-            var input = new Vector2(Input.GetAxis("moveLeft", "moveRight"), Input.GetAxis("moveUp", "moveDown"));
-            if (input.LengthSquared() < 0.01f)
+            var input = Vector2.Zero;
+            if ((IsControllable || _botActive) && !IsControlLocked)
             {
-                input = new Vector2(
-                    (Input.IsKeyPressed(Key.D) ? 1f : 0f) - (Input.IsKeyPressed(Key.A) ? 1f : 0f),
-                    (Input.IsKeyPressed(Key.S) ? 1f : 0f) - (Input.IsKeyPressed(Key.W) ? 1f : 0f));
+                if (_botActive)
+                {
+                    input = _botMoveInput;
+                }
+                else
+                {
+                    input = new Vector2(Input.GetAxis("moveLeft", "moveRight"), Input.GetAxis("moveUp", "moveDown"));
+                    if (input.LengthSquared() < 0.01f)
+                    {
+                        input = new Vector2(
+                            (Input.IsKeyPressed(Key.D) ? 1f : 0f) - (Input.IsKeyPressed(Key.A) ? 1f : 0f),
+                            (Input.IsKeyPressed(Key.S) ? 1f : 0f) - (Input.IsKeyPressed(Key.W) ? 1f : 0f));
+                    }
+                }
             }
 
             var direction = new Vector3(input.X, 0f, input.Y);
             var attacking = _attackLock > 0f;
             var frostAiming = _frostRay != null
                 && _frostRay.State is FrostRay.RayState.Startup or FrostRay.RayState.Firing;
-            var speed = (Input.IsActionPressed("sneak") ? SneakSpeed : MoveSpeed) * _speedScale;
+            var speed = ((IsControllable && Input.IsActionPressed("sneak")) ? SneakSpeed : MoveSpeed) * _speedScale;
 
             if (_charging)
             {
@@ -419,6 +689,11 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
+            if (IsLightHitStun)
+            {
+                speed *= LightHitMoveSpeedScale;   // 普通受击仍可移动，但会减速
+            }
+
             if (direction.LengthSquared() > 0.01f)
             {
                 direction = direction.Normalized();
@@ -435,24 +710,24 @@ namespace CirnoSnowParty.Gameplay
                     Rotation = new Vector3(0f, Rotation.Y + yawDiff * Mathf.Clamp(dt * 12f, 0f, 1f), 0f);
                 }
 
-                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim && !IsLightHitStun)
                 {
-                    PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Run");
+                    PlayClip((IsControllable && Input.IsActionPressed("sneak")) ? "Sneak" : "Run");
                 }
             }
             else
             {
                 var slowed = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(Vector3.Zero, MoveFriction * dt);
                 Velocity = new Vector3(slowed.X, Velocity.Y, slowed.Z);
-                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim)
+                if (IsOnFloor() && _attackLock <= 0f && !_charging && !_meleeCharging && !_frostFiringAnim && !IsLightHitStun)
                 {
-                    PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
+                    PlayClip((IsControllable && Input.IsActionPressed("sneak")) ? "Sneak" : "Idle");
                 }
             }
 
 
             // 潜行动画速度跟随实际移动速度；几乎静止时定格当前帧
-            if (Input.IsActionPressed("sneak") && IsOnFloor() && _attackLock <= 0f && _anims != null)
+            if ((IsControllable && Input.IsActionPressed("sneak")) && IsOnFloor() && _attackLock <= 0f && !IsLightHitStun && _anims != null)
             {
                 var hspeed = new Vector2(Velocity.X, Velocity.Z).Length();
                 _anims.SpeedScale = hspeed < 0.12f
@@ -464,11 +739,11 @@ namespace CirnoSnowParty.Gameplay
             if (_runMist != null && IsInstanceValid(_runMist))
             {
                 var moving = direction.LengthSquared() > 0.01f;
-                var running = IsOnFloor() && moving && !Input.IsActionPressed("sneak") && !_charging && _rollTimer <= 0f;
+                var running = IsOnFloor() && moving && !(IsControllable && Input.IsActionPressed("sneak")) && !_charging && _rollTimer <= 0f;
                 _runMist.Emitting = running;
             }
 
-            if (Input.IsActionJustPressed("roll") && !(_frostRay?.IsLocked ?? false))
+            if ((IsControllable && !IsControlLocked && Input.IsActionJustPressed("roll")) && !(_frostRay?.IsLocked ?? false))
             {
                 // 翻滚打断冰冻射线发射
                 _frostRay?.CancelFire();
@@ -692,7 +967,7 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            var sneaking = Input.IsActionPressed("sneak");
+            var sneaking = (IsControllable && Input.IsActionPressed("sneak"));
             var moving = new Vector2(Velocity.X, Velocity.Z).Length();
             var canStep = IsOnFloor() && !sneaking && !_charging && _rollTimer <= 0f && moving > 0.6f;
 
@@ -1076,29 +1351,52 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            var jumpPressed = Input.IsActionJustPressed("jump");
-            var jumpHeld = Input.IsActionPressed("jump");
+            var jumpPressed = false;
+            var jumpHeld = false;
+            var jumpHeldRaw = false;
+            var jumpHeightScale = IsLightHitStun ? Mathf.Sqrt(LightHitJumpHeightScale) : 1f;
+
+            if ((IsControllable || _botActive))
+            {
+                jumpHeldRaw = _botActive ? _botJumpHeld : Input.IsActionPressed("jump");
+
+                if (!IsControlLocked)
+                {
+                    if (_botActive)
+                    {
+                        jumpPressed = _botJumpQueued;
+                        _botJumpQueued = false;
+                        jumpHeld = _botJumpHeld;
+                    }
+                    else
+                    {
+                        jumpPressed = Input.IsActionJustPressed("jump");
+                        jumpHeld = jumpHeldRaw;
+                    }
+                }
+            }
 
             if (jumpPressed && !_swinging && !_charging && !(_frostRay?.IsLocked ?? false))
             {
                 if (IsOnFloor())
                 {
                     _jumpsUsed = 1;
-                    Velocity = new Vector3(Velocity.X, JumpVelocity, Velocity.Z);
+                    Velocity = new Vector3(Velocity.X, JumpVelocity * jumpHeightScale, Velocity.Z);
                     PlayClip("Jump");
                     PlaySfx(_jumpSfx);
                 }
                 else if (_jumpsUsed < 2)
                 {
                     _jumpsUsed = 2;
-                    Velocity = new Vector3(Velocity.X, JumpVelocity * 0.92f, Velocity.Z);
+                    Velocity = new Vector3(Velocity.X, JumpVelocity * 0.92f * jumpHeightScale, Velocity.Z);
                     PlayClip("Jump");
                     PlaySfx(_doubleJumpSfx);
                     PlayJumpBurst();
                 }
             }
 
-            if (!jumpHeld)
+            // 用真实按住状态解除悬浮封锁：受击时即使仍按着空格，也不会在硬直结束后自动重新悬浮
+            if (!jumpHeldRaw)
             {
                 _hoverBlocked = false;
             }
@@ -1149,8 +1447,313 @@ namespace CirnoSnowParty.Gameplay
 
         // ---------------------------------------------------------------- 攻击
 
+        /// <summary>
+        /// 受到伤害：普通命中播放 Hit 硬直；爆炸等重击播放 Knockback 击飞 → Dazed → GetUp。
+        /// hitOrigin 用于决定击退/击飞方向；knockbackForce 为水平冲量（重击时还会叠加抬升速度）。
+        /// </summary>
+        public void TakeDamage(float amount, Vector3 hitOrigin, float knockbackForce = 0f, bool heavy = false, float stunTime = 2.6f)
+        {
+            if (IsDead || IsKnockdownInvulnerable)
+            {
+                return;
+            }
+
+            Health = Mathf.Max(0f, Health - amount);
+            if (amount > 0f)
+            {
+                DamageNumberFx.Spawn(this, amount, GlobalPosition + Vector3.Up * 1.05f);
+            }
+
+            var knockedOut = Health <= 0f;
+            if (knockedOut)
+            {
+                // 生命值归零：不再播放 Knockback 击倒，直接进入 Dazed 晕倒，本次眩晕结束时原地满血复活
+                _revivePending = true;
+                _frostSuspensionActive = false;
+                _frostSuspensionTimer = 0f;
+                stunTime = Mathf.Max(stunTime, 2.6f);
+            }
+
+            // 普通命中不打断攻击蓄力；只有击飞/致命眩晕才中断蓄力
+            CancelHitInterruptedStates(knockedOut || heavy);
+
+            var push = GlobalPosition - hitOrigin;
+            push.Y = 0f;
+            if (push.LengthSquared() < 0.0001f)
+            {
+                push = -GlobalTransform.Basis.Z;
+            }
+
+            push = push.Normalized();
+
+            if (knockedOut)
+            {
+                _hitLockTimer = 0f;
+                _stunPhase = 2;             // 直接进入晕倒，跳过 Knockback
+                _stunPhaseTimer = 0f;
+                _stunTimer = stunTime;
+                _attackLock = Mathf.Max(_attackLock, _stunTimer + GetUpAnimTime + 0.1f);
+                Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
+                PlayClipForce("Dazed");
+            }
+            else if (heavy)
+            {
+                _hitLockTimer = 0f;
+                var wasLaunching = _stunPhase == 1;
+                var force = Mathf.Max(knockbackForce, 1.5f);
+                var impulse = push * force + Vector3.Up * Mathf.Max(1.5f, force * 0.45f);
+
+                // 已经处于击飞状态时再次受到击飞伤害：在现有速度上叠加冲量，而不是覆盖
+                if (wasLaunching)
+                {
+                    Velocity += impulse;
+                    _stunPhaseTimer = Mathf.Max(_stunPhaseTimer, KnockbackAnimTime);
+                    _stunTimer = Mathf.Max(_stunTimer, stunTime);
+                }
+                else
+                {
+                    _stunPhase = 1;
+                    _stunPhaseTimer = KnockbackAnimTime;
+                    _stunTimer = stunTime;
+                    Velocity = impulse;
+                }
+
+                _attackLock = Mathf.Max(_attackLock, KnockbackAnimTime + GetUpAnimTime + 0.1f);
+                PlayClipForce("Knockback");
+            }
+            else
+            {
+                _hitLockTimer = HitLockTime;
+                if (knockbackForce > 0f)
+                {
+                    Velocity += push * knockbackForce;
+                }
+
+                PlayClipForce("Hit");
+            }
+        }
+
+        /// <summary>
+        /// 冰冻射线极光（蓄力攻击）命中后的浮空定身：将目标固定在当前水平位置上方一段时间，
+        /// 期间不受重力下落，以便继续承受极光伤害和击飞效果。
+        /// </summary>
+        public void ApplyFrostSuspension(float duration, float liftHeight = 0.85f)
+        {
+            if (IsDead || IsKnockdownInvulnerable)
+            {
+                return;
+            }
+
+            if (!_frostSuspensionActive)
+            {
+                var groundY = GlobalPosition.Y;
+                var from = GlobalPosition + Vector3.Up * 1.2f;
+                var to = GlobalPosition + Vector3.Down * 6f;
+                var query = PhysicsRayQueryParameters3D.Create(from, to);
+                query.CollideWithAreas = false;
+                query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+                if (hit.Count > 0)
+                {
+                    groundY = ((Vector3)hit["position"]).Y;
+                }
+
+                _frostSuspensionPoint = new Vector3(
+                    GlobalPosition.X,
+                    Mathf.Max(GlobalPosition.Y, groundY + liftHeight),
+                    GlobalPosition.Z);
+                _frostSuspensionActive = true;
+                _hovering = false;
+                _hoverBlocked = true;
+                _hoverTimer = 0f;
+                StopHoverSfx();
+            }
+
+            _frostSuspensionTimer = Mathf.Max(_frostSuspensionTimer, duration);
+        }
+
+        private bool TryConsumeAirRecoverInput()
+        {
+            if (IsDead)
+            {
+                return false;
+            }
+
+            if (IsControllable && Input.IsActionJustPressed("jump"))
+            {
+                return true;
+            }
+
+            if (_botActive && _botJumpQueued)
+            {
+                _botJumpQueued = false;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>空中受身：立刻取消击飞并极快过渡到 GetUp，但不赋予翻滚无敌。</summary>
+        private void BeginAirRecover()
+        {
+            _stunPhase = 0;
+            _stunPhaseTimer = 0f;
+            _stunTimer = 0f;
+            _hitLockTimer = 0f;
+            _attackLock = 0f;
+            _revivePending = false;
+            _frostSuspensionActive = false;
+            _frostSuspensionTimer = 0f;
+            Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
+            _hovering = false;
+            _hoverBlocked = true;
+            _hoverTimer = 0f;
+            StopHoverSfx();
+            PlayClipForce("GetUp", 0.02f);
+        }
+
+        private void CancelHitInterruptedStates(bool interruptAttacks = true)
+        {
+            if (interruptAttacks)
+            {
+                _charging = false;
+                _chargeTimer = 0f;
+                if (_rangedRing != null)
+                {
+                    _rangedRing.Visible = false;
+                    _rangedRing.Progress = 0f;
+                }
+
+                _meleeCharging = false;
+                _meleeChargeTimer = 0f;
+                if (_meleeRing != null)
+                {
+                    _meleeRing.Visible = false;
+                    _meleeRing.Progress = 0f;
+                }
+
+                _frostRay?.CancelFire();
+            }
+
+            _rollTimer = 0f;
+            _rollDistanceLeft = 0f;
+            _rollRecovery = 0f;
+            _speedScale = 1f;
+            StopRollMist();
+
+            // 受击立即取消漂浮/悬浮，并阻止本次长按空格中立即再次进入悬浮
+            _hovering = false;
+            _hoverBlocked = true;
+            _hoverTimer = 0f;
+            StopHoverSfx();
+        }
+
+        private void PlayClipForce(string clip, float blend = 0.06f)
+        {
+            if (_anims == null || !_anims.HasAnimation(clip))
+            {
+                return;
+            }
+
+            _currentClip = clip;
+            _anims.SpeedScale = 1f;
+            _anims.Play(clip, blend);
+        }
+
+        /// <summary>击飞/眩晕阶段的物理与动画：击飞受重力与轻微水平阻尼，落地后 Dazed，眩晕结束 GetUp。</summary>
+        private void UpdateStunState(float dt)
+        {
+            _stunTimer = Mathf.Max(0f, _stunTimer - dt);
+            _stunPhaseTimer -= dt;
+
+            if (_frostSuspensionActive && _stunPhase == 1)
+            {
+                _frostSuspensionTimer -= dt;
+                if (_frostSuspensionTimer > 0f)
+                {
+                    // 定身浮空：朝固定悬停点收拢，忽略重力，保持在空中继续受击
+                    var toHold = _frostSuspensionPoint - GlobalPosition;
+                    Velocity = new Vector3(
+                        Mathf.Clamp(toHold.X * 10f, -12f, 12f),
+                        Mathf.Clamp(toHold.Y * 10f, -12f, 12f),
+                        Mathf.Clamp(toHold.Z * 10f, -12f, 12f));
+                    MoveAndSlide();
+                    // 被击飞/定身期间也要驱动物理光束收回，避免极光粗光束残留
+                    _frostRay?.UpdateBeam(GlobalPosition);
+                    if (IsControllable)
+                    {
+                        FollowCamera(dt);
+                        UpdateReticle();
+                    }
+                    return;
+                }
+
+                _frostSuspensionActive = false;
+                _frostSuspensionTimer = 0f;
+            }
+
+            if (_stunPhase == 1)
+            {
+                Velocity += new Vector3(0f, -Gravity * dt, 0f);
+                var flat = new Vector2(Velocity.X, Velocity.Z).MoveToward(Vector2.Zero, MoveFriction * 0.15f * dt);
+                Velocity = new Vector3(flat.X, Velocity.Y, flat.Y);
+            }
+            else
+            {
+                Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
+                Velocity += new Vector3(0f, -Gravity * dt, 0f);
+            }
+
+            MoveAndSlide();
+
+            // 非致命重击：Knockback 结束后直接 GetUp，不播放 Dazed 眩晕动画
+            if (_stunPhase == 1 && _stunPhaseTimer <= 0f && IsOnFloor())
+            {
+                _stunPhase = 3;
+                _stunPhaseTimer = GetUpAnimTime;
+                Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
+                PlayClipForce("GetUp");
+            }
+            else if (_stunPhase == 2 && _stunTimer <= 0f)
+            {
+                // 只有生命值归零直接进入的 Dazed 才会走到这里：由 Dazed 平滑起身到 Idle
+                _stunPhase = 3;
+                _stunPhaseTimer = 0.35f;
+                Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
+                PlayClipForce("Idle", 0.35f);
+            }
+            else if (_stunPhase == 3 && _stunPhaseTimer <= 0f)
+            {
+                _stunPhase = 0;
+                _attackLock = 0f;
+                if (_revivePending)
+                {
+                    _revivePending = false;
+                    Health = MaxHealth;
+                    Mana = MaxMana;
+                    Stamina = MaxStamina;
+                }
+
+                PlayClipForce("Idle");
+            }
+
+            // 被击倒/起身等受击硬直期间继续更新激光束，让被中断的极光按状态收束收回
+            _frostRay?.UpdateBeam(GlobalPosition);
+
+            if (IsControllable)
+            {
+                FollowCamera(dt);
+                UpdateReticle();
+            }
+        }
+
         private void HandleAbilities()
         {
+            if (!IsControllable || IsControlLocked || IsLightHitStun)
+            {
+                return;
+            }
+
             if (Input.IsActionJustPressed("skill1")) TrySkill1();
             if (Input.IsActionJustPressed("skill2")) TrySkill2();
             if (Input.IsActionJustPressed("spell")) TrySpell();
@@ -1248,6 +1851,10 @@ namespace CirnoSnowParty.Gameplay
             dir = dir.Normalized();
 
             var wave = scene.Instantiate<Node3D>();
+            if (wave is SnowSwordWave swordWave)
+            {
+                swordWave.Shooter = this;
+            }
             GetParent().AddChild(wave);
             wave.GlobalPosition = GlobalPosition + Vector3.Up * 1.05f + dir * 0.9f;
             // 剑气模型朝 +Z，转到瞄准方向
@@ -1332,7 +1939,14 @@ namespace CirnoSnowParty.Gameplay
 
         private void PollMouse()
         {
-            var pressed = Input.IsMouseButtonPressed(MouseButton.Left);
+            if ((!IsControllable && !_botActive) || IsControlLocked)
+            {
+                return;
+            }
+
+            var pressed = _botActive
+                ? _botAttackHeld
+                : !IsPointerOverBotPanel() && Input.IsMouseButtonPressed(MouseButton.Left);
 
             // 冰冻射线走独立分支（只接管左键，右键近战照常）
             if (_frostRay != null)
@@ -1356,7 +1970,7 @@ namespace CirnoSnowParty.Gameplay
                         _frostRay.ReleaseFire();
                     }
 
-                    _frostRay.SneakFiring = Input.IsActionPressed("sneak");
+                    _frostRay.SneakFiring = (IsControllable && Input.IsActionPressed("sneak"));
                     UpdateFrostRayHud();
                 }
             }
@@ -1372,7 +1986,7 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
-            var meleePressed = Input.IsMouseButtonPressed(MouseButton.Right)
+            var meleePressed = (_botActive ? _botMeleeHeld : Input.IsMouseButtonPressed(MouseButton.Right))
                 && !(_frostRay?.IsLocked ?? false);
 
             if (meleePressed && !_meleeCharging && _meleeTimer <= 0f)
@@ -1441,11 +2055,32 @@ namespace CirnoSnowParty.Gameplay
 
                 if (_anims != null && IsOnFloor() && _attackLock <= 0f)
                 {
-                    PlayClip(Input.IsActionPressed("sneak") ? "Sneak" : "Idle");
+                    PlayClip((IsControllable && Input.IsActionPressed("sneak")) ? "Sneak" : "Idle");
                 }
 
                 TryMelee(ratio);
             }
+        }
+
+        private bool IsPointerOverBotPanel()
+        {
+            if (!IsInsideTree())
+            {
+                return false;
+            }
+
+            var hovered = GetViewport().GuiGetHoveredControl();
+            while (hovered != null)
+            {
+                if (hovered.Name == "BotPanel" || hovered.Name == "BotRail")
+                {
+                    return true;
+                }
+
+                hovered = hovered.GetParent() as Control;
+            }
+
+            return false;
         }
 
         private void StartCharge()
@@ -1610,6 +2245,7 @@ namespace CirnoSnowParty.Gameplay
             if (missile is SnowMissile shot)
             {
                 shot.Direction = dir;
+                shot.Shooter = this;
             }
 
             // 完整朝向：让弹体 -Z 轴对准飞行方向（含俯仰），再绕该轴滚转
@@ -1630,7 +2266,9 @@ namespace CirnoSnowParty.Gameplay
             SheatheSword();
             if (_snowballScene == null) return;
 
-            var weaponId = GameState.Instance?.RangedWeapon ?? "snowball";
+            var weaponId = !string.IsNullOrEmpty(_botRangedWeapon)
+                ? _botRangedWeapon
+                : GameState.Instance?.RangedWeapon ?? "snowball";
             var manaCost = weaponId switch { "snowMissile" => 12f, "snowOfuda" => 18f, _ => 6f };
             if (Mana < manaCost) return;
             if (!BeginAction("ranged", AttackLockTime)) return;
@@ -1661,6 +2299,7 @@ namespace CirnoSnowParty.Gameplay
                 var grow = Mathf.Lerp(1f, 2.2f, chargeRatio);          // 越蓄越大，更好命中
                 shot.Scale = Vector3.One * grow;
 
+                shot.Shooter = this;
                 var baseDamage = weaponId switch
                 {
                     "snowMissile" => 16f,
@@ -1690,12 +2329,14 @@ namespace CirnoSnowParty.Gameplay
             dir = dir.Normalized();
             var baseYaw = Mathf.Atan2(dir.X, dir.Z);
             var range = reach > 0f ? reach : MeleeRange;
+            var fullCharge = damageRatio >= 0.999f;
 
 
             const float HalfArc = 72.5f;
             const int Samples = 9;
             var from = GlobalPosition + new Vector3(0f, 1.0f, 0f);
             var damaged = new System.Collections.Generic.HashSet<TrainingDummy>();
+            var damagedPlayers = new System.Collections.Generic.HashSet<PlayerController>();
             var hitAny = false;
 
             for (var i = 0; i < Samples; i++)
@@ -1746,10 +2387,29 @@ namespace CirnoSnowParty.Gameplay
                     continue;
                 }
 
+                // 翻滚 / 倒地起身无敌中的目标不会吃近战伤害，也不会出现命中反馈
+                if (box.Owner3D is PlayerController invulnerableTarget && invulnerableTarget.IsInvulnerable)
+                {
+                    continue;
+                }
+
                 headshot = box.PartName == "head";
                 if (box.Owner3D is TrainingDummy dummy && damaged.Add(dummy))
                 {
                     dummy.TakeDamage(MeleeDamage * box.DamageMultiplier * (1f + 0.6f * damageRatio));
+                }
+                else if (box.Owner3D is PlayerController pc && pc != this && !pc.IsDead && !pc.IsInvulnerable && damagedPlayers.Add(pc))
+                {
+                    var damage = MeleeDamage * box.DamageMultiplier * (1f + 0.6f * damageRatio);
+                    if (fullCharge)
+                    {
+                        // 满蓄力重击：直接进入 Knockback 击飞（附带抬升速度）
+                        pc.TakeDamage(damage, GlobalPosition, 10f, true, 2.6f);
+                    }
+                    else
+                    {
+                        pc.TakeDamage(damage, GlobalPosition, 3f + 3f * damageRatio);
+                    }
                 }
 
                 if (!hitAny)
@@ -1811,6 +2471,11 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>光标射线命中受击盒时，返回该部位的世界中心。</summary>
         private Vector3? AimHitboxPoint()
         {
+            if (_botActive)
+            {
+                return _botAimPoint;
+            }
+
             if (_camera == null)
             {
                 return null;
@@ -1848,6 +2513,11 @@ namespace CirnoSnowParty.Gameplay
 
         private Vector3 GetAimPoint()
         {
+            if (_botActive)
+            {
+                return _botAimPoint;
+            }
+
             if (_camera == null) return GlobalPosition;
 
             var mouse = GetViewport().GetMousePosition();
@@ -1916,6 +2586,52 @@ namespace CirnoSnowParty.Gameplay
         {
             _meleeRange = new MeleeRangeIndicator { Name = "MeleeRange" };
             AddChild(_meleeRange);
+            RefreshAttackPreview();
+        }
+
+        private static readonly Color SelfAttackPreviewFill = new(0.16f, 0.88f, 0.30f, 1f);
+        private static readonly Color SelfAttackPreviewEdge = new(0.62f, 1f, 0.68f, 1f);
+        private static readonly Color AllyAttackPreviewFill = new(0.45f, 0.80f, 1f, 1f);
+        private static readonly Color AllyAttackPreviewEdge = new(0.95f, 1f, 1f, 1f);
+        private static readonly Color EnemyAttackPreviewFill = new(0.95f, 0.10f, 0.12f, 1f);
+        private static readonly Color EnemyAttackPreviewEdge = new(1f, 0.45f, 0.45f, 1f);
+
+        /// <summary>是否为敌方预显示：训练人偶视为敌人；其它角色按阵营与本地玩家比较。</summary>
+        private bool IsEnemyAttackPreview()
+        {
+            if (IsTrainingDummy)
+            {
+                return true;
+            }
+
+            if (IsControllable)
+            {
+                return false;
+            }
+
+            return GameState.Instance == null || TeamSide != GameState.Instance.TeamSide;
+        }
+
+        /// <summary>刷新攻击预显示：自己绿色、队友蓝色、敌人红色（联网修改 TeamSide 后可再次调用）。</summary>
+        public void RefreshAttackPreview()
+        {
+            if (_meleeRange == null || !IsInstanceValid(_meleeRange))
+            {
+                return;
+            }
+
+            if (IsControllable)
+            {
+                _meleeRange.SetPreviewColors(SelfAttackPreviewFill, SelfAttackPreviewEdge);
+            }
+            else if (IsEnemyAttackPreview())
+            {
+                _meleeRange.SetPreviewColors(EnemyAttackPreviewFill, EnemyAttackPreviewEdge);
+            }
+            else
+            {
+                _meleeRange.SetPreviewColors(AllyAttackPreviewFill, AllyAttackPreviewEdge);
+            }
         }
 
         /// <summary>脚下显示圈：循环旋转呼吸，之后可用来显示攻击范围。</summary>
@@ -1929,7 +2645,66 @@ namespace CirnoSnowParty.Gameplay
 
             var ring = scene.Instantiate<CharacterRing>();
             ring.Name = "CharacterRing";
+            ring.Tint = ResolveRingColor();
+            _characterRing = ring;
             AddChild(ring);
+        }
+
+        private static readonly Color SelfRingColor = new(0.36f, 0.95f, 0.45f, 1f);
+        private static readonly Color AllyRingColor = new(0.55f, 0.86f, 1f, 1f);
+        private static readonly Color EnemyRingColor = new(1f, 0.32f, 0.28f, 1f);
+
+        /// <summary>脚下圈配色：自己绿色、敌人红色、队友保持蓝白色。</summary>
+        private Color ResolveRingColor()
+        {
+            if (IsControllable)
+            {
+                return SelfRingColor;
+            }
+
+            if (IsTrainingDummy)
+            {
+                return EnemyRingColor;
+            }
+
+            var localSide = GameState.Instance != null ? GameState.Instance.TeamSide : 0;
+            return TeamSide == localSide ? AllyRingColor : EnemyRingColor;
+        }
+
+        /// <summary>阵营/身份变化后刷新脚下圈颜色（供联网生成远程角色时调用）。</summary>
+        public void RefreshCharacterRingColor()
+        {
+            if (_characterRing != null && IsInstanceValid(_characterRing))
+            {
+                _characterRing.SetTint(ResolveRingColor());
+            }
+        }
+
+        /// <summary>头顶血条：显示当前/最大生命，受伤时渐变、低血量加速闪烁。</summary>
+        private void CreateHealthBar()
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/ui/hud/characterHealthBar.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var bar = scene.Instantiate<CanvasLayer>();
+            bar.Name = "HealthBar";
+            AddChild(bar);
+        }
+
+        private void CreateDizzyStars()
+        {
+            var scene = GD.Load<PackedScene>("res://scenes/vfx/character/dizzyStarsFx.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var stars = scene.Instantiate<Node3D>();
+            stars.Name = "DizzyStars";
+            AddChild(stars);
         }
 
         /// <summary>雪剑模型：挂在一个绕角色旋转的枢轴上，横扫时刀身沿弧线掠过。</summary>

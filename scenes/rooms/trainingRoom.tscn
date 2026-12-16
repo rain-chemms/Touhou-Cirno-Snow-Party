@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/gameplay/PlayerController.cs" id="5_player"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/character/trainingDummy/trainingDummy.gltf" id="6_dummy"]
 [ext_resource type="Script" path="res://scripts/gameplay/TrainingDummy.cs" id="7_dummyscript"]
+[ext_resource type="Script" path="res://scripts/gameplay/TrainingBot.cs" id="9_bot"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowPine/snowPineBig.gltf" id="p0"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/snowPine/snowPineNormal.gltf" id="p1"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/buildingMat/iceCrystalTree/iceCrystalTreeNormal.gltf" id="p2"]
@@ -76,6 +77,22 @@ position = Vector3(0, 0.65, 0)
 shape = SubResource("Capsule_dummy")
 
 [node name="Cirno" parent="Player" instance=ExtResource("4_cirno")]
+
+[node name="TrainingCirnoDummy" type="CharacterBody3D" parent="."]
+position = Vector3(2.8, 0.02, 1.2)
+rotation_degrees = Vector3(0, -43, 0)
+script = ExtResource("5_player")
+IsControllable = false
+IsTrainingDummy = true
+
+[node name="DummyBody" type="CollisionShape3D" parent="TrainingCirnoDummy"]
+position = Vector3(0, 0.65, 0)
+shape = SubResource("Capsule_dummy")
+
+[node name="Cirno" parent="TrainingCirnoDummy" instance=ExtResource("4_cirno")]
+
+[node name="Bot" type="Node" parent="TrainingCirnoDummy"]
+script = ExtResource("9_bot")
 
 [node name="Dummy" type="CharacterBody3D" parent="."]
 script = ExtResource("7_dummyscript")

@@ -9,6 +9,7 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float Lifetime { get; set; } = 2.2f;
         [Export] public float Damage { get; set; } = 10f;
         [Export] public Vector3 Velocity { get; set; } = Vector3.Zero;
+        public PlayerController Shooter { get; set; }
         [Export] public float StraightDistance { get; set; } = 4.0f;
         [Export] public float Gravity { get; set; } = 9.8f;
 
@@ -49,19 +50,26 @@ namespace CirnoSnowParty.Gameplay
             // 射线检测：撞到场景物或命中受击盒
             var query = PhysicsRayQueryParameters3D.Create(GlobalPosition, next);
             query.CollideWithAreas = true;
+            query.Exclude = BuildKnockdownExclude();
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
 
             if (hit.Count > 0)
             {
                 GlobalPosition = (Vector3)hit["position"];
-                var collider = hit["collider"].As<GodotObject>();
-                var dummy = FindDummy(collider as Node);
+                var collider = hit["collider"].As<GodotObject>() as Node;
+                var dummy = FindDummy(collider);
+                var playerTarget = FindPlayerTarget(collider);
                 var headshot = false;
 
                 if (dummy != null)
                 {
                     headshot = GlobalPosition.Y - dummy.GlobalPosition.Y >= 1.25f;
                     dummy.TakeDamage(Damage * (headshot ? 1.5f : 1f));
+                }
+                else if (playerTarget != null)
+                {
+                    headshot = GlobalPosition.Y - playerTarget.GlobalPosition.Y >= 1.25f;
+                    playerTarget.TakeDamage(Damage * (headshot ? 1.5f : 1f), GlobalPosition, 2.5f);
                 }
 
                 Die(headshot);
@@ -113,6 +121,48 @@ namespace CirnoSnowParty.Gameplay
             }
 
             return null;
+        }
+
+        private PlayerController FindPlayerTarget(Node node)
+        {
+            while (node != null)
+            {
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsKnockdownInvulnerable)
+                {
+                    return pc;
+                }
+
+                node = node.GetParent();
+            }
+
+            return null;
+        }
+
+        /// <summary>收集倒地/起身保护中的角色刚体与受击盒 RID，让雪球直接穿过。</summary>
+        private Godot.Collections.Array<Rid> BuildKnockdownExclude()
+        {
+            var exclude = new Godot.Collections.Array<Rid>();
+            foreach (var group in new[] { "player", "trainingDummy" })
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is not PlayerController pc || !pc.IsKnockdownInvulnerable)
+                    {
+                        continue;
+                    }
+
+                    exclude.Add(pc.GetRid());
+                    foreach (var child in pc.GetChildren())
+                    {
+                        if (child is Hitbox hitbox)
+                        {
+                            exclude.Add(hitbox.GetRid());
+                        }
+                    }
+                }
+            }
+
+            return exclude;
         }
 
         /// <summary>消失：生成特效 + 缩小淡出。</summary>

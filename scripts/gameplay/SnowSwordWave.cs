@@ -24,6 +24,8 @@ namespace CirnoSnowParty.Gameplay
         private MeshInstance3D _mesh;
         private ShaderMaterial _material;
         private readonly HashSet<TrainingDummy> _hit = new();
+        private readonly HashSet<PlayerController> _hitPlayers = new();
+        public PlayerController Shooter { get; set; }
         private readonly List<(GpuParticles3D node, ParticleProcessMaterial material, float rate, float lifetime)> _emitters = new();
 
         public override void _Ready()
@@ -307,9 +309,20 @@ namespace CirnoSnowParty.Gameplay
                     continue;
                 }
 
+                // 翻滚 / 倒地起身无敌中的角色可以躲开剑气
+                if (box.Owner3D is PlayerController invulnerableTarget && invulnerableTarget.IsInvulnerable)
+                {
+                    continue;
+                }
+
                 if (box.Owner3D is TrainingDummy dummy && _hit.Add(dummy))
                 {
                     dummy.TakeDamage(Damage * box.DamageMultiplier);
+                }
+                else if (box.Owner3D is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable && _hitPlayers.Add(pc))
+                {
+                    // 剑气只由满蓄力雪剑产生；保留击飞状态，但击飞力度远小于近战直接命中
+                    pc.TakeDamage(Damage * box.DamageMultiplier, GlobalPosition, 2f, true, 2.6f);
                 }
             }
         }

@@ -2,8 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 
 // 脚下圈（大玉式）：中心接近透明，向外不透明度逐渐提高，最外圈达到峰值后收边
-uniform vec4 center_color : source_color = vec4(0.30, 0.62, 1.0, 1.0);
-uniform vec4 edge_color : source_color = vec4(0.85, 0.97, 1.0, 1.0);
+uniform vec4 tint : source_color = vec4(0.55, 0.86, 1.0, 1.0);
 uniform float intensity : hint_range(0.2, 4.0) = 1.25;
 uniform float spin_speed : hint_range(0.0, 3.0) = 0.30;
 uniform float edge_radius : hint_range(0.30, 0.52) = 0.46;
@@ -38,9 +37,12 @@ void fragment() {
 	// —— 连续呼吸 ——
 	float breathe = 0.88 + 0.12 * sin(TIME * 1.6);
 
-	vec3 color = mix(center_color.rgb, edge_color.rgb, bodyPow);
-	color += edge_color.rgb * rim * 0.9;
-	color += edge_color.rgb * dash;
+	// 颜色由 tint 推导：中心是饱和的原色，外圈向白色提亮
+	vec3 center_col = tint.rgb * tint.rgb;
+	vec3 edge_col = mix(tint.rgb, vec3(1.0), 0.4);
+	vec3 color = mix(center_col, edge_col, bodyPow);
+	color += edge_col * rim * 0.9;
+	color += edge_col * dash;
 
 	float alpha = (bodyPow * 0.55 + rim * 0.9 + dash) * edgeCut;
 
