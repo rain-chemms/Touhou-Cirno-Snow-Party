@@ -12,6 +12,11 @@
 [ext_resource type="Texture2D" uid="uid://dwi4bywqpcnh1" path="res://gameAsset/textures/ui/icons/icon_logo.png" id="i3"]
 [ext_resource type="Script" uid="uid://cl4wny3flwbcq" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
 [ext_resource type="Script" uid="uid://cke50mwt8o807" path="res://scripts/ui/MainMenu.cs" id="s1"]
+[ext_resource type="Script" path="res://scripts/ui/CharacterSelectRail.cs" id="selectrail"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_normal.png" id="select_danger_normal"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_hover.png" id="select_danger_hover"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_pressed.png" id="select_danger_pressed"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_disabled.png" id="select_danger_disabled"]
 [ext_resource type="Script" uid="uid://d001biij6rxj" path="res://scripts/ui/SliderFx.cs" id="sf"]
 [ext_resource type="Shader" uid="uid://hhewpy34dc78" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
 [ext_resource type="Script" uid="uid://dg0scpqji3bqd" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
@@ -39,6 +44,50 @@ texture_margin_right = 20.0
 texture_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_normal"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+texture = ExtResource("select_danger_normal")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_hover"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+texture = ExtResource("select_danger_hover")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_pressed"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+texture = ExtResource("select_danger_pressed")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_disabled"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
+texture = ExtResource("select_danger_disabled")
 
 [node name="mainMenu" type="Control" unique_id=1837373878]
 layout_mode = 3
@@ -222,19 +271,34 @@ stretch_mode = 5
 custom_minimum_size = Vector2(0, 220)
 layout_mode = 2
 
-[node name="SwitchButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=1086249035]
-custom_minimum_size = Vector2(0, 62)
+[node name="SelectRail" type="Control" parent="SelectLayer/Panel"]
 layout_mode = 2
+mouse_filter = 2
+script = ExtResource("selectrail")
+
+[node name="SwitchButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=1086249035]
+custom_minimum_size = Vector2(440, 76)
+layout_mode = 0
+offset_right = 440.0
+offset_bottom = 76.0
 text = "UI_CHAR_SWITCH"
 
-[node name="GoButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=1319527115]
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
+[node name="GoButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=1319527115]
+custom_minimum_size = Vector2(440, 76)
+layout_mode = 0
+offset_right = 440.0
+offset_bottom = 76.0
 text = "UI_CHAR_GO"
 
-[node name="BackButton" type="Button" parent="SelectLayer/Panel/Content" unique_id=141066623]
-custom_minimum_size = Vector2(0, 56)
-layout_mode = 2
+[node name="BackButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=141066623]
+custom_minimum_size = Vector2(440, 76)
+layout_mode = 0
+offset_right = 440.0
+offset_bottom = 76.0
+theme_override_styles/disabled = SubResource("StyleBoxTexture_select_danger_disabled")
+theme_override_styles/hover = SubResource("StyleBoxTexture_select_danger_hover")
+theme_override_styles/normal = SubResource("StyleBoxTexture_select_danger_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_select_danger_pressed")
 text = "UI_BACK"
 
 [node name="SettingsLayer" type="Control" parent="." unique_id=1137753388]
@@ -547,9 +611,9 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 [connection signal="pressed" from="MenuLayer/Menu/QuitButton" to="." method="OnQuitPressed"]
 [connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/RangedYin" to="." method="OnRangedYin"]
 [connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/MeleeYin" to="." method="OnMeleeYin"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/SwitchButton" to="." method="OnSwitchCharacter"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/GoButton" to="." method="OnGoPressed"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/BackButton" to="." method="OnBackPressed"]
+[connection signal="pressed" from="SelectLayer/Panel/SelectRail/SwitchButton" to="." method="OnSwitchCharacter"]
+[connection signal="pressed" from="SelectLayer/Panel/SelectRail/GoButton" to="." method="OnGoPressed"]
+[connection signal="pressed" from="SelectLayer/Panel/SelectRail/BackButton" to="." method="OnBackPressed"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
 [connection signal="pressed" from="ModeLayer/ModeBack" to="." method="OnModeBack"]
 [connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]

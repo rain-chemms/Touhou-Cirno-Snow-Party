@@ -3,10 +3,9 @@ using CirnoSnowParty.Core;
 
 namespace CirnoSnowParty.Gameplay
 {
-    /// <summary>训练室：生成角色与训练人偶，ESC 返回角色选择。</summary>
+    /// <summary>训练室：生成角色与训练人偶。</summary>
     public partial class TrainingRoom : Node3D
     {
-        private Label _loadoutLabel;
         private PlayerController _botDummy;
         private TrainingBot _bot;
         private Button _botAttackButton;
@@ -28,13 +27,6 @@ namespace CirnoSnowParty.Gameplay
         public override void _Ready()
         {
             BuildMeshColliders();
-            _loadoutLabel = GetNodeOrNull<Label>("%LoadoutLabel");
-            if (_loadoutLabel != null && GameState.Instance != null)
-            {
-                _loadoutLabel.Text =
-                    $"R: {GameState.Instance.RangedWeapon}   M: {GameState.Instance.MeleeWeapon}   Spell: {string.Join(", ", GameState.Instance.Spells)}";
-            }
-
             SetupBotControls();
         }
 
@@ -256,18 +248,5 @@ namespace CirnoSnowParty.Gameplay
             AddChild(cirno);
         }
 
-        public override void _UnhandledInput(InputEvent @event)
-        {
-            if (@event.IsActionPressed("ui_cancel"))
-            {
-                OnExit();
-                GetViewport().SetInputAsHandled();
-            }
-        }
-
-        public void OnExit()
-        {
-            GameState.GoTo("res://scenes/ui/screens/characterSelect.tscn");
-        }
     }
 }

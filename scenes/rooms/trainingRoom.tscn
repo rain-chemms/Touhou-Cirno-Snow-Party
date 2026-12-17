@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/gameplay/TrainingRoom.cs" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/screens/pauseMenu.tscn" id="8_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/battleHud.tscn" id="2_hud"]
-[ext_resource type="Theme" path="res://gameAsset/themes/snowyTheme.tres" id="3_theme"]
 [ext_resource type="PackedScene" path="res://scenes/characters/cirno.tscn" id="4_cirno"]
 [ext_resource type="Script" path="res://scripts/gameplay/PlayerController.cs" id="5_player"]
 [ext_resource type="PackedScene" path="res://gameAsset/models/character/trainingDummy/trainingDummy.gltf" id="6_dummy"]
@@ -155,24 +154,3 @@ shape = SubResource("Sph_small")
 
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
 
-[node name="TopBar" type="HBoxContainer" parent="."]
-offset_left = 640.0
-offset_top = 964.0
-offset_right = 1200.0
-offset_bottom = 1024.0
-theme = ExtResource("3_theme")
-theme_override_constants/separation = 16
-
-[node name="LoadoutLabel" type="Label" parent="TopBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
-text = "R: snowball   M: snowSword   Spell: iceShardBurst"
-
-[node name="ExitButton" type="Button" parent="TopBar"]
-custom_minimum_size = Vector2(160, 56)
-layout_mode = 2
-text = "UI_BACK"
-
-[connection signal="pressed" from="TopBar/ExitButton" to="." method="OnExit"]

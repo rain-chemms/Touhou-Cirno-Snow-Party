@@ -1177,6 +1177,7 @@ namespace CirnoSnowParty.Gameplay
                             if (box.Owner3D is TrainingDummy dummy)
                             {
                                 dummy.TakeDamage(damage);
+                                (GetParent() as PlayerController)?.AddPowerFromDamage(damage);
                             }
                             else if (box.Owner3D is PlayerController pc && !pc.IsInvulnerable)
                             {
@@ -1325,8 +1326,14 @@ namespace CirnoSnowParty.Gameplay
                     continue;
                 }
 
+                if (target.IsKnockdownInvulnerable)
+                {
+                    continue;
+                }
+
                 // 普通冰冻射线：触发普通受击动画
                 target.TakeDamage(pair.Value, GlobalPosition, 0f, false);
+                (GetParent() as PlayerController)?.AddPowerFromDamage(pair.Value);
             }
 
             _playerDamageAccum.Clear();
@@ -1341,7 +1348,13 @@ namespace CirnoSnowParty.Gameplay
 
                 // 极光（蓄力攻击）：较小的击飞，按 TakeDamage 的击飞叠加规则继续累积；
                 // 命中后使目标浮空定身，避免落地保护中断持续伤害/击飞
+                if (target.IsKnockdownInvulnerable)
+                {
+                    continue;
+                }
+
                 target.TakeDamage(pair.Value, GlobalPosition, UltimateKnockbackForce, true, 2.6f);
+                (GetParent() as PlayerController)?.AddPowerFromDamage(pair.Value);
                 if (!target.IsDead)
                 {
                     target.ApplyFrostSuspension(0.35f, 0.85f);
@@ -1390,7 +1403,9 @@ namespace CirnoSnowParty.Gameplay
                         continue;   // 同一目标多个受击盒只结算一次
                     }
 
-                    dummy.TakeDamage(UltimateDamagePerSecond * box.DamageMultiplier * dt);
+                    var damage = UltimateDamagePerSecond * box.DamageMultiplier * dt;
+                    dummy.TakeDamage(damage);
+                    (GetParent() as PlayerController)?.AddPowerFromDamage(damage);
                 }
                 else if (box.Owner3D is PlayerController pc)
                 {

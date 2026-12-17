@@ -14,7 +14,6 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float JumpVelocity { get; set; } = 6.2f;
         [Export] public float Gravity { get; set; } = 18f;
         [Export] public float HoverGravityScale { get; set; } = 0.25f;
-        [Export] public float HoverMaxTime { get; set; } = 2.0f;
         [Export] public float HoverManaPerSecond { get; set; } = 14f;
         [Export] public float RollDistance { get; set; } = 3.4f;
         [Export] public float RollTime { get; set; } = 0.38f;
@@ -36,6 +35,16 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float MaxHealth { get; set; } = 100f;
         [Export] public float MaxMana { get; set; } = 100f;
         [Export] public float MaxStamina { get; set; } = 100f;
+
+        /// <summary>普通状态的球形P点拾取半径（米）。</summary>
+        [Export] public float PickupRadius { get; set; } = 1.2f;
+
+        /// <summary>潜行状态的球形P点拾取半径（米）。</summary>
+        [Export] public float SneakPickupRadius { get; set; } = 2.2f;
+
+        public const float MaxPower = 4f;
+        public const float PowerOverflowLimit = 5f;
+        public const float PowerPerDamage = 0.01f;
         [Export] public NodePath CameraPath { get; set; } = new NodePath("../Camera3D");
 
         /// <summary>是否为可操控角色。训练人偶设为 false：外观/动画/碰撞/受击盒与玩家相同，但不读取输入、不控制相机。</summary>
@@ -50,15 +59,94 @@ namespace CirnoSnowParty.Gameplay
         public float Health { get; private set; }
         public float Mana { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
+
+        /// <summary>P点：符卡蓄能资源。可临时高于4.00，到达5.00时回到4.00并给予一个道具。</summary>
+        public float Power { get; private set; }
+
+        /// <summary>P点整数威力等级（0~4）。后续符卡/弹幕可按此等级做逐级强化。</summary>
+        public int PowerLevel => Mathf.Clamp(Mathf.FloorToInt(Power + 0.0001f), 0, 4);
+
+        /// <summary>当前携带符卡的P点威力倍率；供已实现的符卡效果读取。</summary>
+        public float SpellPowerMultiplier => 1f + PowerLevel * 0.25f;
+
+        /// <summary>本次符卡释放时锁定的P点等级（消耗P点前），供弹幕/效果按等级逐级强化。</summary>
+        public int LastSpellCastPowerLevel { get; private set; }
+        public float LastSpellCastPowerMultiplier => 1f + LastSpellCastPowerLevel * 0.25f;
+
+        private int _spellIndex;
+
+        public int CurrentSpellIndex
+        {
+            get
+            {
+                var count = GameState.Instance?.Spells?.Length ?? 0;
+                return count > 0 ? Mathf.PosMod(_spellIndex, count) : 0;
+            }
+        }
+
+        /// <summary>每次按下切换符卡都会递增，HUD用它在按下瞬间播放轮盘转动。</summary>
+        public int SpellSwitchSerial { get; private set; }
+
+        public int LastSpellSwitchDirection { get; private set; } = 1;
+
+        public string CurrentSpellId
+        {
+            get
+            {
+                if (_botActive && !string.IsNullOrEmpty(_botSpell))
+                {
+                    return _botSpell;
+                }
+
+                var spells = GameState.Instance?.Spells;
+                return spells is { Length: > 0 } ? spells[CurrentSpellIndex] : "iceShardBurst";
+            }
+        }
+
+        public float CurrentSpellPowerCost => GetSpellPowerCost(CurrentSpellId);
+
+        /// <summary>切换当前符卡（Ctrl切换符卡）；只有一张时也会触发轮盘转动反馈。</summary>
+        public void SwitchSpell(int direction = 1)
+        {
+            var spells = GameState.Instance?.Spells;
+            if (spells is { Length: > 0 })
+            {
+                _spellIndex = Mathf.PosMod(_spellIndex + direction, spells.Length);
+            }
+
+            LastSpellSwitchDirection = direction >= 0 ? 1 : -1;
+            SpellSwitchSerial++;
+            OnSpellSwitched?.Invoke(LastSpellSwitchDirection);
+        }
+
+        /// <summary>P点拾取球心：角色身体中心。</summary>
+        public Vector3 PickupCenter => GlobalPosition + Vector3.Up * 1.0f;
+
+        /// <summary>当前球形P点拾取半径；潜行时扩大。</summary>
+        public float CurrentPickupRadius => IsControllable && Input.IsActionPressed("sneak")
+            ? SneakPickupRadius
+            : PickupRadius;
+
+        public static float GetSpellPowerCost(string spellId) => spellId switch
+        {
+            "iceShardBurst" => 2f,
+            _ => 1f,
+        };
         /// <summary>倒地/起身保护期间：完全无敌，且子弹不会命中。</summary>
         public bool IsKnockdownInvulnerable => !IsDead &&
             (_stunPhase == 3 || (_stunPhase == 1 && IsOnFloor() && Velocity.Y <= 0.1f));
 
         public bool IsInvulnerable => _rollTimer > 0f || IsKnockdownInvulnerable;
         public bool IsDazed => _stunPhase == 2;
+        public bool IsSneaking => IsControllable && Input.IsActionPressed("sneak");
+        public bool IsRolling => _rollTimer > 0f;
         public bool IsHovering => _hovering;
         public bool IsCharging => _charging;
         public bool IsMeleeCharging => _meleeCharging;
+        public bool IsMeleeAttacking => _meleeTimer > 0f;
+        public float MeleeChargeRatio => _meleeCharging
+            ? Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f)
+            : 0f;
         public float ItemCharges { get; private set; } = 3f;
 
         private const float ClipBlend = 0.28f;
@@ -158,6 +246,9 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>人偶 Bot 是否可以下达输入（未死亡、未处于受击硬直/眩晕）。</summary>
         public bool CanUseBotInput => _botActive && !IsControlLocked && !IsDead;
 
+        /// <summary>Bot 当前是否可以开始一次翻滚（不死、不在硬直、不已在翻滚、不被极光锁定）。</summary>
+        public bool CanBotRoll => CanUseBotInput && _rollTimer <= 0f && !(_frostRay?.IsLocked ?? false);
+
         /// <summary>启用/关闭虚拟输入。Bot 与玩家共用同一套移动、蓄力、射击、近战与取消链逻辑。</summary>
         public void SetBotControl(bool enabled)
         {
@@ -169,6 +260,91 @@ namespace CirnoSnowParty.Gameplay
                 _botJumpQueued = false;
                 _botAttackHeld = false;
                 _botMeleeHeld = false;
+            }
+        }
+
+        /// <summary>获得P点；超过4.00会继续累计，到达5.00时扣回4.00并转化为一个道具。</summary>
+        public void AddPower(float amount)
+        {
+            if (amount <= 0f)
+            {
+                return;
+            }
+
+            Power = Mathf.Min(Power + amount, PowerOverflowLimit);
+            if (Power >= PowerOverflowLimit - 0.0001f)
+            {
+                Power = MaxPower;
+                ItemCharges = Mathf.Min(ItemCharges + 1f, 99f);
+                OnItemGranted?.Invoke();
+            }
+
+            OnPowerChanged?.Invoke(Power);
+        }
+
+        /// <summary>造成的实际伤害按比例转化为P点。</summary>
+        public void AddPowerFromDamage(float damageDealt)
+        {
+            if (damageDealt > 0f)
+            {
+                AddPower(damageDealt * PowerPerDamage);
+            }
+        }
+
+        /// <summary>尝试消耗P点，成功返回 true。</summary>
+        public bool SpendPower(float amount)
+        {
+            if (amount <= 0f)
+            {
+                return true;
+            }
+
+            if (Power + 0.0001f < amount)
+            {
+                return false;
+            }
+
+            Power = Mathf.Max(0f, Power - amount);
+            OnPowerChanged?.Invoke(Power);
+            return true;
+        }
+
+        /// <summary>
+        /// 被击倒时损失P点（高于3.00损失2.00，否则1.00，角色自身P点最低为0.00），
+        /// 但爆出的3D P点总量至少为1.00P；即使角色P点不足1.00也会爆出至少1.00P。
+        /// </summary>
+        private void LosePowerOnKnockdown()
+        {
+            var dropAmount = Power > 3f ? 2f : 1f;
+            Power = Mathf.Max(0f, Power - dropAmount);
+            OnPowerChanged?.Invoke(Power);
+            SpawnPowerDrops(dropAmount);
+        }
+
+        /// <summary>把损失的P点随机拆成4~9个、每个数值随机的3D P点并爆出。</summary>
+        private void SpawnPowerDrops(float totalLoss)
+        {
+            var count = GD.RandRange(4, 9);
+            var weights = new float[count];
+            var totalWeight = 0f;
+
+            for (var i = 0; i < count; i++)
+            {
+                weights[i] = (float)GD.RandRange(0.55, 1.0);
+                totalWeight += weights[i];
+            }
+
+            var remaining = totalLoss;
+            for (var i = 0; i < count; i++)
+            {
+                var amount = i == count - 1 ? remaining : totalLoss * weights[i] / totalWeight;
+                amount = Mathf.Min(amount, remaining);
+                remaining = Mathf.Max(0f, remaining - amount);
+
+                if (amount > 0.0001f)
+                {
+                    PowerPickup3D.Spawn(this, amount);
+                }
             }
         }
 
@@ -185,6 +361,25 @@ namespace CirnoSnowParty.Gameplay
         public void BotRequestJump()
         {
             _botJumpQueued = true;
+        }
+
+        /// <summary>Bot 请求翻滚（用于躲避子弹），方向为世界坐标的 XZ 向量；成功启动返回 true。</summary>
+        public bool BotRequestRoll(Vector2 direction)
+        {
+            if (!CanBotRoll)
+            {
+                return false;
+            }
+
+            var worldDirection = new Vector3(direction.X, 0f, direction.Y);
+            if (worldDirection.LengthSquared() < 0.01f)
+            {
+                return false;
+            }
+
+            _frostRay?.CancelFire();
+            StartRoll(worldDirection);
+            return true;
         }
 
         /// <summary>Bot 关闭蓄力时直接进行一次普通远程射击。</summary>
@@ -280,6 +475,8 @@ namespace CirnoSnowParty.Gameplay
             Health = MaxHealth;
             Mana = MaxMana;
             Stamina = MaxStamina;
+            Power = 0f;
+            OnPowerChanged?.Invoke(0f);
             _stunPhase = 0;
             _stunPhaseTimer = 0f;
             _stunTimer = 0f;
@@ -367,6 +564,8 @@ namespace CirnoSnowParty.Gameplay
         private Tween _hoverSfxTween;
         private CpuParticles3D _runMist;
         private readonly System.Collections.Generic.List<CpuParticles3D> _hoverWindGroup = new();
+        private readonly System.Collections.Generic.List<int> _hoverWindTierIndices = new();
+        private CpuParticles3D _hoverSpark;
         private bool _hoverWindActive;
         private float _hoverTurn;
         private float _hoverLastYaw;
@@ -379,7 +578,6 @@ namespace CirnoSnowParty.Gameplay
         private int _jumpsUsed;
         private bool _hovering;
         private bool _hoverBlocked;
-        private float _hoverTimer;
         private float _rollTimer;
         private float _rollDistanceLeft;
         private float _rollRecovery;
@@ -900,7 +1098,7 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
-        /// <summary>悬浮且移动时喷风痕；转向越快，粒子越小、越密，避免单个大粒子的割裂感。</summary>
+        /// <summary>悬浮且移动时喷风痕；转向越快，新发射的风痕越小（切换固定尺寸档位），已发射粒子保持原尺寸。</summary>
         private void UpdateHoverWind(float dt)
         {
             if (_hoverWindGroup.Count == 0)
@@ -931,6 +1129,11 @@ namespace CirnoSnowParty.Gameplay
                             wind.Emitting = false;   // 只停发射，旧粒子继续飘散
                         }
                     }
+
+                    if (_hoverSpark != null && IsInstanceValid(_hoverSpark))
+                    {
+                        _hoverSpark.Emitting = false;
+                    }
                 }
 
                 return;
@@ -938,11 +1141,9 @@ namespace CirnoSnowParty.Gameplay
 
             _hoverWindActive = true;
 
-            // 转向越快 → 激活越多发射器（3 → 6）
-            var activeCount = Mathf.RoundToInt(Mathf.Lerp(3f, _hoverWindGroup.Count, _hoverTurn));
-
-            // 转向越快 → 粒子越小
-            var sizeScale = Mathf.Lerp(1f, 0.32f, _hoverTurn);
+            // 转向越快 → 新发射的粒子越小。已发射粒子的尺寸不会被改变，
+            // 因此只切换“下一次发射使用哪一档固定尺寸的发射器”，不修改正在发射器上的 ScaleAmount。
+            var tier = Mathf.RoundToInt(Mathf.Clamp(_hoverTurn, 0f, 1f) * (HoverWindTierScales.Length - 1));
 
             for (var i = 0; i < _hoverWindGroup.Count; i++)
             {
@@ -952,10 +1153,15 @@ namespace CirnoSnowParty.Gameplay
                     continue;
                 }
 
+                var tierIndex = i < _hoverWindTierIndices.Count ? _hoverWindTierIndices[i] : 0;
                 wind.GlobalRotation = new Vector3(0f, yaw, 0f);
-                wind.Emitting = i < activeCount;
-                wind.ScaleAmountMin = 0.5f * sizeScale;
-                wind.ScaleAmountMax = 1.6f * sizeScale;
+                wind.Emitting = tierIndex == tier;
+            }
+
+            if (_hoverSpark != null && IsInstanceValid(_hoverSpark))
+            {
+                _hoverSpark.GlobalRotation = new Vector3(0f, yaw, 0f);
+                _hoverSpark.Emitting = true;
             }
         }
 
@@ -1093,7 +1299,10 @@ namespace CirnoSnowParty.Gameplay
             "res://gameAsset/models/vfx/particles/mist/mistStreakL.gltf",
         };
 
-        /// <summary>悬浮风痕发射器：三种长度 × 2 组，共 6 组，转向越快激活越多。</summary>
+        /// <summary>悬空风痕的固定尺寸档位：转向时只切换发射档位，不改变已发射粒子。</summary>
+        private static readonly float[] HoverWindTierScales = { 1.0f, 0.82f, 0.64f, 0.48f, 0.32f };
+
+        /// <summary>悬浮风痕发射器：三种长度 × 五个固定尺寸档位，每档独立开关。</summary>
         private void EnsureHoverWind()
         {
             if (_hoverWindGroup.Count > 0)
@@ -1101,47 +1310,85 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            for (var duplicate = 0; duplicate < 2; duplicate++)
+            for (var tier = 0; tier < HoverWindTierScales.Length; tier++)
             {
+                var tierScale = HoverWindTierScales[tier];
                 foreach (var path in HoverWindShapes)
                 {
                     var wind = new CpuParticles3D
                     {
                         Name = "HoverWind",
-                        Amount = 7,
-                        Lifetime = 0.75f,
+                        Amount = 12,
+                        Lifetime = 1.05f,
                         LocalCoords = false,
                         Direction = Vector3.Back,
-                        Spread = 6f,
-                        InitialVelocityMin = 0.6f,
-                        InitialVelocityMax = 1.6f,
-                        Gravity = Vector3.Zero,
-                        DampingMin = 0.8f,
+                        Spread = 7f,
+                        InitialVelocityMin = 0.35f,
+                        InitialVelocityMax = 1.15f,
+                        Gravity = new Vector3(0f, 0.12f, 0f),
+                        DampingMin = 0.9f,
                         DampingMax = 1.8f,
-                        ScaleAmountMin = 0.5f,
-                        ScaleAmountMax = 1.6f,
-                        Color = new Color(0.9f, 0.97f, 1f, 0.8f),
-                        Mesh = LoadMistMesh(path),
+                        ScaleAmountMin = 0.55f * tierScale,
+                        ScaleAmountMax = 1.8f * tierScale,
+                        Color = new Color(0.94f, 0.98f, 1f, 0.9f),
+                        Mesh = LoadMistMesh(path, true),
                         EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
-                        EmissionBoxExtents = new Vector3(0.4f, 0.5f, 0.22f),
-                        Position = new Vector3(0f, 0.85f, -0.28f),
+                        EmissionBoxExtents = new Vector3(0.32f, 0.42f, 0.16f),
+                        Position = new Vector3(0f, 0.88f, -0.32f),
                         Emitting = false,
                     };
 
                     var ramp = new Gradient();
                     ramp.Colors = new[]
                     {
-                        new Color(0.92f, 0.98f, 1f, 0.75f),
-                        new Color(0.9f, 0.97f, 1f, 0.3f),
-                        new Color(0.9f, 0.97f, 1f, 0f),
+                        new Color(0.95f, 0.99f, 1f, 0.9f),
+                        new Color(0.82f, 0.95f, 1f, 0.48f),
+                        new Color(0.72f, 0.9f, 1f, 0f),
                     };
-                    ramp.Offsets = new[] { 0f, 0.45f, 1f };
+                    ramp.Offsets = new[] { 0f, 0.42f, 1f };
                     wind.ColorRamp = ramp;
 
                     AddChild(wind);
                     _hoverWindGroup.Add(wind);
+                    _hoverWindTierIndices.Add(tier);
                 }
             }
+
+            // 细小雪花：夹在风痕之间跟随拖尾慢慢飘散，让悬空移动的轨迹更清楚
+            _hoverSpark = new CpuParticles3D
+            {
+                Name = "HoverSpark",
+                Amount = 14,
+                Lifetime = 0.95f,
+                LocalCoords = false,
+                Direction = Vector3.Back,
+                Spread = 16f,
+                InitialVelocityMin = 0.25f,
+                InitialVelocityMax = 1.0f,
+                Gravity = new Vector3(0f, -0.12f, 0f),
+                DampingMin = 0.5f,
+                DampingMax = 1.3f,
+                AngularVelocityMin = -120f,
+                AngularVelocityMax = 120f,
+                ScaleAmountMin = 0.32f,
+                ScaleAmountMax = 0.78f,
+                Color = new Color(0.86f, 0.97f, 1f, 0.95f),
+                Mesh = CreateSnowflakeQuad(),
+                EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+                EmissionBoxExtents = new Vector3(0.32f, 0.38f, 0.12f),
+                Position = new Vector3(0f, 0.92f, -0.3f),
+                Emitting = false,
+            };
+            var sparkRamp = new Gradient();
+            sparkRamp.Colors = new[]
+            {
+                new Color(0.9f, 0.98f, 1f, 0.95f),
+                new Color(0.72f, 0.92f, 1f, 0.55f),
+                new Color(0.65f, 0.88f, 1f, 0f),
+            };
+            sparkRamp.Offsets = new[] { 0f, 0.5f, 1f };
+            _hoverSpark.ColorRamp = sparkRamp;
+            AddChild(_hoverSpark);
         }
 
         /// <summary>跑步脚底小粒子（常驻发射器，靠 Emitting 开关）。</summary>
@@ -1286,7 +1533,7 @@ namespace CirnoSnowParty.Gameplay
         };
 
         /// <summary>取指定形状的雪雾网格，并套上雪雾材质。</summary>
-        private static Mesh LoadMistMesh(string path)
+        private static Mesh LoadMistMesh(string path, bool brightHover = false)
         {
             var scene = GD.Load<PackedScene>(path);
             if (scene != null)
@@ -1299,26 +1546,39 @@ namespace CirnoSnowParty.Gameplay
 
                 if (result != null && result.GetSurfaceCount() > 0)
                 {
-                    result.SurfaceSetMaterial(0, CreateMistMaterial());
+                    result.SurfaceSetMaterial(0, CreateMistMaterial(brightHover));
                     return result;
                 }
             }
 
             var fallback = new SphereMesh { Radius = 0.12f, Height = 0.24f, RadialSegments = 10, Rings = 6 };
-            fallback.Material = (Material)CreateMistMaterial();
+            fallback.Material = (Material)CreateMistMaterial(brightHover);
             return fallback;
         }
 
-        /// <summary>雪雾材质：柔软体积 + 边缘渐隐，并按翻滚随机轻微偏色。</summary>
-        private static ShaderMaterial CreateMistMaterial()
+        /// <summary>雪雾材质：柔软体积 + 边缘渐隐；悬空风痕使用更亮的冰蓝发光。</summary>
+        private static ShaderMaterial CreateMistMaterial(bool brightHover = false)
         {
             var shader = GD.Load<Shader>("res://gameAsset/shaders/snowMistParticle.gdshader");
             var material = new ShaderMaterial { Shader = shader };
             var tint = (float)GD.RandRange(-0.03, 0.03);
-            material.SetShaderParameter("core_color", new Color(0.97f + tint, 0.99f, 1f));
-            material.SetShaderParameter("edge_color", new Color(0.78f, 0.90f, 1f));
-            material.SetShaderParameter("softness", (float)GD.RandRange(1.6, 3.0));
-            material.SetShaderParameter("alpha_mul", (float)GD.RandRange(0.75, 0.95));
+
+            if (brightHover)
+            {
+                material.SetShaderParameter("core_color", new Color(0.93f + tint, 0.98f, 1f));
+                material.SetShaderParameter("edge_color", new Color(0.55f, 0.84f, 1f));
+                material.SetShaderParameter("softness", (float)GD.RandRange(1.25, 2.1));
+                material.SetShaderParameter("alpha_mul", (float)GD.RandRange(0.9, 1.0));
+                material.SetShaderParameter("glow", (float)GD.RandRange(0.45, 0.75));
+            }
+            else
+            {
+                material.SetShaderParameter("core_color", new Color(0.97f + tint, 0.99f, 1f));
+                material.SetShaderParameter("edge_color", new Color(0.78f, 0.90f, 1f));
+                material.SetShaderParameter("softness", (float)GD.RandRange(1.6, 3.0));
+                material.SetShaderParameter("alpha_mul", (float)GD.RandRange(0.75, 0.95));
+            }
+
             return material;
         }
 
@@ -1401,7 +1661,7 @@ namespace CirnoSnowParty.Gameplay
                 _hoverBlocked = false;
             }
 
-            if (!IsOnFloor() && jumpHeld && !_hoverBlocked && Velocity.Y < 1.0f && _hoverTimer < HoverMaxTime && Mana > 0f)
+            if (!IsOnFloor() && jumpHeld && !_hoverBlocked && Velocity.Y < 1.0f && Mana > 0f)
             {
                 if (!_hovering)
                 {
@@ -1410,13 +1670,14 @@ namespace CirnoSnowParty.Gameplay
                 }
 
                 _hovering = true;
-                _hoverTimer += dt;
                 Mana -= HoverManaPerSecond * dt;
                 Velocity = new Vector3(Velocity.X, 0f, Velocity.Z);
                 if (Mana <= 0f)
                 {
                     Mana = 0f;
                     _hovering = false;
+                    // 灵力耗尽而退出悬空：本次按住空格期间不再自动重新进入悬空
+                    _hoverBlocked = true;
                     PlayClip("Jump");
                 }
             }
@@ -1426,6 +1687,10 @@ namespace CirnoSnowParty.Gameplay
                 {
                     PlayClip(IsOnFloor() ? "Idle" : "Jump");
                     StopHoverSfx();
+                    if (Mana <= 0f)
+                    {
+                        _hoverBlocked = true;
+                    }
                 }
 
                 _hovering = false;
@@ -1435,7 +1700,6 @@ namespace CirnoSnowParty.Gameplay
             if (IsOnFloor())
             {
                 _jumpsUsed = 0;
-                _hoverTimer = 0f;
                 _hoverBlocked = false;
                 if (_hovering)
                 {
@@ -1468,6 +1732,7 @@ namespace CirnoSnowParty.Gameplay
             if (knockedOut)
             {
                 // 生命值归零：不再播放 Knockback 击倒，直接进入 Dazed 晕倒，本次眩晕结束时原地满血复活
+                LosePowerOnKnockdown();
                 _revivePending = true;
                 _frostSuspensionActive = false;
                 _frostSuspensionTimer = 0f;
@@ -1565,7 +1830,6 @@ namespace CirnoSnowParty.Gameplay
                 _frostSuspensionActive = true;
                 _hovering = false;
                 _hoverBlocked = true;
-                _hoverTimer = 0f;
                 StopHoverSfx();
             }
 
@@ -1607,7 +1871,6 @@ namespace CirnoSnowParty.Gameplay
             Velocity = new Vector3(0f, Mathf.Min(Velocity.Y, 0f), 0f);
             _hovering = false;
             _hoverBlocked = true;
-            _hoverTimer = 0f;
             StopHoverSfx();
             PlayClipForce("GetUp", 0.02f);
         }
@@ -1644,7 +1907,6 @@ namespace CirnoSnowParty.Gameplay
             // 受击立即取消漂浮/悬浮，并阻止本次长按空格中立即再次进入悬浮
             _hovering = false;
             _hoverBlocked = true;
-            _hoverTimer = 0f;
             StopHoverSfx();
         }
 
@@ -1754,6 +2016,7 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            if (Input.IsActionJustPressed("switchSpell")) SwitchSpell(1);
             if (Input.IsActionJustPressed("skill1")) TrySkill1();
             if (Input.IsActionJustPressed("skill2")) TrySkill2();
             if (Input.IsActionJustPressed("spell")) TrySpell();
@@ -1886,12 +2149,22 @@ namespace CirnoSnowParty.Gameplay
         public void TrySpell()
         {
             SheatheSword();
-            if (_spellTimer > 0f || Mana < 60f) return;
+            if (_spellTimer > 0f) return;
+
+            var cost = CurrentSpellPowerCost;
+            if (Power + 0.0001f < cost)
+            {
+                OnSpellBlocked?.Invoke(cost);
+                return;
+            }
+
             if (!BeginAction("spell", AttackLockTime)) return;
+            LastSpellCastPowerLevel = PowerLevel;
+            if (!SpendPower(cost)) return;
             _spellTimer = 18f;
-            Mana -= 60f;
             PlayAttackAnim("RangedAttack", _rangedAnimLength);
             OnSpellCast?.Invoke();
+            OnSpellCastPowered?.Invoke(LastSpellCastPowerLevel);
         }
 
         public void TryItem()
@@ -1933,7 +2206,6 @@ namespace CirnoSnowParty.Gameplay
             if (!_hovering) return;
             _hovering = false;
             _hoverBlocked = true;
-            _hoverTimer = 0f;
             PlayClip(IsOnFloor() ? "Idle" : "Jump");
         }
 
@@ -2396,7 +2668,9 @@ namespace CirnoSnowParty.Gameplay
                 headshot = box.PartName == "head";
                 if (box.Owner3D is TrainingDummy dummy && damaged.Add(dummy))
                 {
-                    dummy.TakeDamage(MeleeDamage * box.DamageMultiplier * (1f + 0.6f * damageRatio));
+                    var damage = MeleeDamage * box.DamageMultiplier * (1f + 0.6f * damageRatio);
+                    dummy.TakeDamage(damage);
+                    AddPowerFromDamage(damage);
                 }
                 else if (box.Owner3D is PlayerController pc && pc != this && !pc.IsDead && !pc.IsInvulnerable && damagedPlayers.Add(pc))
                 {
@@ -2410,6 +2684,7 @@ namespace CirnoSnowParty.Gameplay
                     {
                         pc.TakeDamage(damage, GlobalPosition, 3f + 3f * damageRatio);
                     }
+                    AddPowerFromDamage(damage);
                 }
 
                 if (!hitAny)
@@ -3583,5 +3858,10 @@ namespace CirnoSnowParty.Gameplay
         public event System.Action<int> OnSkillPerformed;
         public event System.Action OnSpellCast;
         public event System.Action OnItemUsed;
+        public event System.Action<float> OnPowerChanged;
+        public event System.Action OnItemGranted;
+        public event System.Action<float> OnSpellBlocked;
+        public event System.Action<int> OnSpellCastPowered;
+        public event System.Action<int> OnSpellSwitched;
     }
 }

@@ -16,6 +16,7 @@ namespace CirnoSnowParty.Gameplay
 
         public Vector3 Direction { get; set; } = Vector3.Forward;
         public PlayerController Shooter { get; set; }
+        public Vector3 CurrentVelocity => _exploded ? Vector3.Zero : Direction.Normalized() * _speed;
 
         private float _speed;
         private float _travelled;
@@ -24,6 +25,7 @@ namespace CirnoSnowParty.Gameplay
 
         public override void _Ready()
         {
+            AddToGroup("projectile");
             _speed = StartSpeed;
             _probe = new SphereShape3D { Radius = ProbeRadius };
         }
@@ -190,11 +192,13 @@ namespace CirnoSnowParty.Gameplay
             if (directHit != null && !directHit.IsDead)
             {
                 directHit.TakeDamage(Damage);
+                Shooter?.AddPowerFromDamage(Damage);
             }
 
             if (directPlayer != null && !directPlayer.IsDead)
             {
                 directPlayer.TakeDamage(Damage, GlobalPosition, 9f, true, 2.6f);
+                Shooter?.AddPowerFromDamage(Damage);
             }
 
             foreach (var node in GetTree().GetNodesInGroup("trainingDummy"))
@@ -206,6 +210,7 @@ namespace CirnoSnowParty.Gameplay
                     if (center.DistanceTo(GlobalPosition) <= ExplosionRadius)
                     {
                         dummy.TakeDamage(Damage);
+                        Shooter?.AddPowerFromDamage(Damage);
                     }
                 }
                 else if (node is PlayerController pc && pc != Shooter && !pc.IsDead && pc != directPlayer)
@@ -215,7 +220,11 @@ namespace CirnoSnowParty.Gameplay
                     if (distance <= ExplosionRadius)
                     {
                         var force = Mathf.Lerp(10f, 4f, Mathf.Clamp(distance / Mathf.Max(ExplosionRadius, 0.01f), 0f, 1f));
-                        pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
+                        if (!pc.IsKnockdownInvulnerable)
+                        {
+                            pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
+                            Shooter?.AddPowerFromDamage(Damage);
+                        }
                     }
                 }
             }
@@ -232,7 +241,11 @@ namespace CirnoSnowParty.Gameplay
                 if (distance <= ExplosionRadius)
                 {
                     var force = Mathf.Lerp(10f, 4f, Mathf.Clamp(distance / Mathf.Max(ExplosionRadius, 0.01f), 0f, 1f));
-                    pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
+                    if (!pc.IsKnockdownInvulnerable)
+                    {
+                        pc.TakeDamage(Damage, GlobalPosition, force, true, 2.6f);
+                        Shooter?.AddPowerFromDamage(Damage);
+                    }
                 }
             }
 

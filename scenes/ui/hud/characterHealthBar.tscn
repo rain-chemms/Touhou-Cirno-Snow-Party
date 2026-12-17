@@ -18,13 +18,30 @@ shader_parameter/fill_right = Color(0.32, 0.72, 0.95, 1)
 shader_parameter/low_fill_left = Color(1, 0.82, 0.48, 1)
 shader_parameter/low_fill_right = Color(1, 0.42, 0.38, 1)
 
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mana"]
+shader = ExtResource("2_shader")
+shader_parameter/fill = 1.0
+shader_parameter/trail = 1.0
+shader_parameter/breath = 1.0
+shader_parameter/bar_size = Vector2(80, 9)
+shader_parameter/corner_radius = 4.5
+shader_parameter/inner_inset = 2.0
+shader_parameter/outline_color = Color(0.09, 0.15, 0.22, 1)
+shader_parameter/panel_color = Color(0.93, 0.97, 1, 1)
+shader_parameter/fill_left = Color(0.68, 0.93, 1, 1)
+shader_parameter/fill_right = Color(0.2, 0.58, 0.92, 1)
+shader_parameter/low_fill_left = Color(0.68, 0.93, 1, 1)
+shader_parameter/low_fill_right = Color(0.2, 0.58, 0.92, 1)
+shader_parameter/trail_color = Color(0.78, 0.94, 1, 1)
+
 [node name="CharacterHealthBar" type="CanvasLayer"]
 layer = 5
 script = ExtResource("1_script")
 
 [node name="BarRoot" type="Control" parent="."]
 offset_right = 98.0
-offset_bottom = 26.0
+offset_bottom = 36.0
 mouse_filter = 2
 
 [node name="BarVisual" type="ColorRect" parent="BarRoot"]
@@ -46,3 +63,12 @@ theme_override_fonts/font = ExtResource("3_font")
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ManaVisual" type="ColorRect" parent="BarRoot"]
+material = SubResource("ShaderMaterial_mana")
+offset_left = 9.0
+offset_top = 27.0
+offset_right = 89.0
+offset_bottom = 36.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

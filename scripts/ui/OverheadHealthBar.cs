@@ -6,15 +6,20 @@ namespace CirnoSnowParty.UI
     /// <summary>
     /// 角色头顶血条：跟随角色头部投影到屏幕，圆角卡通底板 + 渐变血条 +
     /// 当前/最大生命文字；低血量闪烁并随血量下降加速。
+    /// 可显示灵力的角色会在血条下方额外显示一条更细的蓝色灵力条。
     /// 支持挂在 PlayerController 或 TrainingDummy 节点下。
     /// </summary>
     public partial class OverheadHealthBar : CanvasLayer
     {
         private const float BarWidth = 98f;
         private const float BarHeight = 26f;
+        private const float ManaBarHeight = 9f;
+        private const float ManaBarWidth = 80f;
+        private const float ManaBarGap = 1f;
         private const float HeadOffset = 1.85f;
         private const float LowHealthThreshold = 0.3f;
         private const float FillSmoothTime = 0.34f;
+        private const float ManaFillSmoothTime = 0.26f;
         private const float TrailDelay = 0.15f;
         private const float TrailDrainTime = 0.55f;
 
@@ -25,12 +30,20 @@ namespace CirnoSnowParty.UI
         private ColorRect _barVisual;
         private Label _healthText;
         private ShaderMaterial _material;
+        private ColorRect _manaVisual;
+        private ShaderMaterial _manaMaterial;
+        private bool _hasMana;
 
         private float _displayedFill;
         private float _damageTrail;
         private float _trailDelayTimer;
         private bool _fillInitialized;
         private float _breathClock;
+
+        private float _displayedManaFill;
+        private float _manaTrail;
+        private float _manaTrailDelayTimer;
+        private bool _manaFillInitialized;
 
         public override void _Ready()
         {
@@ -73,10 +86,38 @@ namespace CirnoSnowParty.UI
                 _healthText.MouseFilter = Control.MouseFilterEnum.Ignore;
             }
 
+            _manaVisual = GetNodeOrNull<ColorRect>("BarRoot/ManaVisual");
+            _hasMana = _player != null;
+            if (_manaVisual != null)
+            {
+                _manaVisual.Position = new Vector2((BarWidth - ManaBarWidth) * 0.5f, BarHeight + ManaBarGap);
+                _manaVisual.Size = new Vector2(ManaBarWidth, ManaBarHeight);
+                _manaVisual.MouseFilter = Control.MouseFilterEnum.Ignore;
+                _manaVisual.Visible = _hasMana;
+                _manaMaterial = _manaVisual.Material as ShaderMaterial;
+                if (_manaMaterial != null)
+                {
+                    _manaMaterial = (ShaderMaterial)_manaMaterial.Duplicate();
+                    _manaVisual.Material = _manaMaterial;
+                    _manaMaterial.SetShaderParameter("bar_size", new Vector2(ManaBarWidth, ManaBarHeight));
+                    _manaMaterial.SetShaderParameter("corner_radius", 4.5f);
+                    _manaMaterial.SetShaderParameter("inner_inset", 2f);
+                    _manaMaterial.SetShaderParameter("fill", 1f);
+                    _manaMaterial.SetShaderParameter("fill_left", new Color(0.68f, 0.93f, 1f, 1f));
+                    _manaMaterial.SetShaderParameter("fill_right", new Color(0.2f, 0.58f, 0.92f, 1f));
+                    _manaMaterial.SetShaderParameter("low_fill_left", new Color(0.68f, 0.93f, 1f, 1f));
+                    _manaMaterial.SetShaderParameter("low_fill_right", new Color(0.2f, 0.58f, 0.92f, 1f));
+                    _manaMaterial.SetShaderParameter("trail_color", new Color(0.78f, 0.94f, 1f, 1f));
+                }
+            }
+
             ApplyTeamColors();
             _displayedFill = GetHealthRatio();
             _damageTrail = _displayedFill;
             _fillInitialized = true;
+            _displayedManaFill = GetManaRatio();
+            _manaTrail = _displayedManaFill;
+            _manaFillInitialized = true;
             Visible = false;
         }
 
@@ -173,11 +214,13 @@ namespace CirnoSnowParty.UI
             }
 
             Visible = true;
+            var totalHeight = _hasMana ? BarHeight + ManaBarGap + ManaBarHeight : BarHeight;
             if (_barRoot != null)
             {
+                _barRoot.Size = new Vector2(BarWidth, totalHeight);
                 _barRoot.Position = new Vector2(
                     screenPosition.X - BarWidth * 0.5f,
-                    screenPosition.Y - BarHeight - 2f);
+                    screenPosition.Y - totalHeight - 2f);
             }
 
             var maxHealth = GetMaxHealth();
@@ -225,6 +268,48 @@ namespace CirnoSnowParty.UI
             }
 
             UpdateLowHealthBreath(ratio, (float)delta);
+            UpdateManaBar((float)delta);
+        }
+
+        private void UpdateManaBar(float delta)
+        {
+            if (!_hasMana || _manaMaterial == null)
+            {
+                return;
+            }
+
+            var ratio = GetManaRatio();
+            if (!_manaFillInitialized)
+            {
+                _displayedManaFill = ratio;
+                _manaTrail = ratio;
+                _manaFillInitialized = true;
+            }
+            else
+            {
+                if (ratio < _displayedManaFill - 0.0001f)
+                {
+                    _manaTrail = Mathf.Max(_manaTrail, _displayedManaFill);
+                    _manaTrailDelayTimer = TrailDelay;
+                }
+
+                _displayedManaFill = Mathf.MoveToward(_displayedManaFill, ratio, delta / ManaFillSmoothTime);
+
+                if (_manaTrailDelayTimer > 0f)
+                {
+                    _manaTrailDelayTimer = Mathf.Max(0f, _manaTrailDelayTimer - delta);
+                }
+                else
+                {
+                    _manaTrail = Mathf.MoveToward(_manaTrail, _displayedManaFill, delta / TrailDrainTime);
+                }
+
+                _manaTrail = Mathf.Max(_manaTrail, _displayedManaFill);
+            }
+
+            _manaMaterial.SetShaderParameter("fill", _displayedManaFill);
+            _manaMaterial.SetShaderParameter("trail", _manaTrail);
+            _manaMaterial.SetShaderParameter("breath", 1f);
         }
 
         private float GetHealth()
@@ -251,6 +336,16 @@ namespace CirnoSnowParty.UI
         {
             var maxHealth = GetMaxHealth();
             return maxHealth > 0f ? Mathf.Clamp(GetHealth() / maxHealth, 0f, 1f) : 0f;
+        }
+
+        private float GetManaRatio()
+        {
+            if (_player == null || _player.MaxMana <= 0.001f)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp(_player.Mana / _player.MaxMana, 0f, 1f);
         }
 
         private void UpdateLowHealthBreath(float ratio, float delta)

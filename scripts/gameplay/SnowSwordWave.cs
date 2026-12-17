@@ -26,10 +26,12 @@ namespace CirnoSnowParty.Gameplay
         private readonly HashSet<TrainingDummy> _hit = new();
         private readonly HashSet<PlayerController> _hitPlayers = new();
         public PlayerController Shooter { get; set; }
+        public Vector3 CurrentVelocity => _released ? Vector3.Zero : GlobalTransform.Basis.Z * Speed;
         private readonly List<(GpuParticles3D node, ParticleProcessMaterial material, float rate, float lifetime)> _emitters = new();
 
         public override void _Ready()
         {
+            AddToGroup("projectile");
             BuildMesh();
             CreateEmitters();
             Scale = Vector3.One * VisualScale;
@@ -317,12 +319,16 @@ namespace CirnoSnowParty.Gameplay
 
                 if (box.Owner3D is TrainingDummy dummy && _hit.Add(dummy))
                 {
-                    dummy.TakeDamage(Damage * box.DamageMultiplier);
+                    var damage = Damage * box.DamageMultiplier;
+                    dummy.TakeDamage(damage);
+                    Shooter?.AddPowerFromDamage(damage);
                 }
                 else if (box.Owner3D is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable && _hitPlayers.Add(pc))
                 {
                     // 剑气只由满蓄力雪剑产生；保留击飞状态，但击飞力度远小于近战直接命中
-                    pc.TakeDamage(Damage * box.DamageMultiplier, GlobalPosition, 2f, true, 2.6f);
+                    var damage = Damage * box.DamageMultiplier;
+                    pc.TakeDamage(damage, GlobalPosition, 2f, true, 2.6f);
+                    Shooter?.AddPowerFromDamage(damage);
                 }
             }
         }

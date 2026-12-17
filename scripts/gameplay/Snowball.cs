@@ -17,6 +17,11 @@ namespace CirnoSnowParty.Gameplay
         private float _travelled;
         private bool _dying;
 
+        public override void _Ready()
+        {
+            AddToGroup("projectile");
+        }
+
         public override void _PhysicsProcess(double delta)
         {
             if (_dying)
@@ -50,7 +55,7 @@ namespace CirnoSnowParty.Gameplay
             // 射线检测：撞到场景物或命中受击盒
             var query = PhysicsRayQueryParameters3D.Create(GlobalPosition, next);
             query.CollideWithAreas = true;
-            query.Exclude = BuildKnockdownExclude();
+            query.Exclude = BuildInvulnerableExclude();
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
 
             if (hit.Count > 0)
@@ -64,12 +69,16 @@ namespace CirnoSnowParty.Gameplay
                 if (dummy != null)
                 {
                     headshot = GlobalPosition.Y - dummy.GlobalPosition.Y >= 1.25f;
-                    dummy.TakeDamage(Damage * (headshot ? 1.5f : 1f));
+                    var damage = Damage * (headshot ? 1.5f : 1f);
+                    dummy.TakeDamage(damage);
+                    Shooter?.AddPowerFromDamage(damage);
                 }
                 else if (playerTarget != null)
                 {
                     headshot = GlobalPosition.Y - playerTarget.GlobalPosition.Y >= 1.25f;
-                    playerTarget.TakeDamage(Damage * (headshot ? 1.5f : 1f), GlobalPosition, 2.5f);
+                    var damage = Damage * (headshot ? 1.5f : 1f);
+                    playerTarget.TakeDamage(damage, GlobalPosition, 2.5f);
+                    Shooter?.AddPowerFromDamage(damage);
                 }
 
                 Die(headshot);
@@ -127,7 +136,7 @@ namespace CirnoSnowParty.Gameplay
         {
             while (node != null)
             {
-                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsKnockdownInvulnerable)
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable)
                 {
                     return pc;
                 }
@@ -138,15 +147,15 @@ namespace CirnoSnowParty.Gameplay
             return null;
         }
 
-        /// <summary>收集倒地/起身保护中的角色刚体与受击盒 RID，让雪球直接穿过。</summary>
-        private Godot.Collections.Array<Rid> BuildKnockdownExclude()
+        /// <summary>收集翻滚/倒地起身保护中的角色刚体与受击盒 RID，让雪球直接穿过。</summary>
+        private Godot.Collections.Array<Rid> BuildInvulnerableExclude()
         {
             var exclude = new Godot.Collections.Array<Rid>();
             foreach (var group in new[] { "player", "trainingDummy" })
             {
                 foreach (var node in GetTree().GetNodesInGroup(group))
                 {
-                    if (node is not PlayerController pc || !pc.IsKnockdownInvulnerable)
+                    if (node is not PlayerController pc || !pc.IsInvulnerable)
                     {
                         continue;
                     }
