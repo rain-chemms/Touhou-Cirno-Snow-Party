@@ -105,7 +105,7 @@ namespace CirnoSnowParty.Gameplay
 
         public float CurrentSpellPowerCost => GetSpellPowerCost(CurrentSpellId);
 
-        /// <summary>切换当前符卡（Ctrl切换符卡）；只有一张时也会触发轮盘转动反馈。</summary>
+        /// <summary>切换当前符卡（Ctrl切换符卡），并递增序号让 HUD 对齐轮盘指针。</summary>
         public void SwitchSpell(int direction = 1)
         {
             var spells = GameState.Instance?.Spells;
@@ -130,6 +130,7 @@ namespace CirnoSnowParty.Gameplay
         public static float GetSpellPowerCost(string spellId) => spellId switch
         {
             "iceShardBurst" => 2f,
+            "perfectFreeze" => 3f,
             _ => 1f,
         };
         /// <summary>倒地/起身保护期间：完全无敌，且子弹不会命中。</summary>
@@ -139,6 +140,27 @@ namespace CirnoSnowParty.Gameplay
         public bool IsInvulnerable => _rollTimer > 0f || IsKnockdownInvulnerable;
         public bool IsDazed => _stunPhase == 2;
         public bool IsSneaking => IsControllable && Input.IsActionPressed("sneak");
+        public bool IsCastingPerfectFreeze => _perfectFreezeSpell != null && IsInstanceValid(_perfectFreezeSpell);
+
+        /// <summary>最近一次开始释放的符卡 id，供 HUD 选择该符卡对应的头像机位。</summary>
+        public string CurrentSpellCastId => _currentSpellCastId;
+
+        /// <summary>符卡释放动作是否仍在进行。完美冻结以符卡节点为准，其他符卡按施法后摇锁定时间判断。</summary>
+        public bool IsSpellActionActive
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(_currentSpellCastId))
+                {
+                    return false;
+                }
+
+                return _currentSpellCastId == "perfectFreeze"
+                    ? _perfectFreezeSpell != null && IsInstanceValid(_perfectFreezeSpell)
+                    : _attackLock > 0f && _lastActionId == "spell";
+            }
+        }
+
         public bool IsRolling => _rollTimer > 0f;
         public bool IsHovering => _hovering;
         public bool IsCharging => _charging;
@@ -153,6 +175,12 @@ namespace CirnoSnowParty.Gameplay
 
         private AnimationPlayer _anims;
         private AnimationPlayer _lowerAnims;
+        private PerfectFreezeSpell _perfectFreezeSpell;
+        private PerfectFreezeArmPose _perfectFreezePose;
+        private PerfectFreezeIkuPose _perfectFreezeIkuPose;
+        private Node3D _perfectFreezeVisual;
+        private Vector3 _perfectFreezeVisualRestRotation;
+        private Tween _perfectFreezeSpinTween;
         private BoneSway _chargeSway;
         private MeleeRangeIndicator _meleeRange;
         private FrostRay _frostRay;
@@ -494,6 +522,8 @@ namespace CirnoSnowParty.Gameplay
             _skill1Timer = 0f;
             _skill2Timer = 0f;
             _spellTimer = 0f;
+            _currentSpellCastId = string.Empty;
+            StopPerfectFreeze(true);
             CancelHitInterruptedStates();
 
             if (_botActive)
@@ -591,6 +621,7 @@ namespace CirnoSnowParty.Gameplay
         private float _skill1Timer;
         private float _skill2Timer;
         private float _spellTimer;
+        private string _currentSpellCastId = string.Empty;
         private float _rangedAnimLength = 0.5f;
         private float _meleeAnimLength = 0.5f;
 
@@ -611,6 +642,12 @@ namespace CirnoSnowParty.Gameplay
             _homeYaw = Rotation.Y;
 
             _anims = FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+            _perfectFreezeVisual = GetNodeOrNull<Node3D>("Model");
+            if (_perfectFreezeVisual != null)
+            {
+                _perfectFreezeVisualRestRotation = _perfectFreezeVisual.Rotation;
+            }
+
             _camera = GetNodeOrNull<Camera3D>(CameraPath);
             if (_camera == null)
             {
@@ -682,7 +719,7 @@ namespace CirnoSnowParty.Gameplay
         {
             var dt = (float)delta;
             TickTimers(dt);
-            if ((IsControllable || _botActive) && !IsControlLocked)
+            if (_perfectFreezeSpell == null && (IsControllable || _botActive) && !IsControlLocked)
             {
                 PollMouse();
             }
@@ -700,7 +737,12 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            if (_rollTimer > 0f)
+            if (_perfectFreezeSpell != null)
+            {
+                // 完美冻结为完全定身施法：不移动、不转向、不受重力影响
+                Velocity = Vector3.Zero;
+            }
+            else if (_rollTimer > 0f)
             {
                 UpdateRoll(dt);
             }
@@ -710,7 +752,7 @@ namespace CirnoSnowParty.Gameplay
                 HandleVertical(dt);
             }
 
-            if (_botActive && !IsControlLocked)
+            if (_botActive && !IsControlLocked && _perfectFreezeSpell == null)
             {
                 var aimDir = _botAimPoint - GlobalPosition;
                 aimDir.Y = 0f;
@@ -1877,6 +1919,11 @@ namespace CirnoSnowParty.Gameplay
 
         private void CancelHitInterruptedStates(bool interruptAttacks = true)
         {
+            if (interruptAttacks && _perfectFreezeSpell != null)
+            {
+                StopPerfectFreeze(false);
+            }
+
             if (interruptAttacks)
             {
                 _charging = false;
@@ -2011,7 +2058,7 @@ namespace CirnoSnowParty.Gameplay
 
         private void HandleAbilities()
         {
-            if (!IsControllable || IsControlLocked || IsLightHitStun)
+            if (_perfectFreezeSpell != null || !IsControllable || IsControlLocked || IsLightHitStun)
             {
                 return;
             }
@@ -2149,8 +2196,9 @@ namespace CirnoSnowParty.Gameplay
         public void TrySpell()
         {
             SheatheSword();
-            if (_spellTimer > 0f) return;
+            if (_spellTimer > 0f || _perfectFreezeSpell != null) return;
 
+            var spellId = CurrentSpellId;
             var cost = CurrentSpellPowerCost;
             if (Power + 0.0001f < cost)
             {
@@ -2158,13 +2206,281 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            if (!BeginAction("spell", AttackLockTime)) return;
+            if (spellId == "perfectFreeze" && _rollTimer > 0f) return;
+
+            var lockTime = spellId == "perfectFreeze" ? PerfectFreezeSpell.TotalDuration : AttackLockTime;
+            if (!BeginAction("spell", lockTime)) return;
             LastSpellCastPowerLevel = PowerLevel;
             if (!SpendPower(cost)) return;
+            _currentSpellCastId = spellId;
             _spellTimer = 18f;
+
+            if (spellId == "perfectFreeze")
+            {
+                StartPerfectFreeze();
+                OnSpellCast?.Invoke();
+                OnSpellCastPowered?.Invoke(LastSpellCastPowerLevel);
+                return;
+            }
+
             PlayAttackAnim("RangedAttack", _rangedAnimLength);
             OnSpellCast?.Invoke();
             OnSpellCastPowered?.Invoke(LastSpellCastPowerLevel);
+        }
+
+        /// <summary>进入完美冻结：清除普通攻击/蓄力状态，先播放蓄力前摇，再开始定身发射。</summary>
+        private void StartPerfectFreeze()
+        {
+            _charging = false;
+            _chargeTimer = 0f;
+            if (_rangedRing != null)
+            {
+                _rangedRing.Visible = false;
+                _rangedRing.Progress = 0f;
+            }
+
+            _meleeCharging = false;
+            _meleeChargeTimer = 0f;
+            if (_meleeRing != null)
+            {
+                _meleeRing.Visible = false;
+                _meleeRing.Progress = 0f;
+            }
+
+            if (_chargeSway != null) { _chargeSway.Active = false; }
+            _frostRay?.CancelFire();
+            _hovering = false;
+            _hoverBlocked = true;
+            StopHoverSfx();
+            Velocity = Vector3.Zero;
+
+            EnsurePerfectFreezePose();
+            if (_perfectFreezePose != null)
+            {
+                // 前摇阶段不举臂，由蓄力动作驱动手臂。
+                _perfectFreezePose.Active = false;
+            }
+
+            PlayChargeAnim();
+
+            var spell = new PerfectFreezeSpell { Name = "PerfectFreezeSpell" };
+            spell.WindupFinished += OnPerfectFreezeWindupFinished;
+            spell.ShockwaveStarted += OnPerfectFreezeShockwaveStarted;
+            spell.ShockwaveEnded += OnPerfectFreezeShockwaveEnded;
+            spell.Released += OnPerfectFreezeReleased;
+            spell.Finished += OnPerfectFreezeFinished;
+            AddChild(spell);
+            _perfectFreezeSpell = spell;
+            spell.Begin(this, LastSpellCastPowerLevel);
+        }
+
+        private void EnsurePerfectFreezePose()
+        {
+            if (_perfectFreezePose != null || _anims == null || !IsInstanceValid(_anims))
+            {
+                return;
+            }
+
+            Skeleton3D skeleton = null;
+            foreach (var child in FindChildren("*", "Skeleton3D", true, false))
+            {
+                skeleton = child as Skeleton3D;
+                if (skeleton != null)
+                {
+                    break;
+                }
+            }
+
+            if (skeleton == null)
+            {
+                return;
+            }
+
+            _perfectFreezePose = new PerfectFreezeArmPose
+            {
+                Name = "PerfectFreezePose",
+                Skeleton = skeleton,
+                Active = false,
+            };
+
+            // 放在 AnimationPlayer 下，确保在动画写入骨骼之后再覆盖手臂姿势。
+            _anims.AddChild(_perfectFreezePose);
+        }
+
+        private void EnsurePerfectFreezeIkuPose()
+        {
+            if (_perfectFreezeIkuPose != null || _anims == null || !IsInstanceValid(_anims))
+            {
+                return;
+            }
+
+            Skeleton3D skeleton = null;
+            foreach (var child in FindChildren("*", "Skeleton3D", true, false))
+            {
+                skeleton = child as Skeleton3D;
+                if (skeleton != null)
+                {
+                    break;
+                }
+            }
+
+            if (skeleton == null)
+            {
+                return;
+            }
+
+            _perfectFreezeIkuPose = new PerfectFreezeIkuPose
+            {
+                Name = "PerfectFreezeIkuPose",
+                Skeleton = skeleton,
+                Active = false,
+            };
+
+            // 放在手臂举高姿势之后，确保衣玖姿势最后覆盖手臂。
+            _anims.AddChild(_perfectFreezeIkuPose);
+        }
+
+        private void StartPerfectFreezeSpin()
+        {
+            if (_perfectFreezeVisual == null || !IsInstanceValid(_perfectFreezeVisual))
+            {
+                return;
+            }
+
+            _perfectFreezeSpinTween?.Kill();
+            _perfectFreezeVisual.Rotation = _perfectFreezeVisualRestRotation;
+            _perfectFreezeSpinTween = CreateTween().SetEase(Tween.EaseType.InOut).SetTrans(Tween.TransitionType.Cubic);
+            _perfectFreezeSpinTween.TweenProperty(
+                _perfectFreezeVisual,
+                "rotation:y",
+                _perfectFreezeVisualRestRotation.Y + Mathf.Tau,
+                PerfectFreezeSpell.ShockwaveDuration);
+        }
+
+        private void StopPerfectFreezeSpin(bool restore)
+        {
+            _perfectFreezeSpinTween?.Kill();
+            _perfectFreezeSpinTween = null;
+            if (restore && _perfectFreezeVisual != null && IsInstanceValid(_perfectFreezeVisual))
+            {
+                _perfectFreezeVisual.Rotation = _perfectFreezeVisualRestRotation;
+            }
+        }
+
+        /// <summary>冲击波出现：角色原地转一整圈。</summary>
+        private void OnPerfectFreezeShockwaveStarted(PerfectFreezeSpell spell)
+        {
+            if (!ReferenceEquals(_perfectFreezeSpell, spell))
+            {
+                return;
+            }
+
+            StartPerfectFreezeSpin();
+        }
+
+        /// <summary>冲击波结束：停下旋转，切换成永江衣玖招牌姿势，作为后摇并保持到恢复站立。</summary>
+        private void OnPerfectFreezeShockwaveEnded(PerfectFreezeSpell spell)
+        {
+            if (!ReferenceEquals(_perfectFreezeSpell, spell))
+            {
+                return;
+            }
+
+            StopPerfectFreezeSpin(true);
+            if (_perfectFreezePose != null)
+            {
+                _perfectFreezePose.Active = false;
+            }
+
+            EnsurePerfectFreezeIkuPose();
+            if (_perfectFreezeIkuPose != null)
+            {
+                _perfectFreezeIkuPose.Active = true;
+            }
+
+            PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.14f);
+        }
+
+        /// <summary>前摇结束：切到举臂施法姿势并开始发射。</summary>
+        private void OnPerfectFreezeWindupFinished(PerfectFreezeSpell spell)
+        {
+            if (!ReferenceEquals(_perfectFreezeSpell, spell))
+            {
+                return;
+            }
+
+            if (_perfectFreezePose != null)
+            {
+                _perfectFreezePose.Active = true;
+            }
+
+            PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.14f);
+        }
+
+        /// <summary>雪球释放：收起举臂姿势，进入后摇（仍由 PerfectFreezeSpell 定住）。</summary>
+        private void OnPerfectFreezeReleased(PerfectFreezeSpell spell)
+        {
+            if (!ReferenceEquals(_perfectFreezeSpell, spell))
+            {
+                return;
+            }
+
+            if (_perfectFreezePose != null)
+            {
+                _perfectFreezePose.Active = false;
+            }
+
+            // 衣玖姿势保持，作为释放后的后摇，直到 PerfectFreezeFinished 才恢复站立。
+            PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.18f);
+        }
+
+        private void OnPerfectFreezeFinished(PerfectFreezeSpell spell)
+        {
+            if (!ReferenceEquals(_perfectFreezeSpell, spell))
+            {
+                return;
+            }
+
+            _perfectFreezeSpell = null;
+            StopPerfectFreezeSpin(true);
+            if (_perfectFreezePose != null)
+            {
+                _perfectFreezePose.Active = false;
+            }
+
+            if (_perfectFreezeIkuPose != null)
+            {
+                _perfectFreezeIkuPose.Active = false;
+            }
+
+            PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.2f);
+        }
+
+        /// <summary>打断完美冻结：清除定身、旋转与姿势；按需释放或清理剩余雪球。</summary>
+        private void StopPerfectFreeze(bool clearProjectiles)
+        {
+            var spell = _perfectFreezeSpell;
+            _perfectFreezeSpell = null;
+            if (spell != null && IsInstanceValid(spell))
+            {
+                spell.WindupFinished -= OnPerfectFreezeWindupFinished;
+                spell.ShockwaveStarted -= OnPerfectFreezeShockwaveStarted;
+                spell.ShockwaveEnded -= OnPerfectFreezeShockwaveEnded;
+                spell.Released -= OnPerfectFreezeReleased;
+                spell.Finished -= OnPerfectFreezeFinished;
+                spell.Cancel(clearProjectiles);
+            }
+
+            StopPerfectFreezeSpin(true);
+            if (_perfectFreezePose != null)
+            {
+                _perfectFreezePose.Active = false;
+            }
+
+            if (_perfectFreezeIkuPose != null)
+            {
+                _perfectFreezeIkuPose.Active = false;
+            }
         }
 
         public void TryItem()

@@ -112,6 +112,7 @@ namespace CirnoSnowParty.Gameplay
         private static string SpellLabel(string id) => id switch
         {
             "iceShardBurst" => "冰晶爆发",
+            "perfectFreeze" => "完美冻结",
             "none" => "无",
             _ => id,
         };

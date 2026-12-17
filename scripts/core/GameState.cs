@@ -10,7 +10,7 @@ namespace CirnoSnowParty.Core
         public string RangedWeapon { get; set; } = "snowball";
         public string MeleeWeapon { get; set; } = "snowSword";
         public string MapId { get; set; } = "hakureiShrine";
-        public string[] Spells { get; set; } = { "iceShardBurst" };
+        public string[] Spells { get; set; } = { "iceShardBurst", "perfectFreeze" };
         public string Mode { get; set; } = "training";
 
         public static string ModeTitle(string mode) => mode switch

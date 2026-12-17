@@ -2,13 +2,20 @@ using Godot;
 
 namespace CirnoSnowParty.Gameplay
 {
-    /// <summary>雪特效染色：挂在特效预制件根节点下，Gold=true 时把模型与粒子染成浅金色。</summary>
+    /// <summary>
+    /// 雪特效染色：挂在特效预制件根节点下。
+    /// Gold=true 时染成浅金色；TintColor 的 alpha 大于 0 时使用指定颜色（完美冻结等彩色特效）。
+    /// </summary>
     public partial class SnowEffectTint : Node
     {
         [Export] public bool Gold { get; set; }
+        [Export] public Color TintColor { get; set; } = new Color(1f, 1f, 1f, 0f);
 
-        /// <summary>复制 pop 动画并移除颜色轨道，避免动画把金色刷回冰白。</summary>
-        private void BuildGoldAnimation()
+        /// <summary>SnowHitEffect 应播放的 pop 动画路径（带颜色库前缀）。</summary>
+        public string ResolvedPopAnimation { get; private set; } = "pop";
+
+        /// <summary>复制 pop 动画并改写颜色轨道，保留原有 alpha 渐变，避免动画把颜色刷回冰白。</summary>
+        private void BuildTintedAnimation(Color color, string libraryName, string animationName)
         {
             var player = GetParent().GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
             var anim = player?.GetAnimation("pop");
@@ -18,9 +25,6 @@ namespace CirnoSnowParty.Gameplay
             }
 
             var copy = (Animation)anim.Duplicate();
-            var gold = new Color(1f, 0.82f, 0.28f);
-
-            // 保留颜色轨道以维持透明渐变，但把颜色值改成金色（保留原有 alpha 序列）
             for (var i = 0; i < copy.GetTrackCount(); i++)
             {
                 if (!copy.TrackGetPath(i).ToString().Contains("albedo_color"))
@@ -33,24 +37,26 @@ namespace CirnoSnowParty.Gameplay
                 {
                     if (copy.TrackGetKeyValue(i, k).As<Color>() is { } old)
                     {
-                        copy.TrackSetKeyValue(i, k, new Color(gold.R, gold.G, gold.B, old.A));
+                        copy.TrackSetKeyValue(i, k, new Color(color.R, color.G, color.B, old.A));
                     }
                 }
             }
 
             var library = new AnimationLibrary();
-            library.AddAnimation("pop_gold", copy);
-            player.AddAnimationLibrary("gold", library);
+            library.AddAnimation(animationName, copy);
+            player.AddAnimationLibrary(libraryName, library);
+            ResolvedPopAnimation = $"{libraryName}/{animationName}";
         }
 
         public override void _Ready()
         {
-            if (!Gold)
+            var hasCustomColor = TintColor.A > 0.001f;
+            if (!hasCustomColor && !Gold)
             {
                 return;
             }
 
-            var gold = new Color(1f, 0.82f, 0.28f);   // 金黄（红分量必须为 1，否则会变绿）
+            var color = hasCustomColor ? TintColor : new Color(1f, 0.82f, 0.28f);
 
             foreach (var node in GetParent().FindChildren("*", "GeometryInstance3D", true, false))
             {
@@ -63,7 +69,7 @@ namespace CirnoSnowParty.Gameplay
                     }
 
                     var copy = (BaseMaterial3D)material.Duplicate();
-                    copy.AlbedoColor = gold;
+                    copy.AlbedoColor = color;
                     copy.EmissionEnabled = false;                              // 不再靠自发光
                     copy.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded; // 无光照，颜色即最终色
                     copy.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
@@ -71,14 +77,21 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
-            BuildGoldAnimation();
+            if (hasCustomColor)
+            {
+                BuildTintedAnimation(color, "tint", "pop_tint");
+            }
+            else
+            {
+                BuildTintedAnimation(color, "gold", "pop_gold");
+            }
 
             foreach (var node in GetParent().FindChildren("*", "GpuParticles3D", true, false))
             {
                 if (node is GpuParticles3D particles && particles.ProcessMaterial is ParticleProcessMaterial process)
                 {
                     var copy = (ParticleProcessMaterial)process.Duplicate();
-                    copy.Color = gold;
+                    copy.Color = color;
                     particles.ProcessMaterial = copy;
 
                     // 粒子网格需要用顶点色作为 albedo，否则颜色不生效

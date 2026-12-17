@@ -61,7 +61,9 @@ namespace CirnoSnowParty.UI
             HookAllButtons(GetNodeOrNull<Control>("SelectLayer"));
             HookAllButtons(GetNodeOrNull<Control>("WeaponLayer"));
             HookAllButtons(GetNodeOrNull<Control>("ModeLayer"));
+            HookAllButtons(GetNodeOrNull<Control>("SpellLayer"));
             RefreshYin();
+            RefreshSpellPanel();
             ApplyCameraPose(CameraPoseFor(Screen.Menu));
             StartDrift();
             SetupNamePlate();
@@ -1551,7 +1553,7 @@ namespace CirnoSnowParty.UI
         private void HookWorldClick()
         {
             // 让覆盖在 3D 之上的全屏层不拦截鼠标（按钮本身仍可点）
-            foreach (var layerName in new[] { "MenuLayer", "SelectLayer", "WeaponLayer", "ModeLayer" })
+            foreach (var layerName in new[] { "MenuLayer", "SelectLayer", "WeaponLayer", "ModeLayer", "SpellLayer" })
             {
                 if (GetNodeOrNull<Control>(layerName) is { } layer)
                 {
@@ -2105,6 +2107,15 @@ namespace CirnoSnowParty.UI
             ("snowKnife", "冰刃", "melee_snowKnife"),
         };
 
+        private const int MaxSpellSlots = 6;
+        private const string SpellHintDefault = "选择出战时携带的符卡（最多 6 张、至少 1 张）；符卡使用后不会消失。";
+
+        private static readonly (string id, string label, string description)[] SpellOptions =
+        {
+            ("iceShardBurst", "冰晶爆发", "基础符卡，消耗 2.00P。"),
+            ("perfectFreeze", "完美冻结", "定身举手并向随机方向发射大量彩色雪球，消耗 3.00P。"),
+        };
+
         /// <summary>打开攻击方式选择面板：kind = "ranged" / "melee"。</summary>
         public void OpenWeaponPanel(string kind)
         {
@@ -2226,6 +2237,279 @@ namespace CirnoSnowParty.UI
             {
                 melee.TextureNormal = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/melee_{state.MeleeWeapon}.png");
             }
+
+            RefreshSelectLoadoutLabel();
+        }
+
+        // ---------------------------------------------------------------- 符卡轮盘配置
+
+        private static string SpellDisplayName(string id) => id switch
+        {
+            "iceShardBurst" => "冰晶爆发",
+            "perfectFreeze" => "完美冻结",
+            "none" => "未装备",
+            _ => id,
+        };
+
+        public void OnSpellConfigPressed()
+        {
+            OpenSpellPanel();
+        }
+
+        public void OnSpellBack()
+        {
+            CloseSpellPanel();
+        }
+
+        private void OpenSpellPanel()
+        {
+            var layer = GetNodeOrNull<Control>("SpellLayer");
+            if (layer == null)
+            {
+                return;
+            }
+
+            RefreshSpellPanel();
+            SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), false, 0.3f);
+            layer.Visible = true;
+            layer.Modulate = new Color(1f, 1f, 1f, 0f);
+            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(layer, "modulate:a", 1f, 0.2f);
+
+            var panel = layer.GetNodeOrNull<Control>("Panel");
+            if (panel != null)
+            {
+                panel.Position = PanelHome + new Vector2(ClosedOffsetX, 0f);
+                CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quint)
+                    .TweenProperty(panel, "position", PanelHome, 0.45f);
+            }
+        }
+
+        private void CloseSpellPanel()
+        {
+            var layer = GetNodeOrNull<Control>("SpellLayer");
+            if (layer == null)
+            {
+                return;
+            }
+
+            var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Cubic);
+            tween.TweenProperty(layer, "modulate:a", 0f, 0.18f);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                layer.Visible = false;
+                layer.Modulate = Colors.White;
+                SlidePanelTo(GetNodeOrNull<Control>("SelectLayer/Panel"), true, 0.4f);
+            }));
+        }
+
+        private void RefreshSpellPanel()
+        {
+            var state = CirnoSnowParty.Core.GameState.Instance;
+            var spells = state?.Spells ?? System.Array.Empty<string>();
+            SetSpellHint(SpellHintDefault);
+            var cardFrame = GD.Load<Texture2D>("res://gameAsset/textures/ui/panels/panel_spellcard.png");
+            var snowflakeIcon = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png");
+
+            var equippedList = GetNodeOrNull<VBoxContainer>("%SpellEquippedList");
+            if (equippedList != null)
+            {
+                ClearContainerChildren(equippedList);
+                for (var i = 0; i < MaxSpellSlots; i++)
+                {
+                    var equipped = i < spells.Length;
+                    var label = new Label
+                    {
+                        Text = equipped ? $"{i + 1}. {SpellDisplayName(spells[i])}" : $"{i + 1}. 空位",
+                        CustomMinimumSize = new Vector2(0f, 24f),
+                    };
+                    label.AddThemeFontSizeOverride("font_size", 16);
+                    label.AddThemeColorOverride("font_color", equipped
+                        ? new Color(0.054902f, 0.172549f, 0.368627f)
+                        : new Color(0.239216f, 0.329412f, 0.392157f, 0.55f));
+                    equippedList.AddChild(label);
+                }
+            }
+
+            var slots = GetNodeOrNull<Control>("%SpellWheelSlots");
+            if (slots != null)
+            {
+                ClearContainerChildren(slots);
+                var center = new Vector2(120f, 120f);
+                var radius = 84f;
+                for (var i = 0; i < spells.Length && i < MaxSpellSlots; i++)
+                {
+                    var angle = Mathf.Pi * 0.5f - i * Mathf.Tau / MaxSpellSlots;
+                    var pos = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    // 轮盘上的符卡使用红框 + 浅蓝内框的卡牌造型。
+                    var icon = new TextureRect
+                    {
+                        Texture = cardFrame,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        Size = new Vector2(34f, 48f),
+                        Position = pos - new Vector2(17f, 24f),
+                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                    };
+                    slots.AddChild(icon);
+                }
+            }
+
+            var list = GetNodeOrNull<HBoxContainer>("%SpellList");
+            if (list != null)
+            {
+                ClearContainerChildren(list);
+                foreach (var option in SpellOptions)
+                {
+                    var equipped = System.Array.IndexOf(spells, option.id) >= 0;
+                    var cardButton = new TextureButton
+                    {
+                        TextureNormal = cardFrame,
+                        IgnoreTextureSize = true,
+                        StretchMode = TextureButton.StretchModeEnum.Scale,
+                        ClipContents = true,
+                        CustomMinimumSize = new Vector2(150f, 210f),
+                        SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+                        TooltipText = option.description,
+                        MouseFilter = Control.MouseFilterEnum.Stop,
+                    };
+
+                    var nameLabel = new Label
+                    {
+                        Text = option.label,
+                        Position = new Vector2(0f, 26f),
+                        Size = new Vector2(150f, 30f),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                    };
+                    nameLabel.AddThemeFontSizeOverride("font_size", 16);
+                    nameLabel.AddThemeColorOverride("font_color", new Color(0.054902f, 0.172549f, 0.368627f));
+                    cardButton.AddChild(nameLabel);
+
+                    if (snowflakeIcon != null)
+                    {
+                        var art = new TextureRect
+                        {
+                            Texture = snowflakeIcon,
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                            Position = new Vector2(49f, 76f),
+                            Size = new Vector2(52f, 52f),
+                            MouseFilter = Control.MouseFilterEnum.Ignore,
+                        };
+                        cardButton.AddChild(art);
+                    }
+
+                    var costLabel = new Label
+                    {
+                        Text = $"{PlayerController.GetSpellPowerCost(option.id):0.00}P",
+                        Position = new Vector2(0f, 156f),
+                        Size = new Vector2(150f, 28f),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                    };
+                    costLabel.AddThemeFontSizeOverride("font_size", 14);
+                    costLabel.AddThemeColorOverride("font_color", new Color(0.239216f, 0.329412f, 0.392157f));
+                    cardButton.AddChild(costLabel);
+
+                    if (equipped)
+                    {
+                        var mark = new Label
+                        {
+                            Text = "★",
+                            Position = new Vector2(8f, 8f),
+                            Size = new Vector2(30f, 30f),
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            MouseFilter = Control.MouseFilterEnum.Ignore,
+                        };
+                        mark.AddThemeFontSizeOverride("font_size", 20);
+                        mark.AddThemeColorOverride("font_color", new Color(0.95f, 0.65f, 0.15f));
+                        cardButton.AddChild(mark);
+                    }
+
+                    var captured = option.id;
+                    cardButton.Pressed += () => ToggleSpell(captured);
+                    list.AddChild(cardButton);
+                    HookMenuButton(cardButton);
+                }
+            }
+
+            RefreshSelectLoadoutLabel();
+        }
+
+        private void ToggleSpell(string id)
+        {
+            var state = CirnoSnowParty.Core.GameState.Instance;
+            if (state == null)
+            {
+                return;
+            }
+
+            var spells = state.Spells ?? System.Array.Empty<string>();
+            var working = new System.Collections.Generic.List<string>(spells);
+            if (working.Contains(id))
+            {
+                if (working.Count <= 1)
+                {
+                    SetSpellHint("至少携带一张符卡。");
+                    return;
+                }
+
+                working.Remove(id);
+            }
+            else
+            {
+                if (working.Count >= MaxSpellSlots)
+                {
+                    SetSpellHint($"最多携带 {MaxSpellSlots} 张符卡。");
+                    return;
+                }
+
+                working.Add(id);
+            }
+
+            state.Spells = working.ToArray();
+            RefreshSpellPanel();
+        }
+
+        private void SetSpellHint(string text)
+        {
+            var hint = GetNodeOrNull<Label>("%SpellHint");
+            if (hint != null)
+            {
+                hint.Text = text;
+            }
+        }
+
+        private static void ClearContainerChildren(Node container)
+        {
+            foreach (var child in container.GetChildren())
+            {
+                container.RemoveChild(child);
+                child.QueueFree();
+            }
+        }
+
+        private void RefreshSelectLoadoutLabel()
+        {
+            var label = GetNodeOrNull<Label>("SelectLayer/Panel/Content/LoadoutLabel");
+            var state = CirnoSnowParty.Core.GameState.Instance;
+            if (label == null || state == null)
+            {
+                return;
+            }
+
+            var spells = state.Spells ?? System.Array.Empty<string>();
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var id in spells)
+            {
+                names.Add(SpellDisplayName(id));
+            }
+
+            label.Text = $"远程 {state.RangedWeapon} ｜ 近战 {state.MeleeWeapon} ｜ 符卡 {string.Join(" → ", names)}";
         }
 
         public void OnSwitchCharacter()
@@ -2488,6 +2772,12 @@ namespace CirnoSnowParty.UI
                 _selectLayer.Modulate = Colors.White;
                 _selectLayer.MouseFilter = _screen == Screen.Select ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
             }
+
+            if (GetNodeOrNull<Control>("SpellLayer") is { } spellLayer && _screen != Screen.Select)
+            {
+                spellLayer.Visible = false;
+                spellLayer.Modulate = Colors.White;
+            }
         }
 
         private void SetInteractive(bool enabled)
@@ -2516,6 +2806,13 @@ namespace CirnoSnowParty.UI
                     if (button.Name == "QuitButton" || button.Name == "SettingsButton")
                     {
                         button.Disabled = false;
+                        continue;
+                    }
+
+                    if (button.Name == "UltimateConfigButton")
+                    {
+                        // 预留的必杀技配置入口：保持可见但暂不可用
+                        button.Disabled = true;
                         continue;
                     }
 

@@ -18,13 +18,11 @@ namespace CirnoSnowParty.UI
         private Label _powerValueLabel;
         private Label _itemCountLabel;
         private Label _weaponLabel;
-        private Label _smallUltimateNameLabel;
-        private Label _bigUltimateNameLabel;
-        private TextureRect _smallUltimateIcon;
-        private TextureRect _bigUltimateIcon;
         private TextureRect _spellWheel;
+        private Control _spellWheelCardsRoot;
         private Tween _spellWheelTween;
         private int _lastSpellSwitchSerial;
+        private string _spellWheelCardsSignature = string.Empty;
         private float _spellWheelTargetDegrees;
         private CanvasItem _itemPanel;
         private CanvasItem _weaponPanel;
@@ -41,12 +39,37 @@ namespace CirnoSnowParty.UI
         private const float PanelFadeDuration = 0.24f;
         private const float PanelRestoreDuration = 0.2f;
 
-        private AnimationPlayer _portraitAnim;
-        private AnimationPlayer _playerAnim;
         private Camera3D _portraitCamera;
         private Skeleton3D _portraitSkeleton;
         private int _portraitHeadBone = -1;
-        private string _spellSignature = string.Empty;
+
+        private enum PortraitCameraState
+        {
+            Normal,
+            EnteringSpell,
+            HoldingSpell,
+            Returning,
+        }
+
+        private PortraitCameraState _portraitCameraState = PortraitCameraState.Normal;
+        private bool _portraitCameraInitialized;
+        private Vector3 _portraitCameraCurrentFocus;
+        private Vector3 _portraitCameraCurrentOffset;
+        private Quaternion _portraitCameraCurrentRotation = Quaternion.Identity;
+        private float _portraitCameraCurrentFov = PortraitDefaultFov;
+        private string _portraitSpellId = string.Empty;
+        private Vector3 _portraitSpellFocus;
+        private Vector3 _portraitSpellOffset;
+        private Quaternion _portraitSpellRotation = Quaternion.Identity;
+        private float _portraitSpellFov = PortraitDefaultFov;
+        private Vector3 _portraitTransitionStartFocus;
+        private Vector3 _portraitTransitionStartOffset;
+        private Quaternion _portraitTransitionStartRotation = Quaternion.Identity;
+        private float _portraitTransitionStartFov = PortraitDefaultFov;
+        private float _portraitTransitionElapsed;
+        private const float PortraitSpellEnterDuration = 0.22f;
+        private const float PortraitSpellReturnDuration = 0.26f;
+        private const float PortraitDefaultFov = 30f;
 
         private float _displayedHealth;
         private float _displayedMana;
@@ -61,10 +84,6 @@ namespace CirnoSnowParty.UI
             _powerValueLabel = GetNodeOrNull<Label>("%PowerValueLabel");
             _itemCountLabel = GetNodeOrNull<Label>("%ItemCountLabel");
             _weaponLabel = GetNodeOrNull<Label>("%WeaponLabel");
-            _smallUltimateNameLabel = GetNodeOrNull<Label>("%SmallUltimateNameLabel");
-            _bigUltimateNameLabel = GetNodeOrNull<Label>("%BigUltimateNameLabel");
-            _smallUltimateIcon = GetNodeOrNull<TextureRect>("Ultimate&SpellPanel/SmallUltimateCard/CardIcon");
-            _bigUltimateIcon = GetNodeOrNull<TextureRect>("Ultimate&SpellPanel/BigUltimateCard/CardIcon");
             _spellWheel = GetNodeOrNull<TextureRect>("Ultimate&SpellPanel/SpellWheelPanel/SpellWheel");
             if (_spellWheel != null)
             {
@@ -72,22 +91,22 @@ namespace CirnoSnowParty.UI
                 _spellWheelTargetDegrees = SnapSpellWheelAngle(_spellWheel.RotationDegrees);
             }
 
+            _spellWheelCardsRoot = GetNodeOrNull<Control>("%SpellWheelCards");
+            // 战前配置的符卡在 HUD 就绪时就显示，不依赖玩家节点或施法事件。
+            UpdateSpellWheelCards();
+
             _itemPanel = GetNodeOrNull<CanvasItem>("ItemPanel");
             _weaponPanel = GetNodeOrNull<CanvasItem>("WeaponPanel");
             _ultimatePanel = GetNodeOrNull<CanvasItem>("Ultimate&SpellPanel");
 
-            var portraitModel = GetNodeOrNull<Node3D>("%PortraitModel");
-            _portraitAnim = portraitModel?.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
-            _portraitSkeleton = portraitModel?.FindChild("Skeleton3D", true, false) as Skeleton3D;
+            // 头像直接使用主场景中的真实 Cirno 实例，只移动这个子视口摄像机。
+            // SubViewport 不启用独立 World3D，因此同时渲染当前游戏场景。
             _portraitCamera = GetNodeOrNull<Camera3D>("%PortraitCamera");
-            if (_portraitSkeleton != null)
+            if (_portraitCamera != null)
             {
-                _portraitHeadBone = _portraitSkeleton.FindBone("J_Bip_C_Head");
-            }
-
-            if (_portraitAnim != null && _portraitAnim.HasAnimation("Idle"))
-            {
-                _portraitAnim.Play("Idle");
+                // 头像只排除完美冻结的巨大冲击波层，避免冲击波从相机内部糊成白雾；
+                // 主摄像机仍为默认 CullMask，主画面中的冲击波不受影响。
+                _portraitCamera.CullMask = 0xFFFFF & ~PerfectFreezeSpell.PortraitExcludedVfxLayer;
             }
         }
 
@@ -101,22 +120,20 @@ namespace CirnoSnowParty.UI
                     return;
                 }
 
-                _playerAnim = null;
+                _portraitSkeleton = _player.FindChild("Skeleton3D", true, false) as Skeleton3D;
+                _portraitHeadBone = _portraitSkeleton != null ? _portraitSkeleton.FindBone("J_Bip_C_Head") : -1;
                 _barsInitialized = false;
                 _lastSpellSwitchSerial = _player.SpellSwitchSerial;
-                _spellSignature = string.Empty;
                 if (_spellWheel != null)
                 {
                     _spellWheelTargetDegrees = SnapSpellWheelAngle(_spellWheel.RotationDegrees);
                 }
             }
-
             UpdateVitals(delta);
-            UpdateSpellCards();
             UpdateSpellWheel();
+            UpdateSpellWheelCards();
             UpdateActionPanelFade();
-            UpdatePortraitAnimation();
-            UpdatePortraitCamera();
+            UpdatePortraitCamera((float)delta);
         }
 
         private void UpdateVitals(double delta)
@@ -190,52 +207,6 @@ namespace CirnoSnowParty.UI
             }
         }
 
-        private void UpdateSpellCards()
-        {
-            var spells = GameState.Instance?.Spells;
-            var index = _player != null ? _player.CurrentSpellIndex : 0;
-            var currentId = _player != null
-                ? _player.CurrentSpellId
-                : spells is { Length: > 0 } ? spells[0] : "none";
-            var nextId = "none";
-            if (spells is { Length: > 1 })
-            {
-                nextId = spells[Mathf.PosMod(index + 1, spells.Length)];
-            }
-
-            var signature = $"{(spells == null ? string.Empty : string.Join("|", spells))}#{index}#{currentId}#{nextId}";
-            if (signature == _spellSignature)
-            {
-                return;
-            }
-
-            _spellSignature = signature;
-
-            if (_smallUltimateNameLabel != null)
-            {
-                _smallUltimateNameLabel.Text = SpellDisplayName(currentId);
-            }
-
-            if (_bigUltimateNameLabel != null)
-            {
-                _bigUltimateNameLabel.Text = SpellDisplayName(nextId);
-            }
-
-            if (_smallUltimateIcon != null)
-            {
-                _smallUltimateIcon.Modulate = currentId == "none" || string.IsNullOrEmpty(currentId)
-                    ? new Color(1f, 1f, 1f, 0.45f)
-                    : Colors.White;
-            }
-
-            if (_bigUltimateIcon != null)
-            {
-                _bigUltimateIcon.Modulate = nextId == "none" || string.IsNullOrEmpty(nextId)
-                    ? new Color(1f, 1f, 1f, 0.45f)
-                    : Colors.White;
-            }
-        }
-
         /// <summary>
         /// 按下Ctrl切换符卡时，让雪花轮盘顺时针转一格（6分支→60°）。
         /// 目标角度按逻辑档位绝对累计，连续快速按下时不会因中断动画而停在半格角。
@@ -253,13 +224,19 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
-            var steps = Mathf.Max(1, Mathf.Abs(serial - _lastSpellSwitchSerial));
             _lastSpellSwitchSerial = serial;
-            var direction = _player.LastSpellSwitchDirection >= 0 ? 1 : -1;
 
-            // 始终以绝对目标推进，而不是从当前动画角度再加一格；
-            // 连按打断 Tween 时，最终也会精确落到 60° 的整数倍，指针与雪花分支对齐。
-            _spellWheelTargetDegrees += SpellWheelSlotDegrees * steps * direction;
+            // 轮盘目标对应当前符卡槽位（0..5）；卡片显示在分支上后，
+            // 单张符卡也不应再脱离指针空转。
+            var spellCount = GameState.Instance?.Spells?.Length ?? 0;
+            if (spellCount > 0)
+            {
+                var slot = Mathf.PosMod(_player.CurrentSpellIndex, 6);
+                var slotAngle = slot * SpellWheelSlotDegrees;
+                var turns = Mathf.Round((_spellWheelTargetDegrees - slotAngle) / 360f);
+                _spellWheelTargetDegrees = slotAngle + turns * 360f;
+            }
+
             var remaining = Mathf.Abs(_spellWheelTargetDegrees - _spellWheel.RotationDegrees);
             var duration = Mathf.Clamp(
                 SpellWheelMinTurnTime + (remaining / SpellWheelSlotDegrees - 1f) * 0.06f,
@@ -280,6 +257,100 @@ namespace CirnoSnowParty.UI
         {
             return Mathf.Round(degrees / SpellWheelSlotDegrees) * SpellWheelSlotDegrees;
         }
+
+        private void UpdateSpellWheelCards()
+        {
+            if (_spellWheel == null || _spellWheelCardsRoot == null)
+            {
+                return;
+            }
+
+            var spells = GameState.Instance?.Spells ?? System.Array.Empty<string>();
+            var signature = string.Join("|", spells);
+            if (signature != _spellWheelCardsSignature)
+            {
+                _spellWheelCardsSignature = signature;
+                RebuildSpellWheelCards(spells);
+            }
+
+            var center = new Vector2(150f, 150f);
+            var radius = 96f;
+            var wheelAngle = Mathf.DegToRad(_spellWheel.RotationDegrees);
+            var index = 0;
+            foreach (var child in _spellWheelCardsRoot.GetChildren())
+            {
+                if (child is not TextureRect card)
+                {
+                    continue;
+                }
+
+                // 槽位 0 初始在正下方；轮盘顺时针每转 60°，下一张卡正好落到指针位置。
+                var angle = Mathf.Pi * 0.5f - index * Mathf.Tau / 6f + wheelAngle;
+                card.Position = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius - card.Size * 0.5f;
+                index++;
+            }
+        }
+
+        private void RebuildSpellWheelCards(string[] spells)
+        {
+            foreach (var child in _spellWheelCardsRoot.GetChildren())
+            {
+                _spellWheelCardsRoot.RemoveChild(child);
+                child.QueueFree();
+            }
+
+            var cardFrame = GD.Load<Texture2D>("res://gameAsset/textures/ui/panels/panel_spellcard.png");
+            var snowflake = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png");
+            for (var i = 0; i < spells.Length && i < 6; i++)
+            {
+                var card = new TextureRect
+                {
+                    Texture = cardFrame,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    Size = new Vector2(52f, 72f),
+                    ClipContents = true,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                };
+
+                if (snowflake != null)
+                {
+                    var icon = new TextureRect
+                    {
+                        Texture = snowflake,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        Position = new Vector2(15f, 14f),
+                        Size = new Vector2(22f, 22f),
+                        MouseFilter = Control.MouseFilterEnum.Ignore,
+                    };
+                    card.AddChild(icon);
+                }
+
+                var nameLabel = new Label
+                {
+                    Text = SpellDisplayName(spells[i]),
+                    Position = new Vector2(0f, 47f),
+                    Size = new Vector2(52f, 23f),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                    ClipText = true,
+                };
+                nameLabel.AddThemeFontSizeOverride("font_size", 10);
+                nameLabel.AddThemeColorOverride("font_color", new Color(0.054902f, 0.172549f, 0.368627f));
+                card.AddChild(nameLabel);
+                _spellWheelCardsRoot.AddChild(card);
+            }
+        }
+
+        private static string SpellDisplayName(string spellId) => spellId switch
+        {
+            "iceShardBurst" => "冰晶爆发",
+            "perfectFreeze" => "完美冻结",
+            "none" => "未装备",
+            _ => spellId,
+        };
 
         /// <summary>
         /// 潜行或被击晕时，把武器、道具和必杀技相关 HUD 淡到接近全透明，
@@ -320,59 +391,172 @@ namespace CirnoSnowParty.UI
             _actionPanelFadeTween.TweenProperty(panel, "modulate:a", targetAlpha, duration);
         }
 
-        private static string SpellDisplayName(string spellId) => spellId switch
-        {
-            "iceShardBurst" => "冰晶爆发",
-            "none" => "未装备",
-            _ => spellId,
-        };
-
-        private void UpdatePortraitCamera()
+        private void UpdatePortraitCamera(float delta)
         {
             if (_portraitCamera == null || _portraitSkeleton == null || _portraitHeadBone < 0)
             {
                 return;
             }
 
-            // 跟随头部骨骼的位置和朝向：头部朝前时相机在脸前，击飞倒地脸朝上时相机也会绕到脸前，
-            // 避免固定从世界 +Z 方向看进身体/裙底
             var skeletonGlobal = _portraitSkeleton.GlobalTransform;
             var headPose = _portraitSkeleton.GetBoneGlobalPose(_portraitHeadBone);
-            var cameraLocalOffset = headPose.Basis * new Vector3(0f, 0.1f, 1.35f);
-            var cameraWorldPosition = skeletonGlobal * (headPose.Origin + cameraLocalOffset);
-            var cameraWorldBasis = (skeletonGlobal.Basis * headPose.Basis).Orthonormalized();
-            _portraitCamera.GlobalTransform = new Transform3D(cameraWorldBasis, cameraWorldPosition);
+            var hasSpell = _player != null && _player.IsSpellActionActive;
+            var spellId = hasSpell ? _player.CurrentSpellCastId : string.Empty;
+
+            if (!_portraitCameraInitialized)
+            {
+                ReadNormalPortraitTarget(skeletonGlobal, headPose, out var initialFocus, out var initialOffset, out var initialRotation);
+                SetPortraitCameraCurrent(initialFocus, initialOffset, initialRotation, PortraitDefaultFov);
+                _portraitCameraInitialized = true;
+                _portraitCameraState = PortraitCameraState.Normal;
+            }
+
+            var spellStarted = hasSpell && !string.IsNullOrEmpty(spellId) &&
+                (_portraitCameraState == PortraitCameraState.Normal ||
+                 _portraitCameraState == PortraitCameraState.Returning ||
+                 ((_portraitCameraState == PortraitCameraState.EnteringSpell || _portraitCameraState == PortraitCameraState.HoldingSpell) &&
+                  _portraitSpellId != spellId));
+            if (spellStarted)
+            {
+                BeginPortraitSpellCamera(spellId, skeletonGlobal, headPose);
+            }
+
+            if (!hasSpell &&
+                (_portraitCameraState == PortraitCameraState.EnteringSpell || _portraitCameraState == PortraitCameraState.HoldingSpell))
+            {
+                BeginPortraitReturnTransition();
+            }
+
+            switch (_portraitCameraState)
+            {
+                case PortraitCameraState.Normal:
+                    // 非符卡状态：位置和旋转即时跟随真实头部，不做插值延迟。
+                    ReadNormalPortraitTarget(skeletonGlobal, headPose, out var normalFocus, out var normalOffset, out var normalRotation);
+                    SetPortraitCameraCurrent(normalFocus, normalOffset, normalRotation, PortraitDefaultFov);
+                    break;
+
+                case PortraitCameraState.EnteringSpell:
+                    _portraitTransitionElapsed += Mathf.Max(delta, 0f);
+                    var enterProgress = SmoothPortraitTransition(_portraitTransitionElapsed / PortraitSpellEnterDuration);
+                    BlendPortraitCamera(_portraitSpellFocus, _portraitSpellOffset, _portraitSpellRotation, _portraitSpellFov, enterProgress);
+                    if (enterProgress >= 1f)
+                    {
+                        SetPortraitCameraCurrent(_portraitSpellFocus, _portraitSpellOffset, _portraitSpellRotation, _portraitSpellFov);
+                        _portraitCameraState = PortraitCameraState.HoldingSpell;
+                    }
+                    break;
+
+                case PortraitCameraState.HoldingSpell:
+                    SetPortraitCameraCurrent(_portraitSpellFocus, _portraitSpellOffset, _portraitSpellRotation, _portraitSpellFov);
+                    break;
+
+                case PortraitCameraState.Returning:
+                    ReadNormalPortraitTarget(skeletonGlobal, headPose, out var returnFocus, out var returnOffset, out var returnRotation);
+                    _portraitTransitionElapsed += Mathf.Max(delta, 0f);
+                    var returnProgress = SmoothPortraitTransition(_portraitTransitionElapsed / PortraitSpellReturnDuration);
+                    BlendPortraitCamera(returnFocus, returnOffset, returnRotation, PortraitDefaultFov, returnProgress);
+                    if (returnProgress >= 1f)
+                    {
+                        SetPortraitCameraCurrent(returnFocus, returnOffset, returnRotation, PortraitDefaultFov);
+                        _portraitCameraState = PortraitCameraState.Normal;
+                    }
+                    break;
+            }
+
+            _portraitCamera.GlobalTransform = new Transform3D(
+                new Basis(_portraitCameraCurrentRotation.Normalized()),
+                _portraitCameraCurrentFocus + _portraitCameraCurrentOffset);
+            _portraitCamera.Fov = _portraitCameraCurrentFov;
         }
 
-        private void UpdatePortraitAnimation()
+        private static void ReadNormalPortraitTarget(
+            Transform3D skeletonGlobal,
+            Transform3D headPose,
+            out Vector3 focus,
+            out Vector3 offset,
+            out Quaternion rotation)
         {
-            if (_player == null || _portraitAnim == null)
-            {
-                return;
-            }
-
-            if (_playerAnim == null || !IsInstanceValid(_playerAnim))
-            {
-                _playerAnim = _player.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
-                if (_playerAnim == null)
-                {
-                    return;
-                }
-            }
-
-            var animation = _playerAnim.CurrentAnimation;
-            if (string.IsNullOrEmpty(animation) || !_portraitAnim.HasAnimation(animation))
-            {
-                return;
-            }
-
-            if (_portraitAnim.CurrentAnimation != animation)
-            {
-                _portraitAnim.Play(animation);
-            }
-
-            _portraitAnim.SpeedScale = _playerAnim.SpeedScale;
-            _portraitAnim.Seek(_playerAnim.CurrentAnimationPosition, true);
+            focus = skeletonGlobal * headPose.Origin;
+            var cameraBasis = (skeletonGlobal.Basis * headPose.Basis).Orthonormalized();
+            offset = cameraBasis * new Vector3(0f, 0.1f, 1.35f);
+            rotation = cameraBasis.GetRotationQuaternion();
         }
+
+        private static float SmoothPortraitTransition(float t)
+        {
+            t = Mathf.Clamp(t, 0f, 1f);
+            return t * t * (3f - 2f * t);
+        }
+
+        private void BeginPortraitSpellCamera(string spellId, Transform3D skeletonGlobal, Transform3D headPose)
+        {
+            var spellBasis = (skeletonGlobal.Basis * headPose.Basis).Orthonormalized();
+            if (!TryGetPortraitSpellCamera(spellId, out var localOffset, out var fov))
+            {
+                localOffset = new Vector3(0f, 0.1f, 1.35f);
+                fov = PortraitDefaultFov;
+            }
+
+            _portraitSpellId = spellId;
+            _portraitSpellFocus = skeletonGlobal * headPose.Origin;
+            _portraitSpellOffset = spellBasis * localOffset;
+            _portraitSpellRotation = spellBasis.GetRotationQuaternion();
+            _portraitSpellFov = fov;
+            CapturePortraitTransitionStart();
+            _portraitTransitionElapsed = 0f;
+            _portraitCameraState = PortraitCameraState.EnteringSpell;
+        }
+
+        private void BeginPortraitReturnTransition()
+        {
+            CapturePortraitTransitionStart();
+            _portraitTransitionElapsed = 0f;
+            _portraitCameraState = PortraitCameraState.Returning;
+        }
+
+        private void CapturePortraitTransitionStart()
+        {
+            _portraitTransitionStartFocus = _portraitCameraCurrentFocus;
+            _portraitTransitionStartOffset = _portraitCameraCurrentOffset;
+            _portraitTransitionStartRotation = _portraitCameraCurrentRotation;
+            _portraitTransitionStartFov = _portraitCameraCurrentFov;
+        }
+
+        private void BlendPortraitCamera(Vector3 focus, Vector3 offset, Quaternion rotation, float fov, float t)
+        {
+            _portraitCameraCurrentFocus = _portraitTransitionStartFocus.Lerp(focus, t);
+            _portraitCameraCurrentOffset = _portraitTransitionStartOffset.Slerp(offset, t);
+            _portraitCameraCurrentRotation = _portraitTransitionStartRotation.Slerp(rotation, t).Normalized();
+            _portraitCameraCurrentFov = Mathf.Lerp(_portraitTransitionStartFov, fov, t);
+        }
+
+        private void SetPortraitCameraCurrent(Vector3 focus, Vector3 offset, Quaternion rotation, float fov)
+        {
+            _portraitCameraCurrentFocus = focus;
+            _portraitCameraCurrentOffset = offset;
+            _portraitCameraCurrentRotation = rotation.Normalized();
+            _portraitCameraCurrentFov = fov;
+        }
+
+        /// <summary>按符卡 id 取对应的头像机位；相对角色头部坐标系定义。</summary>
+        private static bool TryGetPortraitSpellCamera(string spellId, out Vector3 localOffset, out float fov)
+        {
+            switch (spellId)
+            {
+                case "perfectFreeze":
+                    localOffset = new Vector3(0f, 0.2f, 1.35f);
+                    fov = 50f;
+                    return true;
+                case "iceShardBurst":
+                    localOffset = new Vector3(0f, 0.18f, 1.45f);
+                    fov = 44f;
+                    return true;
+                default:
+                    localOffset = new Vector3(0f, 0.1f, 1.35f);
+                    fov = PortraitDefaultFov;
+                    return false;
+            }
+        }
+
     }
 }

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cui7qrlpafeqw"]
 
 [ext_resource type="Texture2D" uid="uid://bli3ohqr5vchi" path="res://gameAsset/textures/ui/hud/hud_portrait_frame.png" id="1_frame"]
-[ext_resource type="PackedScene" path="res://scenes/characters/cirno.tscn" id="2_cirno"]
 [ext_resource type="Texture2D" uid="uid://dwd2s1gmaimsa" path="res://gameAsset/textures/ui/hud/hud_spellwheel_ring.png" id="3_wheel"]
 [ext_resource type="Texture2D" uid="uid://durch0a03jmoe" path="res://gameAsset/textures/ui/icons/icon_spellcard.png" id="4_spell"]
 [ext_resource type="Texture2D" uid="uid://yqa5j8bedq4p" path="res://gameAsset/textures/ui/hud/hud_yinyang_ranged_normal.png" id="5_ranged"]
@@ -32,13 +31,6 @@ shadow_size = 6
 shader = ExtResource("13_round")
 shader_parameter/corner_radius = 16.0
 shader_parameter/feather = 1.0
-
-[sub_resource type="Environment" id="Environment_portrait"]
-background_mode = 1
-background_color = Color(0.7, 0.88, 0.96, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.82, 0.9, 0.97, 1)
-ambient_light_energy = 0.7
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sp"]
 texture = ExtResource("8_spfill")
@@ -171,6 +163,13 @@ texture = ExtResource("3_wheel")
 expand_mode = 1
 stretch_mode = 5
 
+[node name="SpellWheelCards" type="Control" parent="Ultimate&SpellPanel/SpellWheelPanel"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 300.0
+offset_bottom = 300.0
+mouse_filter = 2
+
 [node name="SpellWheelIcon" type="TextureRect" parent="Ultimate&SpellPanel/SpellWheelPanel" unique_id=873000819]
 layout_mode = 0
 offset_left = 110.0
@@ -225,6 +224,7 @@ text = "必杀技"
 horizontal_alignment = 1
 
 [node name="CardIcon" type="TextureRect" parent="Ultimate&SpellPanel/SmallUltimateCard" unique_id=1263579931]
+modulate = Color(1, 1, 1, 0.45)
 layout_mode = 0
 offset_left = 21.0
 offset_top = 42.0
@@ -244,7 +244,7 @@ offset_right = 85.0
 offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
 theme_override_font_sizes/font_size = 14
-text = "冰晶爆发"
+text = "未实现"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -298,7 +298,7 @@ offset_right = 85.0
 offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
 theme_override_font_sizes/font_size = 14
-text = "未装备"
+text = "未实现"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -365,30 +365,15 @@ stretch = true
 
 [node name="PortraitViewport" type="SubViewport" parent="CharacterDataPanel/Portrait/PortraitContainer" unique_id=452340970]
 unique_name_in_owner = true
-own_world_3d = true
 handle_input_locally = false
 size = Vector2i(208, 208)
 render_target_update_mode = 4
-
-[node name="PortraitEnvironment" type="WorldEnvironment" parent="CharacterDataPanel/Portrait/PortraitContainer/PortraitViewport" unique_id=181628260]
-environment = SubResource("Environment_portrait")
-
-[node name="PortraitKeyLight" type="DirectionalLight3D" parent="CharacterDataPanel/Portrait/PortraitContainer/PortraitViewport" unique_id=1404645446]
-transform = Transform3D(0.7960838, 0.31632322, -0.51593626, 0, 0.8525245, 0.52268726, 0.6051864, -0.41610286, 0.67868096, 0, 0, 0)
-light_energy = 1.35
-
-[node name="PortraitFillLight" type="DirectionalLight3D" parent="CharacterDataPanel/Portrait/PortraitContainer/PortraitViewport" unique_id=1112799536]
-transform = Transform3D(0.9393727, -0.10133323, 0.32758278, 0, 0.9553365, 0.29552022, -0.3428978, -0.27760363, 0.89741707, 0, 0, 0)
-light_energy = 0.55
 
 [node name="PortraitCamera" type="Camera3D" parent="CharacterDataPanel/Portrait/PortraitContainer/PortraitViewport" unique_id=449255176]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 1.35)
 current = true
 fov = 30.0
-
-[node name="PortraitModel" parent="CharacterDataPanel/Portrait/PortraitContainer/PortraitViewport" unique_id=1445031071 instance=ExtResource("2_cirno")]
-unique_name_in_owner = true
 
 [node name="HealthPanel" type="Control" parent="CharacterDataPanel" unique_id=233816173]
 anchors_preset = 0

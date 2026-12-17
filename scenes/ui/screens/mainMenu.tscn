@@ -21,6 +21,8 @@
 [ext_resource type="Shader" uid="uid://hhewpy34dc78" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
 [ext_resource type="Script" uid="uid://dg0scpqji3bqd" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
 [ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="t1"]
+[ext_resource type="Texture2D" uid="uid://dwd2s1gmaimsa" path="res://gameAsset/textures/ui/hud/hud_spellwheel_ring.png" id="spellwheel"]
+[ext_resource type="Texture2D" uid="uid://durch0a03jmoe" path="res://gameAsset/textures/ui/icons/icon_spellcard.png" id="spellicon"]
 [ext_resource type="Script" uid="uid://dgamssh2xrvva" path="res://scripts/ui/TitleGlowFx.cs" id="tw"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_title"]
@@ -248,6 +250,24 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
 text = "R: snowball   M: snowSword   Spell: iceShardBurst"
+
+[node name="SpellRow" type="HBoxContainer" parent="SelectLayer/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SpellConfigButton" type="Button" parent="SelectLayer/Panel/Content/SpellRow"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "符卡轮盘配置"
+
+[node name="UltimateConfigButton" type="Button" parent="SelectLayer/Panel/Content/SpellRow"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+tooltip_text = "必杀技配置（敬请期待）"
+text = "必杀技配置"
 
 [node name="YinRow" type="HBoxContainer" parent="SelectLayer/Panel/Content" unique_id=662026475]
 layout_mode = 2
@@ -599,6 +619,120 @@ custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "UI_BACK"
 
+[node name="SpellLayer" type="Control" parent="."]
+visible = false
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="Dim" type="ColorRect" parent="SpellLayer"]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.058824, 0.109804, 0.168627, 0.55)
+
+[node name="Panel" type="PanelContainer" parent="SpellLayer"]
+layout_mode = 0
+offset_left = 1120.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
+
+[node name="Content" type="VBoxContainer" parent="SpellLayer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SpellTitle" type="Label" parent="SpellLayer/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 36
+text = "符卡轮盘配置"
+
+[node name="SpellHint" type="Label" parent="SpellLayer/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+theme_override_font_sizes/font_size = 16
+text = "选择出战时携带的符卡（最多 6 张、至少 1 张）；符卡使用后不会消失。"
+autowrap_mode = 3
+
+[node name="SpellWheelRow" type="HBoxContainer" parent="SpellLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 240)
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="WheelPreview" type="Control" parent="SpellLayer/Panel/Content/SpellWheelRow"]
+custom_minimum_size = Vector2(240, 240)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="WheelTexture" type="TextureRect" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
+layout_mode = 0
+offset_right = 240.0
+offset_bottom = 240.0
+mouse_filter = 2
+texture = ExtResource("spellwheel")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WheelCenterIcon" type="TextureRect" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
+layout_mode = 0
+offset_left = 88.0
+offset_top = 88.0
+offset_right = 152.0
+offset_bottom = 152.0
+mouse_filter = 2
+texture = ExtResource("spellicon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpellWheelSlots" type="Control" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 240.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="EquippedColumn" type="VBoxContainer" parent="SpellLayer/Panel/Content/SpellWheelRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EquippedTitle" type="Label" parent="SpellLayer/Panel/Content/SpellWheelRow/EquippedColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 22
+text = "出战时携带顺序"
+
+[node name="SpellEquippedList" type="VBoxContainer" parent="SpellLayer/Panel/Content/SpellWheelRow/EquippedColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SpellListTitle" type="Label" parent="SpellLayer/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 22
+text = "可用符卡"
+
+[node name="SpellList" type="HBoxContainer" parent="SpellLayer/Panel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 210)
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="SpellActionSpacer" type="Control" parent="SpellLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+
+[node name="SpellBack" type="Button" parent="SpellLayer/Panel/Content"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "UI_BACK"
+
 [node name="Fade" type="ColorRect" parent="." unique_id=538677715]
 layout_mode = 0
 offset_right = 1920.0
@@ -617,3 +751,5 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
 [connection signal="pressed" from="ModeLayer/ModeBack" to="." method="OnModeBack"]
 [connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]
+[connection signal="pressed" from="SelectLayer/Panel/Content/SpellRow/SpellConfigButton" to="." method="OnSpellConfigPressed"]
+[connection signal="pressed" from="SpellLayer/Panel/Content/SpellBack" to="." method="OnSpellBack"]
