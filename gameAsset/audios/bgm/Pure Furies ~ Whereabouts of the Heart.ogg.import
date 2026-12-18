@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cnevi8lcrvow4"
+path="res://.godot/imported/Pure Furies ~ Whereabouts of the Heart.ogg-138e4cfff16af6f73043069b1969bf3f.oggvorbisstr"
+
+[deps]
+
+source_file="res://gameAsset/audios/bgm/Pure Furies ~ Whereabouts of the Heart.ogg"
+dest_files=["res://.godot/imported/Pure Furies ~ Whereabouts of the Heart.ogg-138e4cfff16af6f73043069b1969bf3f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
