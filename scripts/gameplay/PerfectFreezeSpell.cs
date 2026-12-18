@@ -29,6 +29,12 @@ namespace CirnoSnowParty.Gameplay
         private const int BaseSnowballCount = 60;
         private const float BaseDamage = 6f;
 
+        // 冲击波只做无伤害击飞：范围与视觉爆炸球接近，越靠中心击飞力越大。
+        private const float ShockwaveRadius = 10f;
+        private const float ShockwaveKnockbackMax = 5f;
+        private const float ShockwaveKnockbackMin = 2f;
+        private static readonly string[] ShockwaveTargetGroups = { "player", "trainingDummy" };
+
         private static readonly Color[] Palette =
         {
             new(1.00f, 0.97f, 0.88f),
@@ -184,6 +190,8 @@ namespace CirnoSnowParty.Gameplay
             }
 
             var origin = _caster.GlobalPosition + Vector3.Up * 1.0f;
+            // 冲击波对范围内角色施加无伤害击飞；不再造成生命值扣减。
+            ApplyShockwaveKnockback();
 
             // 参考视频：巨大白蓝爆炸球 + 向外扩张的冲击波环。
             var shockScene = GD.Load<PackedScene>("res://scenes/vfx/snowEffect/snowShockwave.tscn");
@@ -242,6 +250,45 @@ namespace CirnoSnowParty.Gameplay
                     blast.QueueFree();
                 }
             }));
+        }
+
+        /// <summary>
+        /// 冲击波击飞：只施加击飞冲量，不扣血、不产生伤害数字；越靠近施法者击飞越强。
+        /// </summary>
+        private void ApplyShockwaveKnockback()
+        {
+            if (_caster == null || !IsInstanceValid(_caster))
+            {
+                return;
+            }
+
+            var origin = _caster.GlobalPosition;
+            var center = origin + Vector3.Up * 1.0f;
+            var affected = new HashSet<ulong>();
+            foreach (var group in ShockwaveTargetGroups)
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is not PlayerController target || target == _caster
+                        || target.IsDead || target.IsInvulnerable
+                        || !affected.Add(target.GetInstanceId()))
+                    {
+                        continue;
+                    }
+
+                    var targetCenter = target.GlobalPosition + Vector3.Up * 0.75f;
+                    var distance = targetCenter.DistanceTo(center);
+                    if (distance > ShockwaveRadius)
+                    {
+                        continue;
+                    }
+
+                    var ratio = Mathf.Clamp(distance / ShockwaveRadius, 0f, 1f);
+                    var force = Mathf.Lerp(ShockwaveKnockbackMax, ShockwaveKnockbackMin, ratio);
+                    // 伤害传 0：沿用击飞/受击硬直流程，但不会扣血，也不会生成伤害数字。
+                    target.TakeDamage(0f, origin, force, true, 2.6f);
+                }
+            }
         }
 
         /// <summary>将冲击波特效放到头像摄像机排除的渲染层。</summary>

@@ -1,9 +1,11 @@
 [gd_scene format=3 uid="uid://3aol8nlc3fvy"]
 
 [ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="b1"]
+[ext_resource type="Texture2D" uid="uid://ck5eoy82douox" path="res://gameAsset/textures/ui/panels/panel_card_poker.png" id="cardpoker"]
 [ext_resource type="Texture2D" uid="uid://5gsikjwhqwkq" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on.png" id="cb1"]
 [ext_resource type="Texture2D" uid="uid://b4eswwxpfulvr" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off.png" id="cb2"]
 [ext_resource type="Texture2D" uid="uid://dnbk7htoessh6" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
+[ext_resource type="Shader" uid="uid://etcuftg1vd1h" path="res://gameAsset/shaders/spellSlotDropPreview.gdshader" id="dropshader"]
 [ext_resource type="FontFile" uid="uid://c7wykbc58nndx" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="f1"]
 [ext_resource type="FontFile" uid="uid://d0f8wuakopkxb" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="f2"]
 [ext_resource type="PackedScene" path="res://scenes/rooms/shrineHub.tscn" id="h1"]
@@ -12,17 +14,18 @@
 [ext_resource type="Texture2D" uid="uid://dwi4bywqpcnh1" path="res://gameAsset/textures/ui/icons/icon_logo.png" id="i3"]
 [ext_resource type="Script" uid="uid://cl4wny3flwbcq" path="res://scripts/ui/OptionButtonFx.cs" id="ob"]
 [ext_resource type="Script" uid="uid://cke50mwt8o807" path="res://scripts/ui/MainMenu.cs" id="s1"]
-[ext_resource type="Script" path="res://scripts/ui/CharacterSelectRail.cs" id="selectrail"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_normal.png" id="select_danger_normal"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_hover.png" id="select_danger_hover"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_pressed.png" id="select_danger_pressed"]
-[ext_resource type="Texture2D" path="res://gameAsset/textures/ui/buttons/button_danger_disabled.png" id="select_danger_disabled"]
+[ext_resource type="Texture2D" uid="uid://3ypc6xoa8hl8" path="res://gameAsset/textures/ui/buttons/button_danger_disabled.png" id="select_danger_disabled"]
+[ext_resource type="Texture2D" uid="uid://d1dnod4iufxf5" path="res://gameAsset/textures/ui/buttons/button_danger_hover.png" id="select_danger_hover"]
+[ext_resource type="Texture2D" uid="uid://v4ovbxrnk0jq" path="res://gameAsset/textures/ui/buttons/button_danger_normal.png" id="select_danger_normal"]
+[ext_resource type="Texture2D" uid="uid://c78dmyh16qk0b" path="res://gameAsset/textures/ui/buttons/button_danger_pressed.png" id="select_danger_pressed"]
 [ext_resource type="Script" uid="uid://d001biij6rxj" path="res://scripts/ui/SliderFx.cs" id="sf"]
 [ext_resource type="Shader" uid="uid://hhewpy34dc78" path="res://gameAsset/shaders/uiTitleGradient.gdshader" id="sh1"]
+[ext_resource type="Texture2D" uid="uid://1k231egm62qn" path="res://gameAsset/textures/ui/icons/icon_snowflake.png" id="snowflake"]
 [ext_resource type="Script" uid="uid://dg0scpqji3bqd" path="res://scripts/ui/SettingsPanel.cs" id="sp"]
-[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="t1"]
-[ext_resource type="Texture2D" uid="uid://dwd2s1gmaimsa" path="res://gameAsset/textures/ui/hud/hud_spellwheel_ring.png" id="spellwheel"]
+[ext_resource type="Texture2D" uid="uid://b1l3a0u6rjwd1" path="res://gameAsset/textures/ui/panels/panel_spellcard.png" id="spellcardframe"]
 [ext_resource type="Texture2D" uid="uid://durch0a03jmoe" path="res://gameAsset/textures/ui/icons/icon_spellcard.png" id="spellicon"]
+[ext_resource type="Texture2D" uid="uid://dwd2s1gmaimsa" path="res://gameAsset/textures/ui/hud/hud_spellwheel_ring.png" id="spellwheel"]
+[ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="t1"]
 [ext_resource type="Script" uid="uid://dgamssh2xrvva" path="res://scripts/ui/TitleGlowFx.cs" id="tw"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_title"]
@@ -45,51 +48,57 @@ texture_margin_top = 24.0
 texture_margin_right = 20.0
 texture_margin_bottom = 24.0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
-
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_normal"]
 content_margin_left = 30.0
 content_margin_top = 24.0
 content_margin_right = 30.0
 content_margin_bottom = 24.0
-texture_margin_left = 24.0
-texture_margin_top = 20.0
-texture_margin_right = 24.0
-texture_margin_bottom = 20.0
 texture = ExtResource("select_danger_normal")
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_hover"]
-content_margin_left = 30.0
-content_margin_top = 24.0
-content_margin_right = 30.0
-content_margin_bottom = 24.0
 texture_margin_left = 24.0
 texture_margin_top = 20.0
 texture_margin_right = 24.0
 texture_margin_bottom = 20.0
-texture = ExtResource("select_danger_hover")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_pressed"]
 content_margin_left = 30.0
 content_margin_top = 24.0
 content_margin_right = 30.0
 content_margin_bottom = 24.0
+texture = ExtResource("select_danger_pressed")
 texture_margin_left = 24.0
 texture_margin_top = 20.0
 texture_margin_right = 24.0
 texture_margin_bottom = 20.0
-texture = ExtResource("select_danger_pressed")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_hover"]
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+texture = ExtResource("select_danger_hover")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 24.0
+texture_margin_bottom = 20.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_select_danger_disabled"]
 content_margin_left = 30.0
 content_margin_top = 24.0
 content_margin_right = 30.0
 content_margin_bottom = 24.0
+texture = ExtResource("select_danger_disabled")
 texture_margin_left = 24.0
 texture_margin_top = 20.0
 texture_margin_right = 24.0
 texture_margin_bottom = 20.0
-texture = ExtResource("select_danger_disabled")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_drop_preview"]
+shader = ExtResource("dropshader")
+shader_parameter/glow_color = Color(0.58, 0.87, 1, 1)
+shader_parameter/core_color = Color(1, 1, 1, 1)
+shader_parameter/pulse_speed = 4.5
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
 
 [node name="mainMenu" type="Control" unique_id=1837373878]
 layout_mode = 3
@@ -218,107 +227,699 @@ text = ""
 icon = ExtResource("i3")
 
 [node name="SelectLayer" type="Control" parent="." unique_id=2020428833]
-visible = false
 anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
 
-[node name="Panel" type="PanelContainer" parent="SelectLayer" unique_id=926511281]
+[node name="Panel" type="Panel" parent="SelectLayer" unique_id=926511281]
 layout_mode = 0
 offset_left = 1120.0
 offset_right = 1920.0
 offset_bottom = 1080.0
 theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
 
-[node name="Content" type="VBoxContainer" parent="SelectLayer/Panel" unique_id=1560091485]
-layout_mode = 2
-theme_override_constants/separation = 16
+[node name="Content" type="Control" parent="SelectLayer/Panel" unique_id=1560091485]
+anchors_preset = 0
+offset_left = 202.0
+offset_top = 30.0
+offset_right = 756.0
+offset_bottom = 1050.0
 
 [node name="NameLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=419529745]
-layout_mode = 2
+layout_mode = 0
+offset_left = 47.0
+offset_top = 25.0
+offset_right = 489.0
+offset_bottom = 112.0
 theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
 theme_override_font_sizes/font_size = 44
 text = "UI_CHAR_NAME"
+vertical_alignment = 1
 
 [node name="DescLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=2145232107]
-layout_mode = 2
+layout_mode = 0
+offset_left = 47.0
+offset_top = 153.0
+offset_right = 509.0
+offset_bottom = 294.0
 theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
 text = "UI_CHAR_DESC"
 autowrap_mode = 3
 
-[node name="LoadoutLabel" type="Label" parent="SelectLayer/Panel/Content" unique_id=1752959733]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
-text = "R: snowball   M: snowSword   Spell: iceShardBurst"
-
-[node name="SpellRow" type="HBoxContainer" parent="SelectLayer/Panel/Content"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SpellConfigButton" type="Button" parent="SelectLayer/Panel/Content/SpellRow"]
-custom_minimum_size = Vector2(0, 52)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "符卡轮盘配置"
-
-[node name="UltimateConfigButton" type="Button" parent="SelectLayer/Panel/Content/SpellRow"]
-custom_minimum_size = Vector2(0, 52)
-layout_mode = 2
-size_flags_horizontal = 3
+[node name="SmallUltimateCardButton" type="TextureButton" parent="SelectLayer/Panel/Content" unique_id=1809548549]
+custom_minimum_size = Vector2(96, 134)
+layout_mode = 0
+offset_left = 96.0
+offset_top = 540.0
+offset_right = 192.0
+offset_bottom = 674.0
+rotation = 0.21816616
+size_flags_horizontal = 4
+size_flags_vertical = 4
+tooltip_text = "小必杀技（尚未实现）"
 disabled = true
-tooltip_text = "必杀技配置（敬请期待）"
-text = "必杀技配置"
-
-[node name="YinRow" type="HBoxContainer" parent="SelectLayer/Panel/Content" unique_id=662026475]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="RangedYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=1343596272]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
+texture_normal = ExtResource("cardpoker")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="MeleeYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=325610609]
+[node name="CardTitle" type="Label" parent="SelectLayer/Panel/Content/SmallUltimateCardButton" unique_id=915258015]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 19.0
+offset_right = 84.0
+offset_bottom = 43.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 14
+text = "小必杀技"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CardIcon" type="TextureRect" parent="SelectLayer/Panel/Content/SmallUltimateCardButton" unique_id=228307340]
+modulate = Color(1, 1, 1, 0.45)
+layout_mode = 0
+offset_left = 21.0
+offset_top = 42.0
+offset_right = 74.0
+offset_bottom = 94.0
+mouse_filter = 2
+texture = ExtResource("spellicon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardName" type="Label" parent="SelectLayer/Panel/Content/SmallUltimateCardButton" unique_id=1877343404]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 98.0
+offset_right = 85.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 14
+text = "未实现"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BigUltimateCardButton" type="TextureButton" parent="SelectLayer/Panel/Content" unique_id=234040702]
+custom_minimum_size = Vector2(96, 134)
+layout_mode = 0
+offset_left = -30.0
+offset_top = 540.0
+offset_right = 66.0
+offset_bottom = 674.0
+rotation = 0.21816616
+size_flags_horizontal = 4
+size_flags_vertical = 4
+tooltip_text = "大必杀技（尚未实现）"
+disabled = true
+texture_normal = ExtResource("cardpoker")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="CardTitle" type="Label" parent="SelectLayer/Panel/Content/BigUltimateCardButton" unique_id=954444480]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 19.0
+offset_right = 84.0
+offset_bottom = 43.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 14
+text = "大必杀技"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CardIcon" type="TextureRect" parent="SelectLayer/Panel/Content/BigUltimateCardButton" unique_id=1463413831]
+modulate = Color(1, 1, 1, 0.45)
+layout_mode = 0
+offset_left = 21.0
+offset_top = 42.0
+offset_right = 74.0
+offset_bottom = 94.0
+mouse_filter = 2
+texture = ExtResource("spellicon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardName" type="Label" parent="SelectLayer/Panel/Content/BigUltimateCardButton" unique_id=626076021]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 98.0
+offset_right = 85.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 14
+text = "未实现"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SpellWheelHolder" type="Control" parent="SelectLayer/Panel/Content" unique_id=1063261283]
+custom_minimum_size = Vector2(0, 144)
+anchors_preset = 0
+offset_left = 200.4
+offset_top = 351.4
+offset_right = 531.6
+offset_bottom = 682.6
+size_flags_horizontal = 3
+
+[node name="SpellConfigWheel" type="TextureButton" parent="SelectLayer/Panel/Content/SpellWheelHolder" unique_id=715995130]
+custom_minimum_size = Vector2(144, 144)
+layout_mode = 0
+offset_left = 93.6
+offset_top = 93.6
+offset_right = 237.6
+offset_bottom = 237.6
+scale = Vector2(2.3, 2.3)
+tooltip_text = "符卡轮盘配置"
+texture_normal = ExtResource("spellwheel")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="WheelCenterIcon" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=571132248]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 48.0
+offset_right = 96.0
+offset_bottom = 96.0
+mouse_filter = 2
+texture = ExtResource("spellicon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot1" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1770084482]
+layout_mode = 0
+offset_left = 62.0
+offset_top = 114.0
+offset_right = 82.0
+offset_bottom = 142.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot2" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=122954440]
+layout_mode = 0
+offset_left = 110.5
+offset_top = 86.0
+offset_right = 130.5
+offset_bottom = 114.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot3" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1241630606]
+visible = false
+layout_mode = 0
+offset_left = 110.5
+offset_top = 30.0
+offset_right = 130.5
+offset_bottom = 58.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot4" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1017154711]
+visible = false
+layout_mode = 0
+offset_left = 62.0
+offset_top = 2.0
+offset_right = 82.0
+offset_bottom = 30.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot5" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1578824623]
+visible = false
+layout_mode = 0
+offset_left = 13.5
+offset_top = 30.0
+offset_right = 33.5
+offset_bottom = 58.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot6" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1565032249]
+visible = false
+layout_mode = 0
+offset_left = 13.5
+offset_top = 86.0
+offset_right = 33.5
+offset_bottom = 114.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="YinRow" type="Control" parent="SelectLayer/Panel/Content" unique_id=662026475]
+custom_minimum_size = Vector2(0, 128)
+anchors_preset = 0
+offset_left = 31.0
+offset_top = 368.0
+offset_right = 160.0
+offset_bottom = 496.0
+
+[node name="RangedYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=325610609]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 0
+offset_right = 128.0
+offset_bottom = 128.0
+tooltip_text = "远程武器"
+mouse_filter = 2
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="MeleeYin" type="TextureButton" parent="SelectLayer/Panel/Content/YinRow" unique_id=781190342]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 0
+offset_right = 128.0
+offset_bottom = 128.0
+tooltip_text = "近战武器"
+mouse_filter = 2
 ignore_texture_size = true
 stretch_mode = 5
 
 [node name="Spacer" type="Control" parent="SelectLayer/Panel/Content" unique_id=834472709]
 custom_minimum_size = Vector2(0, 220)
-layout_mode = 2
-
-[node name="SelectRail" type="Control" parent="SelectLayer/Panel"]
-layout_mode = 2
+anchors_preset = 0
+offset_top = 420.0
+offset_right = 554.0
+offset_bottom = 640.0
 mouse_filter = 2
-script = ExtResource("selectrail")
+
+[node name="SelectRail" type="Control" parent="SelectLayer/Panel" unique_id=704809272]
+anchors_preset = 0
+offset_left = 202.0
+offset_top = 30.0
+offset_right = 756.0
+offset_bottom = 1050.0
+mouse_filter = 2
 
 [node name="SwitchButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=1086249035]
 custom_minimum_size = Vector2(440, 76)
 layout_mode = 0
-offset_right = 440.0
-offset_bottom = 76.0
+offset_left = -76.0
+offset_top = 730.0
+offset_right = 364.0
+offset_bottom = 806.0
 text = "UI_CHAR_SWITCH"
 
 [node name="GoButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=1319527115]
 custom_minimum_size = Vector2(440, 76)
 layout_mode = 0
-offset_right = 440.0
-offset_bottom = 76.0
+offset_left = -81.0
+offset_top = 830.0
+offset_right = 359.0
+offset_bottom = 906.0
 text = "UI_CHAR_GO"
 
 [node name="BackButton" type="Button" parent="SelectLayer/Panel/SelectRail" unique_id=141066623]
 custom_minimum_size = Vector2(440, 76)
 layout_mode = 0
-offset_right = 440.0
-offset_bottom = 76.0
-theme_override_styles/disabled = SubResource("StyleBoxTexture_select_danger_disabled")
-theme_override_styles/hover = SubResource("StyleBoxTexture_select_danger_hover")
+offset_left = -74.0
+offset_top = 930.0
+offset_right = 366.0
+offset_bottom = 1006.0
 theme_override_styles/normal = SubResource("StyleBoxTexture_select_danger_normal")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_select_danger_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_select_danger_hover")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_select_danger_disabled")
+text = "UI_BACK"
+
+[node name="SpellConfigPanel" type="Control" parent="SelectLayer" unique_id=475439863]
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="Dim" type="ColorRect" parent="SelectLayer/SpellConfigPanel" unique_id=1884853774]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.058824, 0.109804, 0.168627, 0.55)
+
+[node name="Panel" type="Panel" parent="SelectLayer/SpellConfigPanel" unique_id=475847000]
+layout_mode = 0
+offset_left = 1120.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
+
+[node name="Content" type="Control" parent="SelectLayer/SpellConfigPanel/Panel" unique_id=2088646982]
+anchors_preset = 0
+offset_left = 202.0
+offset_top = 30.0
+offset_right = 756.0
+offset_bottom = 1050.0
+
+[node name="SpellTitle" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=1281696521]
+layout_mode = 0
+offset_right = 554.0
+offset_bottom = 49.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 36
+text = "符卡轮盘配置"
+
+[node name="SpellHint" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=1629081624]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(554, 0)
+layout_mode = 0
+offset_top = 61.0
+offset_right = 554.0
+offset_bottom = 108.0
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+theme_override_font_sizes/font_size = 16
+text = "选择出战时携带的符卡（最多 6 张，可不携带）；拖动卡片调整位置，点击装备或取下。"
+autowrap_mode = 3
+
+[node name="SpellWheelRow" type="Control" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=2079277616]
+custom_minimum_size = Vector2(0, 240)
+anchors_preset = 0
+offset_top = 120.0
+offset_right = 554.0
+offset_bottom = 440.0
+
+[node name="WheelPreview" type="Control" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow" unique_id=1050339891]
+custom_minimum_size = Vector2(240, 240)
+anchors_preset = 0
+offset_left = 117.0
+offset_right = 437.0
+offset_bottom = 320.0
+pivot_offset = Vector2(160, 160)
+mouse_filter = 2
+
+[node name="WheelTexture" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview" unique_id=785618390]
+layout_mode = 0
+offset_right = 320.0
+offset_bottom = 320.0
+pivot_offset = Vector2(160, 160)
+mouse_filter = 2
+texture = ExtResource("spellwheel")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WheelCenterIcon" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview" unique_id=1259669902]
+layout_mode = 0
+offset_left = 117.333
+offset_top = 117.333
+offset_right = 202.666
+offset_bottom = 202.666
+mouse_filter = 2
+texture = ExtResource("spellicon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpellWheelSlots" type="Control" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview" unique_id=319799804]
+unique_name_in_owner = true
+anchors_preset = 0
+offset_right = 320.0
+offset_bottom = 320.0
+mouse_filter = 2
+
+[node name="CardSlot1" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=179089753]
+layout_mode = 0
+offset_left = 137.333
+offset_top = 240.0
+offset_right = 182.66699
+offset_bottom = 304.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot2" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=905210839]
+layout_mode = 0
+offset_left = 234.667
+offset_top = 184.0
+offset_right = 280.0
+offset_bottom = 248.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot3" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=699112789]
+visible = false
+layout_mode = 0
+offset_left = 234.667
+offset_top = 72.0
+offset_right = 280.0
+offset_bottom = 136.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot4" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=2032916089]
+visible = false
+layout_mode = 0
+offset_left = 137.333
+offset_top = 16.0
+offset_right = 182.66699
+offset_bottom = 80.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot5" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=678830733]
+visible = false
+layout_mode = 0
+offset_left = 40.0
+offset_top = 72.0
+offset_right = 85.333
+offset_bottom = 136.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardSlot6" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=413531946]
+visible = false
+layout_mode = 0
+offset_left = 40.0
+offset_top = 184.0
+offset_right = 85.333
+offset_bottom = 248.0
+mouse_filter = 2
+texture = ExtResource("spellcardframe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DropPreview1" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1243088762]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 137.333
+offset_top = 240.0
+offset_right = 182.66699
+offset_bottom = 304.0
+mouse_filter = 2
+
+[node name="DropPreview2" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1270480080]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 234.667
+offset_top = 184.0
+offset_right = 280.0
+offset_bottom = 248.0
+mouse_filter = 2
+
+[node name="DropPreview3" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1198155886]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 234.667
+offset_top = 72.0
+offset_right = 280.0
+offset_bottom = 136.0
+mouse_filter = 2
+
+[node name="DropPreview4" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1941183528]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 137.333
+offset_top = 16.0
+offset_right = 182.66699
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="DropPreview5" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=753059093]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 40.0
+offset_top = 72.0
+offset_right = 85.333
+offset_bottom = 136.0
+mouse_filter = 2
+
+[node name="DropPreview6" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=203102542]
+visible = false
+material = SubResource("ShaderMaterial_drop_preview")
+layout_mode = 0
+offset_left = 40.0
+offset_top = 184.0
+offset_right = 85.333
+offset_bottom = 248.0
+mouse_filter = 2
+
+[node name="SpellListTitle" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=1371512147]
+layout_mode = 0
+offset_top = 452.0
+offset_right = 554.0
+offset_bottom = 482.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 22
+text = "可用符卡"
+
+[node name="SpellScroll" type="ScrollContainer" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=222479063]
+custom_minimum_size = Vector2(0, 360)
+layout_mode = 0
+offset_top = 494.0
+offset_right = 554.0
+offset_bottom = 854.0
+horizontal_scroll_mode = 0
+
+[node name="SpellListCenter" type="CenterContainer" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll" unique_id=1285609743]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="SpellList" type="GridContainer" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter" unique_id=429536178]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 18
+columns = 4
+
+[node name="Card_iceShardBurst" type="TextureButton" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList" unique_id=751559407]
+custom_minimum_size = Vector2(150, 210)
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+tooltip_text = "基础符卡，消耗 2.00P。"
+texture_normal = ExtResource("spellcardframe")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_iceShardBurst" unique_id=71697591]
+layout_mode = 0
+offset_top = 26.0
+offset_right = 150.0
+offset_bottom = 56.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 16
+text = "冰晶爆发"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Art" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_iceShardBurst" unique_id=1357012343]
+layout_mode = 0
+offset_left = 49.0
+offset_top = 76.0
+offset_right = 101.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("snowflake")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cost" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_iceShardBurst" unique_id=744596908]
+layout_mode = 0
+offset_top = 156.0
+offset_right = 150.0
+offset_bottom = 184.0
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+theme_override_font_sizes/font_size = 14
+text = "2.00P"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Star" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_iceShardBurst" unique_id=1684717060]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 38.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(0.95, 0.65, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+text = "★"
+
+[node name="Card_perfectFreeze" type="TextureButton" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList" unique_id=259208025]
+custom_minimum_size = Vector2(150, 210)
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+tooltip_text = "定身举手并向随机方向发射大量彩色雪球，消耗 3.00P。"
+texture_normal = ExtResource("spellcardframe")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_perfectFreeze" unique_id=563481606]
+layout_mode = 0
+offset_top = 26.0
+offset_right = 150.0
+offset_bottom = 56.0
+theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
+theme_override_font_sizes/font_size = 16
+text = "完美冻结"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Art" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_perfectFreeze" unique_id=789726777]
+layout_mode = 0
+offset_left = 49.0
+offset_top = 76.0
+offset_right = 101.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("snowflake")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cost" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_perfectFreeze" unique_id=670709354]
+layout_mode = 0
+offset_top = 156.0
+offset_right = 150.0
+offset_bottom = 184.0
+theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
+theme_override_font_sizes/font_size = 14
+text = "3.00P"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Star" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList/Card_perfectFreeze" unique_id=256956608]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 38.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(0.95, 0.65, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+text = "★"
+
+[node name="SpellActionSpacer" type="Control" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=1199522901]
+custom_minimum_size = Vector2(0, 40)
+anchors_preset = 0
+offset_top = 866.0
+offset_right = 554.0
+offset_bottom = 906.0
+
+[node name="SpellBack" type="Button" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=77541769]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 0
+offset_top = 918.0
+offset_right = 554.0
+offset_bottom = 994.0
 text = "UI_BACK"
 
 [node name="SettingsLayer" type="Control" parent="." unique_id=1137753388]
@@ -619,120 +1220,6 @@ custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "UI_BACK"
 
-[node name="SpellLayer" type="Control" parent="."]
-visible = false
-anchors_preset = 0
-offset_right = 1920.0
-offset_bottom = 1080.0
-
-[node name="Dim" type="ColorRect" parent="SpellLayer"]
-layout_mode = 0
-offset_right = 1920.0
-offset_bottom = 1080.0
-mouse_filter = 2
-color = Color(0.058824, 0.109804, 0.168627, 0.55)
-
-[node name="Panel" type="PanelContainer" parent="SpellLayer"]
-layout_mode = 0
-offset_left = 1120.0
-offset_right = 1920.0
-offset_bottom = 1080.0
-theme_override_styles/panel = SubResource("StyleBoxTexture_curve")
-
-[node name="Content" type="VBoxContainer" parent="SpellLayer/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="SpellTitle" type="Label" parent="SpellLayer/Panel/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
-theme_override_font_sizes/font_size = 36
-text = "符卡轮盘配置"
-
-[node name="SpellHint" type="Label" parent="SpellLayer/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.239216, 0.329412, 0.392157, 1)
-theme_override_font_sizes/font_size = 16
-text = "选择出战时携带的符卡（最多 6 张、至少 1 张）；符卡使用后不会消失。"
-autowrap_mode = 3
-
-[node name="SpellWheelRow" type="HBoxContainer" parent="SpellLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 240)
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="WheelPreview" type="Control" parent="SpellLayer/Panel/Content/SpellWheelRow"]
-custom_minimum_size = Vector2(240, 240)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="WheelTexture" type="TextureRect" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
-layout_mode = 0
-offset_right = 240.0
-offset_bottom = 240.0
-mouse_filter = 2
-texture = ExtResource("spellwheel")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="WheelCenterIcon" type="TextureRect" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
-layout_mode = 0
-offset_left = 88.0
-offset_top = 88.0
-offset_right = 152.0
-offset_bottom = 152.0
-mouse_filter = 2
-texture = ExtResource("spellicon")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="SpellWheelSlots" type="Control" parent="SpellLayer/Panel/Content/SpellWheelRow/WheelPreview"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_right = 240.0
-offset_bottom = 240.0
-mouse_filter = 2
-
-[node name="EquippedColumn" type="VBoxContainer" parent="SpellLayer/Panel/Content/SpellWheelRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="EquippedTitle" type="Label" parent="SpellLayer/Panel/Content/SpellWheelRow/EquippedColumn"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
-theme_override_font_sizes/font_size = 22
-text = "出战时携带顺序"
-
-[node name="SpellEquippedList" type="VBoxContainer" parent="SpellLayer/Panel/Content/SpellWheelRow/EquippedColumn"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="SpellListTitle" type="Label" parent="SpellLayer/Panel/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.054902, 0.172549, 0.368627, 1)
-theme_override_font_sizes/font_size = 22
-text = "可用符卡"
-
-[node name="SpellList" type="HBoxContainer" parent="SpellLayer/Panel/Content"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 210)
-layout_mode = 2
-size_flags_vertical = 0
-theme_override_constants/separation = 18
-alignment = 1
-
-[node name="SpellActionSpacer" type="Control" parent="SpellLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 80)
-layout_mode = 2
-
-[node name="SpellBack" type="Button" parent="SpellLayer/Panel/Content"]
-custom_minimum_size = Vector2(0, 56)
-layout_mode = 2
-text = "UI_BACK"
-
 [node name="Fade" type="ColorRect" parent="." unique_id=538677715]
 layout_mode = 0
 offset_right = 1920.0
@@ -743,13 +1230,11 @@ color = Color(0.058824, 0.078431, 0.117647, 0)
 [connection signal="pressed" from="MenuLayer/Menu/StartButton" to="." method="OnStartPressed"]
 [connection signal="pressed" from="MenuLayer/Menu/SettingsButton" to="." method="OnSettingsPressed"]
 [connection signal="pressed" from="MenuLayer/Menu/QuitButton" to="." method="OnQuitPressed"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/RangedYin" to="." method="OnRangedYin"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/YinRow/MeleeYin" to="." method="OnMeleeYin"]
+[connection signal="pressed" from="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" to="." method="OnSpellConfigPressed"]
 [connection signal="pressed" from="SelectLayer/Panel/SelectRail/SwitchButton" to="." method="OnSwitchCharacter"]
 [connection signal="pressed" from="SelectLayer/Panel/SelectRail/GoButton" to="." method="OnGoPressed"]
 [connection signal="pressed" from="SelectLayer/Panel/SelectRail/BackButton" to="." method="OnBackPressed"]
+[connection signal="pressed" from="SelectLayer/SpellConfigPanel/Panel/Content/SpellBack" to="." method="OnSpellBack"]
 [connection signal="pressed" from="SettingsLayer/Panel/Content/BackButton" to="." method="OnSettingsBack"]
 [connection signal="pressed" from="ModeLayer/ModeBack" to="." method="OnModeBack"]
 [connection signal="pressed" from="WeaponLayer/Panel/Content/WeaponBack" to="." method="OnWeaponBack"]
-[connection signal="pressed" from="SelectLayer/Panel/Content/SpellRow/SpellConfigButton" to="." method="OnSpellConfigPressed"]
-[connection signal="pressed" from="SpellLayer/Panel/Content/SpellBack" to="." method="OnSpellBack"]

@@ -32,9 +32,6 @@ namespace CirnoSnowParty.UI
 
         private const float HealthBarSmoothTime = 0.34f;
         private const float ManaBarSmoothTime = 0.26f;
-        private const float SpellWheelSlotDegrees = 60f;
-        private const float SpellWheelMinTurnTime = 0.22f;
-        private const float SpellWheelMaxTurnTime = 0.45f;
         private const float SneakDazedPanelAlpha = 0.1f;
         private const float PanelFadeDuration = 0.24f;
         private const float PanelRestoreDuration = 0.2f;
@@ -88,7 +85,7 @@ namespace CirnoSnowParty.UI
             if (_spellWheel != null)
             {
                 _spellWheel.PivotOffset = _spellWheel.Size * 0.5f;
-                _spellWheelTargetDegrees = SnapSpellWheelAngle(_spellWheel.RotationDegrees);
+                _spellWheelTargetDegrees = SpellWheelAnimation.SnapAngle(_spellWheel.RotationDegrees);
             }
 
             _spellWheelCardsRoot = GetNodeOrNull<Control>("%SpellWheelCards");
@@ -126,7 +123,7 @@ namespace CirnoSnowParty.UI
                 _lastSpellSwitchSerial = _player.SpellSwitchSerial;
                 if (_spellWheel != null)
                 {
-                    _spellWheelTargetDegrees = SnapSpellWheelAngle(_spellWheel.RotationDegrees);
+                    _spellWheelTargetDegrees = SpellWheelAnimation.SnapAngle(_spellWheel.RotationDegrees);
                 }
             }
             UpdateVitals(delta);
@@ -231,31 +228,19 @@ namespace CirnoSnowParty.UI
             var spellCount = GameState.Instance?.Spells?.Length ?? 0;
             if (spellCount > 0)
             {
-                var slot = Mathf.PosMod(_player.CurrentSpellIndex, 6);
-                var slotAngle = slot * SpellWheelSlotDegrees;
+                var slot = Mathf.PosMod(_player.CurrentSpellSlotIndex, 6);
+                var slotAngle = slot * SpellWheelAnimation.SlotDegrees;
                 var turns = Mathf.Round((_spellWheelTargetDegrees - slotAngle) / 360f);
                 _spellWheelTargetDegrees = slotAngle + turns * 360f;
             }
 
             var remaining = Mathf.Abs(_spellWheelTargetDegrees - _spellWheel.RotationDegrees);
-            var duration = Mathf.Clamp(
-                SpellWheelMinTurnTime + (remaining / SpellWheelSlotDegrees - 1f) * 0.06f,
-                SpellWheelMinTurnTime,
-                SpellWheelMaxTurnTime);
-
-            _spellWheelTween?.Kill();
-            _spellWheelTween = CreateTween();
-            _spellWheelTween.SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-            _spellWheelTween.TweenProperty(
+            var duration = SpellWheelAnimation.TurnDuration(remaining);
+            _spellWheelTween = SpellWheelAnimation.Play(
                 _spellWheel,
-                "rotation_degrees",
+                _spellWheelTween,
                 _spellWheelTargetDegrees,
                 duration);
-        }
-
-        private static float SnapSpellWheelAngle(float degrees)
-        {
-            return Mathf.Round(degrees / SpellWheelSlotDegrees) * SpellWheelSlotDegrees;
         }
 
         private void UpdateSpellWheelCards()
@@ -265,18 +250,17 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
-            var spells = GameState.Instance?.Spells ?? System.Array.Empty<string>();
-            var signature = string.Join("|", spells);
+            var slots = GameState.Instance?.SpellSlots ?? System.Array.Empty<string>();
+            var signature = string.Join("|", slots);
             if (signature != _spellWheelCardsSignature)
             {
                 _spellWheelCardsSignature = signature;
-                RebuildSpellWheelCards(spells);
+                RebuildSpellWheelCards(slots);
             }
 
             var center = new Vector2(150f, 150f);
             var radius = 96f;
             var wheelAngle = Mathf.DegToRad(_spellWheel.RotationDegrees);
-            var index = 0;
             foreach (var child in _spellWheelCardsRoot.GetChildren())
             {
                 if (child is not TextureRect card)
@@ -284,14 +268,15 @@ namespace CirnoSnowParty.UI
                     continue;
                 }
 
-                // 槽位 0 初始在正下方；轮盘顺时针每转 60°，下一张卡正好落到指针位置。
-                var angle = Mathf.Pi * 0.5f - index * Mathf.Tau / 6f + wheelAngle;
+                // 按固定槽位放置；空槽仍然保留角度间隔。卡牌沿轮盘轨道移动但自身保持正向。
+                var slotIndex = card.HasMeta("spellSlot") ? (int)card.GetMeta("spellSlot") : 0;
+                var angle = Mathf.Pi * 0.5f - slotIndex * Mathf.Tau / 6f + wheelAngle;
                 card.Position = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius - card.Size * 0.5f;
-                index++;
+                card.RotationDegrees = 0f;
             }
         }
 
-        private void RebuildSpellWheelCards(string[] spells)
+        private void RebuildSpellWheelCards(string[] slots)
         {
             foreach (var child in _spellWheelCardsRoot.GetChildren())
             {
@@ -301,8 +286,13 @@ namespace CirnoSnowParty.UI
 
             var cardFrame = GD.Load<Texture2D>("res://gameAsset/textures/ui/panels/panel_spellcard.png");
             var snowflake = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png");
-            for (var i = 0; i < spells.Length && i < 6; i++)
+            for (var i = 0; i < slots.Length && i < 6; i++)
             {
+                if (string.IsNullOrEmpty(slots[i]))
+                {
+                    continue;
+                }
+
                 var card = new TextureRect
                 {
                     Texture = cardFrame,
@@ -327,9 +317,11 @@ namespace CirnoSnowParty.UI
                     card.AddChild(icon);
                 }
 
+                card.SetMeta("spellSlot", i);
+
                 var nameLabel = new Label
                 {
-                    Text = SpellDisplayName(spells[i]),
+                    Text = SpellDisplayName(slots[i]),
                     Position = new Vector2(0f, 47f),
                     Size = new Vector2(52f, 23f),
                     HorizontalAlignment = HorizontalAlignment.Center,

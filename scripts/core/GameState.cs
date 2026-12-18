@@ -11,6 +11,9 @@ namespace CirnoSnowParty.Core
         public string MeleeWeapon { get; set; } = "snowSword";
         public string MapId { get; set; } = "hakureiShrine";
         public string[] Spells { get; set; } = { "iceShardBurst", "perfectFreeze" };
+
+        /// <summary>符卡轮盘的六个固定位置；空字符串表示该位置没有符卡。</summary>
+        public string[] SpellSlots { get; set; } = { "iceShardBurst", "perfectFreeze", "", "", "", "" };
         public string Mode { get; set; } = "training";
 
         public static string ModeTitle(string mode) => mode switch

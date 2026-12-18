@@ -99,11 +99,48 @@ namespace CirnoSnowParty.Gameplay
                 }
 
                 var spells = GameState.Instance?.Spells;
-                return spells is { Length: > 0 } ? spells[CurrentSpellIndex] : "iceShardBurst";
+                return spells is { Length: > 0 } ? spells[CurrentSpellIndex] : string.Empty;
             }
         }
 
-        public float CurrentSpellPowerCost => GetSpellPowerCost(CurrentSpellId);
+        public float CurrentSpellPowerCost
+        {
+            get
+            {
+                var spellId = CurrentSpellId;
+                return string.IsNullOrEmpty(spellId) ? 0f : GetSpellPowerCost(spellId);
+            }
+        }
+
+        /// <summary>当前符卡在六格轮盘中的实际位置（跳过空位）。</summary>
+        public int CurrentSpellSlotIndex
+        {
+            get
+            {
+                var slots = GameState.Instance?.SpellSlots;
+                if (slots is { Length: > 0 })
+                {
+                    var wanted = CurrentSpellIndex;
+                    var seen = 0;
+                    for (var i = 0; i < slots.Length; i++)
+                    {
+                        if (string.IsNullOrEmpty(slots[i]))
+                        {
+                            continue;
+                        }
+
+                        if (seen == wanted)
+                        {
+                            return i;
+                        }
+
+                        seen++;
+                    }
+                }
+
+                return Mathf.PosMod(CurrentSpellIndex, 6);
+            }
+        }
 
         /// <summary>切换当前符卡（Ctrl切换符卡），并递增序号让 HUD 对齐轮盘指针。</summary>
         public void SwitchSpell(int direction = 1)
@@ -2199,6 +2236,11 @@ namespace CirnoSnowParty.Gameplay
             if (_spellTimer > 0f || _perfectFreezeSpell != null) return;
 
             var spellId = CurrentSpellId;
+            if (string.IsNullOrEmpty(spellId))
+            {
+                return;
+            }
+
             var cost = CurrentSpellPowerCost;
             if (Power + 0.0001f < cost)
             {
