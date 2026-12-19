@@ -10,6 +10,7 @@
 [ext_resource type="Theme" uid="uid://donu8tj34oynq" path="res://gameAsset/themes/snowyTheme.tres" id="10_theme"]
 [ext_resource type="Script" uid="uid://b8esfi2qxydu0" path="res://scripts/ui/BattleHud.cs" id="11_hud"]
 [ext_resource type="Texture2D" uid="uid://cwoirb4fbe1rq" path="res://gameAsset/textures/ui/icons/icon_p_point.png" id="12_picon"]
+[ext_resource type="PackedScene" uid="uid://b1c1mx4wfecw7" path="res://scenes/ui/hud/spellCutInLayer.tscn" id="13_5ghvw"]
 [ext_resource type="Shader" uid="uid://dsg03jbbhy0uv" path="res://gameAsset/shaders/roundedPortrait.gdshader" id="13_round"]
 [ext_resource type="Texture2D" uid="uid://ck5eoy82douox" path="res://gameAsset/textures/ui/panels/panel_card_poker.png" id="14_card_poker"]
 
@@ -163,9 +164,9 @@ texture = ExtResource("3_wheel")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="SpellWheelCards" type="Control" parent="Ultimate&SpellPanel/SpellWheelPanel"]
+[node name="SpellWheelCards" type="Control" parent="Ultimate&SpellPanel/SpellWheelPanel" unique_id=1078921983]
 unique_name_in_owner = true
-layout_mode = 0
+anchors_preset = 0
 offset_right = 300.0
 offset_bottom = 300.0
 mouse_filter = 2
@@ -467,3 +468,7 @@ mouse_filter = 2
 theme_override_styles/fill = SubResource("StyleBoxTexture_sp")
 value = 100.0
 show_percentage = false
+
+[node name="SpellBroadcastLayer" parent="." unique_id=1997711922 instance=ExtResource("13_5ghvw")]
+z_index = 20
+layout_mode = 0

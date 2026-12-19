@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://c8kf4qowc2xyg"]
+
+[ext_resource type="Shader" uid="uid://t3k4o74vd8px" path="res://gameAsset/shaders/spellCutInBackdrop.gdshader" id="1_4x3nn"]
+
+[resource]
+shader = ExtResource("1_4x3nn")
+shader_parameter/base_color = Color(0.64, 0.88, 1, 0.2)
+shader_parameter/highlight_color = Color(0.97, 1, 1, 0.3)
+shader_parameter/sweep_speed = 0.52
+shader_parameter/reveal = 1.0
+shader_parameter/wipe_softness = 0.45
+shader_parameter/flip = 0.0
+shader_parameter/wipe_left = 0.0
+shader_parameter/wipe_right = 960.0

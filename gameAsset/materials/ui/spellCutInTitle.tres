@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://d3st6wueqoh7t"]
+
+[ext_resource type="Shader" uid="uid://caxic1tuscvmk" path="res://gameAsset/shaders/spellCutInTitle.gdshader" id="1_hu35g"]
+
+[resource]
+shader = ExtResource("1_hu35g")
+shader_parameter/reveal = 1.0
+shader_parameter/span_left = 140.0
+shader_parameter/span_right = 940.0
+shader_parameter/flip = 0.0
+shader_parameter/softness = 0.3

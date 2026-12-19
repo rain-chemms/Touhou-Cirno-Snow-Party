@@ -54,6 +54,9 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>是否为训练室里的木桩式琪露诺人偶（脚下圈固定为敌人红色）。</summary>
         [Export] public bool IsTrainingDummy { get; set; } = false;
 
+        /// <summary>符卡播报使用的角色立绘 id；对应 gameAsset/textures/characterSprite/&lt;id&gt;.png 或 &lt;id&gt;SpellCutin.png。</summary>
+        [Export] public string CharacterSpriteId { get; set; } = "cirno";
+
         /// <summary>角色所在阵营：0 = 我方，1 = 敌方。用于远程角色脚下圈的红/蓝白判断。</summary>
         [Export] public int TeamSide { get; set; } = 0;
 
@@ -2297,6 +2300,7 @@ namespace CirnoSnowParty.Gameplay
             if (!SpendPower(cost)) return;
             _currentSpellCastId = spellId;
             SpellCastSerial++;
+            NotifySpellCastBroadcast(this, spellId);
 
             if (spellId == "perfectFreeze")
             {
@@ -4297,6 +4301,17 @@ namespace CirnoSnowParty.Gameplay
         public event System.Action OnMeleePerformed;
         public event System.Action<int> OnSkillPerformed;
         public event System.Action OnSpellCast;
+
+        /// <summary>全局符卡释放事件：场景内任何玩家或人偶释放符卡时广播给战斗 HUD。</summary>
+        public static event System.Action<PlayerController, string> SpellCastBroadcast;
+
+        /// <summary>符卡释放的全局入口：触发顿帧并广播播报。网络层收到远程释放消息后也可调用。</summary>
+        public static void NotifySpellCastBroadcast(PlayerController caster, string spellId)
+        {
+            SpellCastHitStop.Play();
+            SpellCastBroadcast?.Invoke(caster, spellId);
+        }
+
         public event System.Action OnItemUsed;
         public event System.Action<float> OnPowerChanged;
         public event System.Action OnItemGranted;

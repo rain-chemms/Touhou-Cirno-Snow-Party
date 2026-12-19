@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dvyy4uvpahdty"]
+
+[ext_resource type="Shader" uid="uid://br0nyvtewb3j5" path="res://gameAsset/shaders/spellCutInPortrait.gdshader" id="1_glwve"]
+
+[resource]
+shader = ExtResource("1_glwve")
+shader_parameter/opacity = 0.65
+shader_parameter/fade_top = 0.035
+shader_parameter/fade_bottom = 0.1
+shader_parameter/fade_left = 0.018
+shader_parameter/fade_right = 0.018
