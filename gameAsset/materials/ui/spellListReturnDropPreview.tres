@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://q2xn7vr44et4"]
+
+[ext_resource type="Shader" uid="uid://etcuftg1vd1h" path="res://gameAsset/shaders/spellSlotDropPreview.gdshader" id="1_npmfo"]
+
+[resource]
+shader = ExtResource("1_npmfo")
+shader_parameter/glow_color = Color(0.58, 0.87, 1, 1)
+shader_parameter/core_color = Color(1, 1, 1, 1)
+shader_parameter/pulse_speed = 3.2
+shader_parameter/rect_size = Vector2(538, 376)
+shader_parameter/corner_radius = 18.0

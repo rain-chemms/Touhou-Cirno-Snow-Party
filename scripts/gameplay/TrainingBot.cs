@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace CirnoSnowParty.Gameplay
 {
@@ -43,7 +44,13 @@ namespace CirnoSnowParty.Gameplay
 
         public string RangedWeapon { get; private set; } = "snowball";
         public string MeleeWeapon { get; private set; } = "snowSword";
-        public string Spell { get; private set; } = "iceShardBurst";
+        /// <summary>符卡模式：auto 会依据自身 P 点与战局自动选择，也可指定单张符卡或 none。</summary>
+        public string Spell { get; private set; } = "auto";
+
+        /// <summary>自动模式下 AI 可以选择的符卡池。</summary>
+        public string[] SpellPool { get; set; } = { "iceShardBurst", "perfectFreeze" };
+
+        private const float SpellCastRange = 8.5f;
 
         private enum AttackKind
         {
@@ -76,7 +83,7 @@ namespace CirnoSnowParty.Gameplay
             _rng.Randomize();
 
             Actor.SetBotControl(true);
-            Actor.BotSetLoadout(RangedWeapon, MeleeWeapon, Spell);
+            Actor.BotSetLoadout(RangedWeapon, MeleeWeapon, ResolveLoadoutSpell(Spell));
             Actor.BotSetAimPoint(Target != null ? Target.GlobalPosition + Vector3.Up : Actor.GlobalPosition + Vector3.Forward);
         }
 
@@ -88,7 +95,7 @@ namespace CirnoSnowParty.Gameplay
 
             if (Actor != null && IsInstanceValid(Actor))
             {
-                Actor.BotSetLoadout(RangedWeapon, MeleeWeapon, Spell);
+                Actor.BotSetLoadout(RangedWeapon, MeleeWeapon, ResolveLoadoutSpell(Spell));
             }
         }
 
@@ -197,6 +204,12 @@ namespace CirnoSnowParty.Gameplay
                     return;
                 }
 
+                if (TryCastSpell(distance))
+                {
+                    _attackCooldown = _rng.RandfRange(0.55f, 1.15f);
+                    return;
+                }
+
                 TryCastSkill(distance);
                 if (distance < 3.4f && _rng.Randf() < 0.55f)
                 {
@@ -226,6 +239,12 @@ namespace CirnoSnowParty.Gameplay
 
             if (_attackCooldown > 0f)
             {
+                return;
+            }
+
+            if (TryCastSpell(distance))
+            {
+                _attackCooldown = _rng.RandfRange(0.55f, 1.15f);
                 return;
             }
 
@@ -272,31 +291,210 @@ namespace CirnoSnowParty.Gameplay
 
         private void TryCastSkill(float distance)
         {
-            // 偶尔穿插技能/符卡；这些仍走 PlayerController.TrySkill/TrySpell 的同一个后摇取消链
+            // 偶尔穿插技能；与符卡共用 PlayerController 的后摇取消链。
             if (_skillCooldown > 0f || distance >= 6.5f)
             {
                 return;
             }
 
             _skillCooldown = _rng.RandfRange(4.0f, 7.0f);
-            var roll = _rng.RandiRange(0, 2);
+            var roll = _rng.RandiRange(0, 1);
             if (roll == 0)
             {
                 Actor.TrySkill1();
             }
-            else if (roll == 1)
+            else
             {
                 Actor.TrySkill2();
             }
-            else if (Spell != "none")
+        }
+
+        private string ResolveLoadoutSpell(string spellMode)
+        {
+            if (spellMode != "auto")
             {
-                Actor.TrySpell();
+                return string.IsNullOrEmpty(spellMode) ? "none" : spellMode;
             }
+
+            if (SpellPool != null)
+            {
+                foreach (var spellId in SpellPool)
+                {
+                    if (!string.IsNullOrEmpty(spellId) && spellId != "none")
+                    {
+                        return spellId;
+                    }
+                }
+            }
+
+            return "none";
+        }
+
+        /// <summary>
+        /// 尝试释放符卡。手动模式只验证 P 点与距离；
+        /// auto 模式再结合自身血量、P 等级、距离、目标状态和周围敌人数做选择。
+        /// </summary>
+        private bool TryCastSpell(float distance)
+        {
+            if (Actor == null || !IsInstanceValid(Actor) || !Actor.CanUseBotInput)
+            {
+                return false;
+            }
+
+            if (Spell == "none" || Actor.IsRolling || Actor.IsSpellActionActive)
+            {
+                return false;
+            }
+
+            if (distance > SpellCastRange)
+            {
+                return false;
+            }
+
+            var targetActor = Target as PlayerController;
+            if (targetActor != null && (targetActor.IsDead || targetActor.IsInvulnerable))
+            {
+                return false;
+            }
+
+            var spellId = Spell == "auto"
+                ? ChooseAutoSpell(distance, targetActor)
+                : Spell;
+            if (string.IsNullOrEmpty(spellId) || spellId == "none")
+            {
+                return false;
+            }
+
+            if (Actor.Power + 0.0001f < PlayerController.GetSpellPowerCost(spellId))
+            {
+                return false;
+            }
+
+            if (!Actor.BotTrySpell(spellId))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private string ChooseAutoSpell(float distance, PlayerController target)
+        {
+            if (Actor == null || !IsInstanceValid(Actor))
+            {
+                return "none";
+            }
+
+            var power = Actor.Power;
+            if (power + 0.0001f < 2f)
+            {
+                return "none";
+            }
+
+            var canFreeze = power + 0.0001f >= 3f;
+            var targetDazed = target != null && target.IsDazed;
+            var targetLowHealth = target != null && target.Health <= target.MaxHealth * 0.35f;
+            var targetThreatening = target != null && (target.IsMeleeAttacking || target.IsMeleeCharging);
+            var targetClose = distance <= 3.8f;
+            var selfLowHealth = Actor.Health <= Actor.MaxHealth * 0.45f;
+            var nearbyHostiles = CountHostilesNear(Actor.GlobalPosition, 6f);
+
+            // 目标已经被控住时，优先用较便宜的冰晶爆发输出；不再用完美冻结延长控制。
+            if (targetDazed)
+            {
+                return "iceShardBurst";
+            }
+
+            // 完美冻结是保命/反打符卡：近身威胁、自身体力低、近身或多敌时优先。
+            if (canFreeze && (targetThreatening || selfLowHealth))
+            {
+                return "perfectFreeze";
+            }
+
+            if (targetLowHealth)
+            {
+                return "iceShardBurst";
+            }
+
+            if (canFreeze && (targetClose || nearbyHostiles >= 2))
+            {
+                return "perfectFreeze";
+            }
+
+            // P 等级达到 4 时完美冻结的雪球数量和伤害最高，中距离也值得释放。
+            if (canFreeze && Actor.PowerLevel >= 4 && distance <= 6.5f)
+            {
+                return "perfectFreeze";
+            }
+
+            return distance <= SpellCastRange ? "iceShardBurst" : "none";
+        }
+
+        private int CountHostilesNear(Vector3 center, float radius)
+        {
+            if (Actor == null || !IsInstanceValid(Actor))
+            {
+                return 0;
+            }
+
+            var count = 0;
+            var radiusSquared = radius * radius;
+            foreach (var group in new[] { "player", "trainingDummy" })
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is not PlayerController other || other == Actor || !IsInstanceValid(other)
+                        || other.IsDead || !IsMeleeEnemy(other))
+                    {
+                        continue;
+                    }
+
+                    var delta = other.GlobalPosition - center;
+                    delta.Y = 0f;
+                    if (delta.LengthSquared() <= radiusSquared)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
         }
 
         /// <summary>
         /// 扫描飞向自己的雪球/雪导弹：预测最近会合点，若会进入身体范围则向弹道垂直方向翻滚。
         /// 翻滚只由移动开关控制，且带冷却，避免持续无敌或连续乱滚。
+        /// </summary>
+        private readonly struct DodgeThreat
+        {
+            public readonly Vector3 Position;
+            public readonly Vector3 Velocity;
+            public readonly Vector3 Acceleration;
+            public readonly float Radius;
+            public readonly float Time;
+            public readonly bool RequiresMovement;
+
+            public DodgeThreat(
+                Vector3 position,
+                Vector3 velocity,
+                Vector3 acceleration,
+                float radius,
+                float time,
+                bool requiresMovement)
+            {
+                Position = position;
+                Velocity = velocity;
+                Acceleration = acceleration;
+                Radius = radius;
+                Time = time;
+                RequiresMovement = requiresMovement;
+            }
+        }
+
+        /// <summary>
+        /// 扫描所有进入 projectile 组的子弹，预测最近会合点。
+        /// 完美冻结雪球的飞行/解冻阶段、普通雪球、雪导弹和剑气都会纳入判断；
+        /// 冻结中的完美冻结雪球暂不移动，不当作飞行中的威胁。
         /// </summary>
         private void TryDodgeProjectiles()
         {
@@ -306,99 +504,189 @@ namespace CirnoSnowParty.Gameplay
             }
 
             var actorCenter = Actor.GlobalPosition + Vector3.Up * 1.0f;
-            var found = false;
-            var closestTime = float.MaxValue;
-            var threateningVelocity = Vector3.Zero;
+            var threats = new List<DodgeThreat>();
 
             foreach (var node in GetTree().GetNodesInGroup("projectile"))
             {
-                if (node is not Node3D projectile || !IsInstanceValid(projectile))
+                if (node is not Node3D projectile || !IsInstanceValid(projectile)
+                    || projectile is not IBotDodgeThreat dodge || !dodge.IsThreatActive)
                 {
                     continue;
                 }
 
-                Vector3 position;
-                Vector3 velocity;
-                PlayerController shooter;
-                var isSwordWave = false;
-
-                if (projectile is Snowball ball)
-                {
-                    shooter = ball.Shooter;
-                    position = ball.GlobalPosition;
-                    velocity = ball.Velocity;
-                }
-                else if (projectile is SnowMissile missile)
-                {
-                    shooter = missile.Shooter;
-                    position = missile.GlobalPosition;
-                    velocity = missile.CurrentVelocity;
-                }
-                else if (projectile is SnowSwordWave wave)
-                {
-                    // 剑气判定是一条较宽的弧形盒，不能按普通子弹的细弹道半径判断
-                    shooter = wave.Shooter;
-                    position = wave.GlobalPosition;
-                    velocity = wave.CurrentVelocity;
-                    isSwordWave = true;
-                }
-                else
+                if (dodge.Shooter == Actor)
                 {
                     continue;
                 }
 
-                if (shooter == Actor)
-                {
-                    continue;
-                }
-
-                var relative = actorCenter - position;
-                var speedSquared = velocity.LengthSquared();
-                if (speedSquared < 0.01f)
-                {
-                    continue;
-                }
-
-                var timeToClosest = relative.Dot(velocity) / speedSquared;
-                var horizon = isSwordWave ? 0.75f : 0.6f;
-                if (timeToClosest <= 0f || timeToClosest > horizon)
-                {
-                    continue;
-                }
-
-                var closestPoint = position + velocity * timeToClosest;
-                var threatRadius = isSwordWave ? 2.4f : 1.05f;
-                if (closestPoint.DistanceTo(actorCenter) > threatRadius)
-                {
-                    continue;
-                }
-
-                if (timeToClosest < closestTime)
-                {
-                    closestTime = timeToClosest;
-                    threateningVelocity = velocity;
-                    found = true;
-                }
+                AddProjectileThreat(dodge, ref threats, actorCenter);
             }
 
-            if (!found)
+            if (threats.Count == 0)
             {
                 return;
             }
 
-            var travel = new Vector3(threateningVelocity.X, 0f, threateningVelocity.Z);
+            var direction = ChooseDodgeDirection(actorCenter, threats);
+            if (direction.LengthSquared() < 0.0001f)
+            {
+                return;
+            }
+
+            if (TryDodgeRoll(new Vector2(direction.X, direction.Z)))
+            {
+                // 多颗子弹同时压制时更频繁地重新判断，避免第一次翻滚后立刻吃第二颗。
+                _dodgeCooldown = threats.Count >= 2
+                    ? _rng.RandfRange(0.38f, 0.60f)
+                    : _rng.RandfRange(0.55f, 0.85f);
+            }
+        }
+
+        private static void AddProjectileThreat(IBotDodgeThreat dodge, ref List<DodgeThreat> threats, Vector3 actorCenter)
+        {
+            if (dodge.ThreatVelocity.LengthSquared() < 0.0001f
+                && dodge.ThreatAcceleration.LengthSquared() < 0.0001f)
+            {
+                return;
+            }
+
+            var distanceSquared = GetClosestApproachDistanceSquared(dodge, actorCenter, out var closestTime);
+            if (distanceSquared > dodge.ThreatRadius * dodge.ThreatRadius)
+            {
+                return;
+            }
+
+            threats.Add(new DodgeThreat(
+                dodge.ThreatPosition,
+                dodge.ThreatVelocity,
+                dodge.ThreatAcceleration,
+                dodge.ThreatRadius,
+                closestTime,
+                dodge.RequiresMovementToAvoid));
+        }
+
+        private static float GetClosestApproachDistanceSquared(IBotDodgeThreat threat, Vector3 center, out float closestTime)
+        {
+            var origin = threat.ThreatPosition;
+            var velocity = threat.ThreatVelocity;
+            var acceleration = threat.ThreatAcceleration;
+            var horizon = Mathf.Clamp(threat.ThreatHorizon, 0.15f, 1.2f);
+            var samples = Mathf.Max(8, Mathf.CeilToInt(horizon / 0.025f));
+
+            closestTime = 0f;
+            var closestDistanceSquared = (center - origin).LengthSquared();
+            var previousTime = 0f;
+            var previousPosition = origin;
+
+            for (var i = 1; i <= samples; i++)
+            {
+                var time = horizon * i / samples;
+                var position = origin + velocity * time + acceleration * (0.5f * time * time);
+                var segment = position - previousPosition;
+                var segmentLengthSquared = segment.LengthSquared();
+                var u = segmentLengthSquared > 0.000001f
+                    ? Mathf.Clamp((center - previousPosition).Dot(segment) / segmentLengthSquared, 0f, 1f)
+                    : 0f;
+                var candidate = previousPosition + segment * u;
+                var distanceSquared = (candidate - center).LengthSquared();
+                if (distanceSquared < closestDistanceSquared)
+                {
+                    closestDistanceSquared = distanceSquared;
+                    closestTime = previousTime + (time - previousTime) * u;
+                }
+
+                previousTime = time;
+                previousPosition = position;
+            }
+
+            return closestDistanceSquared;
+        }
+
+        private Vector3 ChooseDodgeDirection(Vector3 actorCenter, List<DodgeThreat> threats)
+        {
+            var primary = threats[0];
+            foreach (var threat in threats)
+            {
+                if (threat.Time < primary.Time)
+                {
+                    primary = threat;
+                }
+            }
+
+            var travel = new Vector3(primary.Velocity.X, 0f, primary.Velocity.Z);
             if (travel.LengthSquared() < 0.0001f)
             {
-                return;
+                travel = new Vector3(primary.Acceleration.X, 0f, primary.Acceleration.Z);
             }
 
-            // 向弹道水平法线方向翻滚；用当前横移方向决定往哪一侧
-            travel = travel.Normalized();
-            var dodgeDirection = new Vector3(-travel.Z, 0f, travel.X) * (_strafeDirection >= 0f ? 1f : -1f);
-            if (TryDodgeRoll(new Vector2(dodgeDirection.X, dodgeDirection.Z)))
+            Vector3 fallbackDirection;
+            if (travel.LengthSquared() >= 0.0001f)
             {
-                _dodgeCooldown = _rng.RandfRange(0.7f, 1.0f);
+                travel = travel.Normalized();
+                fallbackDirection = new Vector3(-travel.Z, 0f, travel.X)
+                    * (_strafeDirection >= 0f ? 1f : -1f);
             }
+            else
+            {
+                fallbackDirection = actorCenter - primary.Position;
+                fallbackDirection.Y = 0f;
+            }
+
+            if (fallbackDirection.LengthSquared() < 0.0001f)
+            {
+                fallbackDirection = Vector3.Right;
+            }
+
+            fallbackDirection = fallbackDirection.Normalized();
+            var rollDistance = Actor != null ? Actor.RollDistance : 3.4f;
+            var rollTime = Actor != null ? Mathf.Max(Actor.RollTime, 0.05f) : 0.38f;
+
+            var directions = new Vector3[8];
+            var baseYaw = Mathf.Atan2(fallbackDirection.X, fallbackDirection.Z);
+            for (var i = 0; i < directions.Length; i++)
+            {
+                var yaw = baseYaw + i * Mathf.Pi / 4f;
+                directions[i] = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            }
+
+            var bestDirection = fallbackDirection;
+            var bestScore = float.NegativeInfinity;
+            foreach (var direction in directions)
+            {
+                var score = float.PositiveInfinity;
+                foreach (var threat in threats)
+                {
+                    // 普通子弹在翻滚期间会穿过无敌目标；导弹爆炸范围仍需真正离开。
+                    if (threat.Time <= rollTime && !threat.RequiresMovement)
+                    {
+                        continue;
+                    }
+
+                    var moveFraction = Mathf.Clamp(threat.Time / rollTime, 0f, 1f);
+                    var botPosition = actorCenter + direction * (rollDistance * moveFraction);
+                    var projectilePosition = threat.Position
+                        + threat.Velocity * threat.Time
+                        + threat.Acceleration * (0.5f * threat.Time * threat.Time);
+                    var clearance = projectilePosition.DistanceTo(botPosition) - threat.Radius;
+                    if (clearance < score)
+                    {
+                        score = clearance;
+                    }
+                }
+
+                if (float.IsPositiveInfinity(score))
+                {
+                    score = 0f;
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestDirection = direction;
+                }
+            }
+
+            return bestDirection;
         }
 
         /// <summary>

@@ -57,18 +57,18 @@ namespace CirnoSnowParty.UI
         private Vector2 _spellDragStartPoint;
         private bool _spellDragActive;
         private Control _spellDragGhost;
+        private Tween _spellDragScaleTween;
         private Control _spellDragSourceControl;
         private Control _spellDragWheelControl;
-        private readonly Dictionary<Control, Tween> _spellFadeTweens = new();
         private int _spellDragHoverSlot = -1;
+        private Tween _spellDropPreviewFadeTween;
+        private Tween _spellListReturnFadeTween;
+        private Tween _spellDragFocusMaskFadeTween;
         private Tween _spellConfigWheelTween;
         private float _spellConfigWheelTargetDegrees;
         private Tween _selectSpellWheelTween;
         private float _selectSpellWheelTargetDegrees;
         private const float SpellDragThreshold = 8f;
-        private const float SpellCardDragAlpha = 0.35f;
-        private const float SpellWheelDragAlpha = 0.18f;
-        private const float SpellDragFadeDuration = 0.18f;
         private Bitmap _rangedYinMask;
         private Bitmap _meleeYinMask;
         private int _yinPressHalf = -1;
@@ -2964,6 +2964,8 @@ namespace CirnoSnowParty.UI
                     }
 
                     var equipped = System.Array.IndexOf(slots, option.id) >= 0;
+                    SetSpellControlAlpha(cardButton, 1f);
+                    cardButton.Visible = !equipped;
                     cardButton.TooltipText = option.description;
                     var costLabel = cardButton.GetNodeOrNull<Label>("Cost");
                     if (costLabel != null)
@@ -3077,15 +3079,36 @@ namespace CirnoSnowParty.UI
             }
 
             var from = GetAvailableCardCenter(id);
+            var listSnapshot = CaptureVisibleSpellListCardCenters();
             var working = (string[])slots.Clone();
             working[empty] = id;
             CommitSpellSlots(state, working);
             RefreshSpellPanel();
-            PlaySpellCardFlight(id, from, GetSpellSlotCenter(empty), 0.58f);
-            PulseSpellSlot(empty);
+            BeginSpellListReflow(listSnapshot);
+
+            var target = GetSpellWheelSlotNode(empty);
+            if (target != null)
+            {
+                SetSpellControlAlpha(target, 0f);
+            }
+
+            var ghost = CreateSpellGhost(id, from, 1f);
+            if (ghost == null)
+            {
+                SetSpellControlAlpha(target, 1f);
+                PulseSpellSlot(empty);
+                return;
+            }
+
+            var targetScale = GetSpellGhostScaleForControl(ghost, target, 0.58f);
+            AnimateSpellGhostToWheelSlot(ghost, empty, targetScale, () =>
+            {
+                SetSpellControlAlpha(target, 1f);
+                PulseSpellSlot(empty);
+            });
         }
 
-        private void RemoveSpellAtSlot(int slotIndex)
+        private async void RemoveSpellAtSlot(int slotIndex, Control ghost = null)
         {
             var state = CirnoSnowParty.Core.GameState.Instance;
             if (state == null || slotIndex < 0 || slotIndex >= MaxSpellSlots)
@@ -3100,13 +3123,49 @@ namespace CirnoSnowParty.UI
                 return;
             }
 
+            var source = GetSpellWheelSlotNode(slotIndex);
             var from = GetSpellSlotCenter(slotIndex);
-            var to = GetAvailableCardCenter(id);
+            var listSnapshot = CaptureVisibleSpellListCardCenters();
             var working = (string[])slots.Clone();
             working[slotIndex] = string.Empty;
             CommitSpellSlots(state, working);
             RefreshSpellPanel();
-            PlaySpellCardFlight(id, from, to, 0.84f);
+
+            var target = GetAvailableCardNode(id);
+            if (target != null)
+            {
+                SetSpellControlAlpha(target, 0f);
+            }
+
+            BeginSpellListReflow(listSnapshot);
+
+            if (ghost == null || !IsInstanceValid(ghost))
+            {
+                ghost = CreateSpellGhost(id, from, 1f);
+                if (ghost != null && source != null)
+                {
+                    ghost.Scale = Vector2.One * GetSpellGhostScaleForControl(ghost, source, 0.58f);
+                }
+            }
+
+            if (ghost == null || target == null)
+            {
+                SetSpellControlAlpha(target, 1f);
+                FinishSpellGhost(ghost);
+                return;
+            }
+
+            // 等列表布局稳定后再确定目标位置，落位后不会再跳。
+            await WaitForSpellListLayoutAsync();
+            if (!IsInstanceValid(ghost) || !IsInstanceValid(target))
+            {
+                SetSpellControlAlpha(target, 1f);
+                return;
+            }
+
+            var to = target.GetGlobalRect().GetCenter();
+            var targetScale = GetSpellGhostScaleForControl(ghost, target, 1f);
+            AnimateSpellGhostToCenter(ghost, to, targetScale, () => SetSpellControlAlpha(target, 1f));
         }
 
         private void ApplySpellDrop(SpellDragKind kind, string cardId, int sourceSlot, int targetSlot, Control ghost)
@@ -3120,7 +3179,10 @@ namespace CirnoSnowParty.UI
 
             var slots = EnsureSpellSlots(state);
             var working = (string[])slots.Clone();
-            var removedId = string.Empty;
+            var displacedId = string.Empty;
+            var listSnapshot = kind == SpellDragKind.AvailableCard
+                ? CaptureVisibleSpellListCardCenters()
+                : null;
 
             if (kind == SpellDragKind.AvailableCard)
             {
@@ -3139,7 +3201,6 @@ namespace CirnoSnowParty.UI
                 }
                 else
                 {
-                    removedId = working[targetSlot] ?? string.Empty;
                     working[targetSlot] = cardId;
                 }
             }
@@ -3159,6 +3220,7 @@ namespace CirnoSnowParty.UI
                 }
 
                 var occupant = working[targetSlot] ?? string.Empty;
+                displacedId = occupant;
                 working[targetSlot] = moved;
                 working[sourceSlot] = occupant;
             }
@@ -3170,13 +3232,53 @@ namespace CirnoSnowParty.UI
 
             CommitSpellSlots(state, working);
             RefreshSpellPanel();
-            AnimateSpellGhostToCenter(ghost, GetSpellSlotCenter(targetSlot), 0.58f);
-            if (!string.IsNullOrEmpty(removedId))
+            if (listSnapshot != null)
             {
-                PlaySpellCardFlight(removedId, GetSpellSlotCenter(targetSlot), GetAvailableCardCenter(removedId), 0.84f);
+                BeginSpellListReflow(listSnapshot);
             }
 
-            PulseSpellSlot(targetSlot);
+            var target = GetSpellWheelSlotNode(targetSlot);
+            if (target != null)
+            {
+                SetSpellControlAlpha(target, 0f);
+            }
+
+            if (kind == SpellDragKind.EquippedSlot && !string.IsNullOrEmpty(displacedId)
+                && sourceSlot >= 0 && sourceSlot < MaxSpellSlots)
+            {
+                var sourceControl = GetSpellWheelSlotNode(sourceSlot);
+                if (sourceControl != null)
+                {
+                    SetSpellControlAlpha(sourceControl, 0f);
+                    var swapGhost = CreateSpellGhost(displacedId, GetSpellSlotCenter(targetSlot), 1f);
+                    if (swapGhost != null)
+                    {
+                        swapGhost.Name = $"SpellWheelSwapGhost_{displacedId}";
+                        var swapScale = GetSpellGhostScaleForControl(swapGhost, sourceControl, 0.58f);
+                        swapGhost.Scale = Vector2.One * swapScale;
+                        AnimateSpellGhostToWheelSlot(swapGhost, sourceSlot, swapScale, () =>
+                            SetSpellControlAlpha(sourceControl, 1f));
+                    }
+                    else
+                    {
+                        SetSpellControlAlpha(sourceControl, 1f);
+                    }
+                }
+            }
+
+            if (ghost == null || !IsInstanceValid(ghost))
+            {
+                SetSpellControlAlpha(target, 1f);
+                PulseSpellSlot(targetSlot);
+                return;
+            }
+
+            var targetScale = GetSpellGhostScaleForControl(ghost, target, 0.58f);
+            AnimateSpellGhostToWheelSlot(ghost, targetSlot, targetScale, () =>
+            {
+                SetSpellControlAlpha(target, 1f);
+                PulseSpellSlot(targetSlot);
+            });
         }
 
         private bool HandleSpellPanelInput(InputEvent @event)
@@ -3245,13 +3347,23 @@ namespace CirnoSnowParty.UI
                 {
                     var target = GetSpellDropSlot(point);
                     var ghost = _spellDragGhost;
-                    if (target >= 0)
+                    var staysInSourceSlot = kind == SpellDragKind.EquippedSlot && target == slot;
+                    var returnsToSpellList = kind == SpellDragKind.EquippedSlot
+                        && target < 0 && IsSpellListReturnDropAreaHit(point);
+                    if (target >= 0 && !staysInSourceSlot)
                     {
                         ClearSpellDragVisuals(true);
                         ApplySpellDrop(kind, id, slot, target, ghost);
                     }
+                    else if (returnsToSpellList)
+                    {
+                        // 只有拖入明确的放回区域才卸下。
+                        ClearSpellDragVisuals(true);
+                        RemoveSpellAtSlot(slot, ghost);
+                    }
                     else
                     {
+                        // 未落到其他槽位，也没有拖入放回区域：渐变回原槽位。
                         CancelSpellDrag();
                     }
                 }
@@ -3408,28 +3520,320 @@ namespace CirnoSnowParty.UI
             return card?.GetGlobalRect().GetCenter() ?? Vector2.Zero;
         }
 
-        private void FadeSpellControl(Control control, float targetAlpha)
+        private Control GetSpellDragFocusMask()
+        {
+            return GetNodeOrNull<Control>("SelectLayer/SpellConfigPanel/DragFocusMask");
+        }
+
+        private void ShowSpellDragFocusMask(bool visible)
+        {
+            var mask = GetSpellDragFocusMask();
+            if (mask == null)
+            {
+                return;
+            }
+
+            _spellDragFocusMaskFadeTween?.Kill();
+            _spellDragFocusMaskFadeTween = null;
+
+            if (!visible)
+            {
+                if (!mask.Visible)
+                {
+                    return;
+                }
+
+                var hideTween = CreateTween()
+                    .SetTrans(Tween.TransitionType.Quad)
+                    .SetEase(Tween.EaseType.Out);
+                _spellDragFocusMaskFadeTween = hideTween;
+                hideTween.TweenProperty(mask, "modulate:a", 0f, 0.16f);
+                hideTween.TweenCallback(Callable.From(() =>
+                {
+                    if (_spellDragFocusMaskFadeTween == hideTween)
+                    {
+                        mask.Visible = false;
+                        _spellDragFocusMaskFadeTween = null;
+                    }
+                }));
+                return;
+            }
+
+            var material = mask.Material as ShaderMaterial;
+            if (material == null)
+            {
+                return;
+            }
+
+            var wheel = GetSpellConfigWheelSpinRoot();
+            var title = GetNodeOrNull<Control>("SelectLayer/SpellConfigPanel/Panel/Content/SpellListTitle");
+            var scroll = GetNodeOrNull<Control>("SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll");
+            var returnArea = GetSpellListReturnDropArea();
+            var listRect = new Rect2();
+            var hasListRect = false;
+            foreach (var control in new[] { title, scroll, returnArea })
+            {
+                if (control == null)
+                {
+                    continue;
+                }
+
+                var rect = control.GetGlobalRect();
+                listRect = hasListRect ? listRect.Merge(rect) : rect;
+                hasListRect = true;
+            }
+
+            if (hasListRect)
+            {
+                listRect = listRect.Grow(14f);
+            }
+
+            var inverse = mask.GetGlobalTransform().AffineInverse();
+            material.SetShaderParameter("canvas_size", mask.Size);
+            if (wheel != null)
+            {
+                material.SetShaderParameter("wheel_center", inverse * wheel.GetGlobalRect().GetCenter());
+                material.SetShaderParameter("wheel_radius", Mathf.Min(wheel.Size.X, wheel.Size.Y) * 0.5f + 18f);
+            }
+
+            if (hasListRect)
+            {
+                material.SetShaderParameter("list_center", inverse * listRect.GetCenter());
+                material.SetShaderParameter("list_size", listRect.Size);
+            }
+
+            var startAlpha = mask.Visible ? mask.Modulate.A : 0f;
+            mask.Visible = true;
+            mask.Modulate = new Color(1f, 1f, 1f, startAlpha);
+            var showTween = CreateTween()
+                .SetTrans(Tween.TransitionType.Quad)
+                .SetEase(Tween.EaseType.Out);
+            _spellDragFocusMaskFadeTween = showTween;
+            showTween.TweenProperty(mask, "modulate:a", 1f, 0.18f);
+        }
+
+        private Control GetSpellListReturnDropArea()
+        {
+            return GetNodeOrNull<Control>(
+                "SelectLayer/SpellConfigPanel/Panel/Content/SpellListReturnDropArea");
+        }
+
+        private Label GetSpellListReturnDropPrompt()
+        {
+            return GetNodeOrNull<Label>(
+                "SelectLayer/SpellConfigPanel/Panel/Content/SpellListReturnDropArea/Prompt");
+        }
+
+        private void ShowSpellListReturnDropArea(bool visible, SpellDragKind kind)
+        {
+            var area = GetSpellListReturnDropArea();
+            if (area == null)
+            {
+                return;
+            }
+
+            _spellListReturnFadeTween?.Kill();
+            _spellListReturnFadeTween = null;
+
+            if (!visible)
+            {
+                if (!area.Visible)
+                {
+                    return;
+                }
+
+                var hideTween = CreateTween()
+                    .SetTrans(Tween.TransitionType.Quad)
+                    .SetEase(Tween.EaseType.Out);
+                _spellListReturnFadeTween = hideTween;
+                hideTween.TweenProperty(area, "modulate:a", 0f, 0.14f);
+                hideTween.TweenCallback(Callable.From(() =>
+                {
+                    if (_spellListReturnFadeTween == hideTween)
+                    {
+                        area.Visible = false;
+                        _spellListReturnFadeTween = null;
+                    }
+                }));
+                return;
+            }
+
+            area.Visible = true;
+            area.Modulate = new Color(1f, 1f, 1f, 0f);
+
+            var prompt = GetSpellListReturnDropPrompt();
+            if (prompt != null)
+            {
+                prompt.Text = kind == SpellDragKind.EquippedSlot
+                    ? "拖回此处卸下符卡\n松开鼠标即可放回待选列表"
+                    : "拖回此处取消拖动\n松开鼠标即可回到待选列表";
+            }
+
+            var showTween = CreateTween()
+                .SetTrans(Tween.TransitionType.Quad)
+                .SetEase(Tween.EaseType.Out);
+            _spellListReturnFadeTween = showTween;
+            showTween.TweenProperty(area, "modulate:a", 1f, 0.18f);
+        }
+
+        private bool IsSpellListReturnDropAreaHit(Vector2 point)
+        {
+            var area = GetSpellListReturnDropArea();
+            return area != null && area.Visible && area.GetGlobalRect().HasPoint(point);
+        }
+
+        private void SetSpellListReturnDropHighlight(bool highlighted)
+        {
+            var area = GetSpellListReturnDropArea();
+            if (area == null)
+            {
+                return;
+            }
+
+            var current = area.Modulate;
+            area.Modulate = highlighted
+                ? new Color(0.78f, 0.94f, 1f, current.A)
+                : new Color(1f, 1f, 1f, current.A);
+        }
+
+        private static void SetSpellControlAlpha(Control control, float alpha)
         {
             if (control == null || !IsInstanceValid(control))
             {
                 return;
             }
 
-            if (_spellFadeTweens.TryGetValue(control, out var previous) && previous != null && previous.IsValid())
+            var color = control.Modulate;
+            control.Modulate = new Color(color.R, color.G, color.B, alpha);
+        }
+
+        private static float GetSpellGhostScaleForControl(Control ghost, Control target, float fallback)
+        {
+            if (ghost == null || target == null
+                || ghost.Size.X <= 0.01f || ghost.Size.Y <= 0.01f
+                || target.Size.X <= 0.01f || target.Size.Y <= 0.01f)
             {
-                previous.Kill();
+                return fallback;
             }
 
-            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
-            _spellFadeTweens[control] = tween;
-            tween.TweenProperty(control, "modulate:a", targetAlpha, SpellDragFadeDuration);
-            tween.TweenCallback(Callable.From(() =>
+            return Mathf.Min(target.Size.X / ghost.Size.X, target.Size.Y / ghost.Size.Y);
+        }
+
+        private Dictionary<string, Vector2> CaptureVisibleSpellListCardCenters()
+        {
+            var centers = new Dictionary<string, Vector2>();
+            foreach (var option in SpellOptions)
             {
-                if (_spellFadeTweens.TryGetValue(control, out var current) && current == tween)
+                var card = GetAvailableCardNode(option.id);
+                if (card != null && IsInstanceValid(card) && card.Visible && card.Modulate.A > 0.5f)
                 {
-                    _spellFadeTweens.Remove(control);
+                    centers[option.id] = card.GetGlobalRect().GetCenter();
                 }
-            }));
+            }
+
+            return centers;
+        }
+
+        private Dictionary<string, Vector2> CaptureSpellListLayoutCenters()
+        {
+            var centers = new Dictionary<string, Vector2>();
+            foreach (var option in SpellOptions)
+            {
+                var card = GetAvailableCardNode(option.id);
+                if (card != null && IsInstanceValid(card) && card.Visible)
+                {
+                    centers[option.id] = card.GetGlobalRect().GetCenter();
+                }
+            }
+
+            return centers;
+        }
+
+        private static bool AreSpellListLayoutCentersEqual(
+            Dictionary<string, Vector2> first,
+            Dictionary<string, Vector2> second)
+        {
+            if (first == null || second == null || first.Count != second.Count)
+            {
+                return false;
+            }
+
+            foreach (var pair in first)
+            {
+                if (!second.TryGetValue(pair.Key, out var other)
+                    || pair.Value.DistanceTo(other) > 0.1f)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>等 GridContainer / CenterContainer 完成重排，避免飞牌落点落在旧位置后又跳一下。</summary>
+        private async System.Threading.Tasks.Task WaitForSpellListLayoutAsync()
+        {
+            Dictionary<string, Vector2> previous = null;
+            for (var frame = 0; frame < 6; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var current = CaptureSpellListLayoutCenters();
+                if (previous != null && AreSpellListLayoutCentersEqual(previous, current))
+                {
+                    return;
+                }
+
+                previous = current;
+            }
+        }
+
+        /// <summary>列表里仍保留的卡牌用真实卡面副本平滑移动到新布局位置，真实控件在到达后恢复显示。</summary>
+        private async void BeginSpellListReflow(Dictionary<string, Vector2> oldCenters)
+        {
+            if (oldCenters == null || oldCenters.Count == 0)
+            {
+                return;
+            }
+
+            var entries = new List<(Control Card, Control Ghost)>();
+            foreach (var option in SpellOptions)
+            {
+                var card = GetAvailableCardNode(option.id);
+                if (card == null || !IsInstanceValid(card) || !card.Visible
+                    || !oldCenters.TryGetValue(option.id, out var oldCenter)
+                    || card.Modulate.A <= 0.01f)
+                {
+                    continue;
+                }
+
+                var ghost = CreateSpellGhost(option.id, oldCenter, 1f);
+                if (ghost == null)
+                {
+                    continue;
+                }
+
+                ghost.Name = $"SpellListReflowGhost_{option.id}";
+                SetSpellControlAlpha(card, 0f);
+                entries.Add((card, ghost));
+            }
+
+            if (entries.Count == 0)
+            {
+                return;
+            }
+
+            await WaitForSpellListLayoutAsync();
+            foreach (var entry in entries)
+            {
+                if (!IsInstanceValid(entry.Card) || !IsInstanceValid(entry.Ghost))
+                {
+                    SetSpellControlAlpha(entry.Card, 1f);
+                    continue;
+                }
+
+                var target = entry.Card.GetGlobalRect().GetCenter();
+                AnimateSpellGhostToCenter(entry.Ghost, target, 1f, () => SetSpellControlAlpha(entry.Card, 1f));
+            }
         }
 
         private void BeginSpellDrag(Vector2 point)
@@ -3438,18 +3842,36 @@ namespace CirnoSnowParty.UI
             _spellDragGhost = CreateSpellGhost(_spellDragCardId, point);
             _spellDragSourceControl = GetSpellSourceControl(_spellDragKind, _spellDragCardId, _spellDragSlot);
             _spellDragWheelControl = _spellDragSlot >= 0 ? GetSpellWheelSlotNode(_spellDragSlot) : null;
-            if (_spellDragSourceControl != null)
+            _spellDragScaleTween?.Kill();
+            _spellDragScaleTween = null;
+            if (_spellDragGhost != null)
             {
-                var sourceAlpha = _spellDragSourceControl == _spellDragWheelControl ? SpellWheelDragAlpha : SpellCardDragAlpha;
-                FadeSpellControl(_spellDragSourceControl, sourceAlpha);
+                // 从轮盘槽拿起时先保持槽位大小，再平滑放大到待选列表的卡牌大小。
+                var startScale = 1f;
+                if (_spellDragKind == SpellDragKind.EquippedSlot && _spellDragSourceControl != null)
+                {
+                    startScale = GetSpellGhostScaleForControl(_spellDragGhost, _spellDragSourceControl, 0.62f);
+                }
+
+                _spellDragGhost.Scale = Vector2.One * startScale;
+                if (startScale < 0.999f)
+                {
+                    _spellDragScaleTween = _spellDragGhost.CreateTween()
+                        .SetEase(Tween.EaseType.Out)
+                        .SetTrans(Tween.TransitionType.Cubic);
+                    _spellDragScaleTween.TweenProperty(_spellDragGhost, "scale", Vector2.One, 0.22f);
+                }
             }
 
+            SetSpellControlAlpha(_spellDragSourceControl, 0f);
             if (_spellDragWheelControl != null && _spellDragWheelControl != _spellDragSourceControl)
             {
-                FadeSpellControl(_spellDragWheelControl, SpellWheelDragAlpha);
+                SetSpellControlAlpha(_spellDragWheelControl, 0f);
             }
 
             SetSpellDropPreviewsVisible(true);
+            ShowSpellListReturnDropArea(true, _spellDragKind);
+            ShowSpellDragFocusMask(true);
             StartSpellSway();
             UpdateSpellDrag(point);
         }
@@ -3458,7 +3880,10 @@ namespace CirnoSnowParty.UI
         {
             if (_spellDragGhost != null && IsInstanceValid(_spellDragGhost))
             {
-                _spellDragGhost.GlobalPosition = point - _spellDragGhost.Size * 0.5f;
+                // 以卡牌中心为锚点跟随鼠标；不能用 GlobalPosition/Size 计算，
+                // 否则缩放过程中 pivot 会被重复计入，导致放大中心偏离指针。
+                var localPoint = GetGlobalTransform().AffineInverse() * point;
+                _spellDragGhost.Position = localPoint - _spellDragGhost.PivotOffset;
             }
 
             var target = GetSpellDropSlot(point);
@@ -3470,6 +3895,10 @@ namespace CirnoSnowParty.UI
                 SetSpellSlotHighlight(target, true);
                 SetSpellDropPreviewHighlight(target, true);
             }
+
+            var returnArea = GetSpellListReturnDropArea();
+            SetSpellListReturnDropHighlight(returnArea != null && returnArea.Visible
+                && returnArea.GetGlobalRect().HasPoint(point));
         }
 
         private void SetSpellSlotHighlight(int index, bool highlighted)
@@ -3480,7 +3909,7 @@ namespace CirnoSnowParty.UI
             }
 
             var card = GetSpellWheelSlotNode(index);
-            var tint = highlighted ? new Color(1f, 0.92f, 0.58f) : Colors.White;
+            var tint = highlighted ? new Color(0.80f, 0.95f, 1f) : Colors.White;
             if (card != null)
             {
                 card.Modulate = new Color(tint.R, tint.G, tint.B, card.Modulate.A);
@@ -3556,20 +3985,82 @@ namespace CirnoSnowParty.UI
 
         private void SetSpellDropPreviewsVisible(bool visible)
         {
+            _spellDropPreviewFadeTween?.Kill();
+            _spellDropPreviewFadeTween = null;
+
+            if (visible)
+            {
+                var showTween = CreateTween().SetParallel(true);
+                _spellDropPreviewFadeTween = showTween;
+                for (var i = 0; i < MaxSpellSlots; i++)
+                {
+                    var preview = GetSpellDropPreviewNode(i);
+                    if (preview == null)
+                    {
+                        continue;
+                    }
+
+                    // 已有符卡占据的槽位不显示蓝色待放入槽；正在被拖出的源槽
+                    // 此时卡面已隐藏，因此仍显示蓝色落点预览。
+                    var card = GetSpellWheelSlotNode(i);
+                    var shouldShow = card == null || !card.IsVisibleInTree() || card.Modulate.A <= 0.01f;
+                    preview.Scale = Vector2.One;
+                    preview.SelfModulate = Colors.White;
+                    if (!shouldShow)
+                    {
+                        preview.Visible = false;
+                        continue;
+                    }
+
+                    preview.Visible = true;
+                    preview.Modulate = new Color(0.86f, 0.96f, 1f, 0.95f);
+                    preview.SelfModulate = new Color(1f, 1f, 1f, 0f);
+                    showTween.TweenProperty(preview, "self_modulate:a", 1f, 0.16f)
+                        .SetTrans(Tween.TransitionType.Sine)
+                        .SetEase(Tween.EaseType.Out);
+                }
+                return;
+            }
+
+            var hideTween = CreateTween().SetParallel(true);
+            var hasVisiblePreview = false;
             for (var i = 0; i < MaxSpellSlots; i++)
             {
                 var preview = GetSpellDropPreviewNode(i);
-                if (preview == null)
+                if (preview == null || !preview.Visible)
                 {
                     continue;
                 }
 
-                preview.Visible = visible;
-                preview.Scale = Vector2.One;
-                preview.Modulate = visible
-                    ? new Color(0.86f, 0.96f, 1f, 0.95f)
-                    : Colors.White;
+                hasVisiblePreview = true;
+                hideTween.TweenProperty(preview, "self_modulate:a", 0f, 0.14f)
+                    .SetTrans(Tween.TransitionType.Sine)
+                    .SetEase(Tween.EaseType.Out);
             }
+
+            if (!hasVisiblePreview)
+            {
+                hideTween.Kill();
+                return;
+            }
+
+            _spellDropPreviewFadeTween = hideTween;
+            hideTween.Chain().TweenCallback(Callable.From(() =>
+            {
+                if (_spellDropPreviewFadeTween == hideTween)
+                {
+                    for (var i = 0; i < MaxSpellSlots; i++)
+                    {
+                        var preview = GetSpellDropPreviewNode(i);
+                        if (preview != null)
+                        {
+                            preview.Visible = false;
+                            preview.SelfModulate = Colors.White;
+                        }
+                    }
+                    _spellDropPreviewFadeTween = null;
+                }
+            }));
         }
 
         private void SetSpellDropPreviewHighlight(int index, bool highlighted)
@@ -3588,27 +4079,28 @@ namespace CirnoSnowParty.UI
             preview.PivotOffset = preview.Size * 0.5f;
             preview.Scale = highlighted ? Vector2.One * 1.18f : Vector2.One;
             preview.Modulate = highlighted
-                ? new Color(1f, 0.86f, 0.35f, 1f)
+                ? new Color(0.84f, 0.97f, 1f, 1f)
                 : new Color(0.86f, 0.96f, 1f, 0.95f);
         }
 
-        private void ClearSpellDragVisuals(bool keepGhost)
+        private void ClearSpellDragVisuals(bool keepGhost, bool restoreSource = true)
         {
+            _spellDragScaleTween?.Kill();
+            _spellDragScaleTween = null;
+            ShowSpellDragFocusMask(false);
+            ShowSpellListReturnDropArea(false, SpellDragKind.None);
             SetSpellSlotHighlight(_spellDragHoverSlot, false);
             SetSpellDropPreviewHighlight(_spellDragHoverSlot, false);
             SetSpellDropPreviewsVisible(false);
             StopSpellSway();
             _spellDragHoverSlot = -1;
-            if (_spellDragSourceControl != null && IsInstanceValid(_spellDragSourceControl))
+            if (restoreSource)
             {
-                FadeSpellControl(_spellDragSourceControl, 1f);
-            }
-
-            if (_spellDragWheelControl != null
-                && _spellDragWheelControl != _spellDragSourceControl
-                && IsInstanceValid(_spellDragWheelControl))
-            {
-                FadeSpellControl(_spellDragWheelControl, 1f);
+                SetSpellControlAlpha(_spellDragSourceControl, 1f);
+                if (_spellDragWheelControl != null && _spellDragWheelControl != _spellDragSourceControl)
+                {
+                    SetSpellControlAlpha(_spellDragWheelControl, 1f);
+                }
             }
 
             if (!keepGhost && _spellDragGhost != null && IsInstanceValid(_spellDragGhost))
@@ -3628,11 +4120,42 @@ namespace CirnoSnowParty.UI
         private void CancelSpellDrag()
         {
             var ghost = _spellDragGhost;
-            var returnPoint = _spellDragStartPoint;
-            ClearSpellDragVisuals(true);
+            var source = _spellDragSourceControl;
+            var kind = _spellDragKind;
+            var id = _spellDragCardId;
+            var slot = _spellDragSlot;
+            var returnCenter = _spellDragStartPoint;
+            if (kind == SpellDragKind.EquippedSlot)
+            {
+                returnCenter = GetSpellSlotCenter(slot);
+            }
+            else if (kind == SpellDragKind.AvailableCard)
+            {
+                var card = GetAvailableCardNode(id);
+                if (card != null && IsInstanceValid(card))
+                {
+                    returnCenter = card.GetGlobalRect().GetCenter();
+                }
+            }
+
+            var returnScale = ghost != null && source != null
+                ? GetSpellGhostScaleForControl(ghost, source, 0.62f)
+                : 0.62f;
+            ClearSpellDragVisuals(true, restoreSource: false);
             if (ghost != null && IsInstanceValid(ghost))
             {
-                AnimateSpellGhostToCenter(ghost, returnPoint, 0.62f);
+                if (kind == SpellDragKind.EquippedSlot && slot >= 0)
+                {
+                    AnimateSpellGhostToWheelSlot(ghost, slot, returnScale, () => SetSpellControlAlpha(source, 1f));
+                }
+                else
+                {
+                    AnimateSpellGhostToCenter(ghost, returnCenter, returnScale, () => SetSpellControlAlpha(source, 1f));
+                }
+            }
+            else
+            {
+                SetSpellControlAlpha(source, 1f);
             }
         }
 
@@ -3644,70 +4167,113 @@ namespace CirnoSnowParty.UI
             }
         }
 
-        private Control CreateSpellGhost(string spellId, Vector2 center)
+        private Control CreateSpellGhost(string spellId, Vector2 center, float initialScale = 1f)
         {
-            var cardFrame = GD.Load<Texture2D>("res://gameAsset/textures/ui/panels/panel_spellcard.png");
-            var snowflake = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png");
-            var ghost = new TextureRect
+            // 直接复制待选列表中的卡牌，飞行实体保留名称、费用和卡面，避免只出现一张空白卡。
+            var template = GetAvailableCardNode(spellId);
+            if (template == null || !IsInstanceValid(template))
             {
-                Name = $"SpellCardGhost_{spellId}",
-                Texture = cardFrame,
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                Size = new Vector2(72f, 100f),
-                PivotOffset = new Vector2(36f, 50f),
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-                ZIndex = 1000,
-                Modulate = new Color(1f, 1f, 1f, 0.96f),
-            };
-            AddChild(ghost);
-            ghost.GlobalPosition = center - ghost.Size * 0.5f;
+                return null;
+            }
 
-            if (snowflake != null)
+            var ghost = template.Duplicate() as Control;
+            if (ghost == null)
             {
-                var art = new TextureRect
+                return null;
+            }
+
+            ghost.Name = $"SpellCardGhost_{spellId}";
+            ghost.Visible = true;
+            ghost.Modulate = Colors.White;
+            ghost.ZIndex = 1000;
+            ghost.MouseFilter = Control.MouseFilterEnum.Ignore;
+            if (ghost is BaseButton button)
+            {
+                button.FocusMode = Control.FocusModeEnum.None;
+            }
+
+            var star = ghost.GetNodeOrNull<Control>("Star");
+            if (star != null)
+            {
+                star.Visible = false;
+            }
+
+            AddChild(ghost);
+            ghost.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft, Control.LayoutPresetMode.KeepSize);
+            ghost.Size = template.Size;
+            ghost.PivotOffset = ghost.Size * 0.5f;
+            ghost.GlobalPosition = center - ghost.Size * 0.5f;
+            ghost.Scale = Vector2.One * initialScale;
+
+            foreach (var child in ghost.FindChildren("*", "Control", true, false))
+            {
+                if (child is Control control)
                 {
-                    Texture = snowflake,
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                    Position = new Vector2(20f, 28f),
-                    Size = new Vector2(32f, 32f),
-                    MouseFilter = Control.MouseFilterEnum.Ignore,
-                };
-                ghost.AddChild(art);
+                    control.MouseFilter = Control.MouseFilterEnum.Ignore;
+                }
             }
 
             return ghost;
         }
 
-        private void PlaySpellCardFlight(string spellId, Vector2 from, Vector2 to, float targetScale)
-        {
-            if (from.DistanceTo(to) < 2f)
-            {
-                return;
-            }
-
-            var ghost = CreateSpellGhost(spellId, from);
-            AnimateSpellGhostToCenter(ghost, to, targetScale);
-        }
-
-        private void AnimateSpellGhostToCenter(Control ghost, Vector2 targetCenter, float targetScale)
+        /// <summary>
+        /// 飞向轮盘槽位时，每帧重新获取槽位中心，这样轮盘正在旋转时卡牌也会跟着转向目标。
+        /// </summary>
+        private void AnimateSpellGhostToWheelSlot(Control ghost, int slotIndex, float targetScale, System.Action onArrived = null)
         {
             if (ghost == null || !IsInstanceValid(ghost))
             {
+                onArrived?.Invoke();
                 return;
             }
 
+            var startCenter = ghost.GetGlobalTransform() * (ghost.Size * 0.5f);
+            var startScale = ghost.Scale;
+            var endScale = Vector2.One * targetScale;
             var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-            tween.TweenProperty(ghost, "position", targetCenter - ghost.Size * 0.5f, 0.24f);
-            tween.Parallel().TweenProperty(ghost, "scale", Vector2.One * targetScale, 0.24f);
-            tween.Parallel().TweenProperty(ghost, "modulate:a", 0f, 0.16f).SetDelay(0.08f);
+            tween.TweenMethod(Callable.From<float>(t =>
+            {
+                if (!IsInstanceValid(ghost))
+                {
+                    return;
+                }
+
+                var targetCenter = GetSpellSlotCenter(slotIndex);
+                var center = startCenter.Lerp(targetCenter, t);
+                var local = GetGlobalTransform().AffineInverse() * center;
+                ghost.Position = local - ghost.PivotOffset;
+                ghost.Scale = startScale.Lerp(endScale, t);
+            }), 0f, 1f, 0.24f);
             tween.TweenCallback(Callable.From(() =>
             {
                 if (IsInstanceValid(ghost))
                 {
                     ghost.QueueFree();
                 }
+
+                onArrived?.Invoke();
+            }));
+        }
+
+        private void AnimateSpellGhostToCenter(Control ghost, Vector2 targetCenter, float targetScale, System.Action onArrived = null)
+        {
+            if (ghost == null || !IsInstanceValid(ghost))
+            {
+                onArrived?.Invoke();
+                return;
+            }
+
+            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+            tween.TweenProperty(ghost, "position", targetCenter - ghost.Size * 0.5f, 0.24f);
+            tween.Parallel().TweenProperty(ghost, "scale", Vector2.One * targetScale, 0.24f);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                if (IsInstanceValid(ghost))
+                {
+                    ghost.QueueFree();
+                }
+
+                onArrived?.Invoke();
             }));
         }
 
@@ -3737,6 +4303,8 @@ namespace CirnoSnowParty.UI
                 var icon = wheel.GetNodeOrNull<Control>($"CardSlot{i + 1}");
                 if (icon != null)
                 {
+                    var color = icon.Modulate;
+                    icon.Modulate = new Color(color.R, color.G, color.B, 1f);
                     icon.Visible = i < slots.Length && !string.IsNullOrEmpty(slots[i]);
                 }
             }

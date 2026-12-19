@@ -1,11 +1,15 @@
 [gd_scene format=3 uid="uid://3aol8nlc3fvy"]
 
+[ext_resource type="Material" uid="uid://b40ot2hmnaafw" path="res://gameAsset/materials/ui/spellWheelSkin.tres" id="15_pktsp"]
+[ext_resource type="Material" uid="uid://clnd4jmk011tl" path="res://gameAsset/materials/ui/spellCardEdgeFlow.tres" id="17_m41bj"]
+[ext_resource type="Material" uid="uid://cq2y8t3tnwekp" path="res://gameAsset/materials/ui/spellPendingSlot.tres" id="23_ifu7k"]
+[ext_resource type="Material" uid="uid://s7j7bfvsx4pm" path="res://gameAsset/materials/ui/spellReturnArea.tres" id="26_shm6c"]
+[ext_resource type="Material" uid="uid://wf5ej1aan81w" path="res://gameAsset/materials/ui/spellDragFocusMask.tres" id="26_vd3q1"]
 [ext_resource type="PackedScene" uid="uid://nysxhq4ig6ey" path="res://scenes/ui/common/uiButton.tscn" id="b1"]
 [ext_resource type="Texture2D" uid="uid://ck5eoy82douox" path="res://gameAsset/textures/ui/panels/panel_card_poker.png" id="cardpoker"]
 [ext_resource type="Texture2D" uid="uid://5gsikjwhqwkq" path="res://gameAsset/textures/ui/selection_controls/checkbutton_on.png" id="cb1"]
 [ext_resource type="Texture2D" uid="uid://b4eswwxpfulvr" path="res://gameAsset/textures/ui/selection_controls/checkbutton_off.png" id="cb2"]
 [ext_resource type="Texture2D" uid="uid://dnbk7htoessh6" path="res://gameAsset/textures/ui/hud/panelCurve.png" id="curveTex"]
-[ext_resource type="Shader" uid="uid://etcuftg1vd1h" path="res://gameAsset/shaders/spellSlotDropPreview.gdshader" id="dropshader"]
 [ext_resource type="FontFile" uid="uid://c7wykbc58nndx" path="res://gameAsset/fonts/maShanZheng/MaShanZheng-Regular.ttf" id="f1"]
 [ext_resource type="FontFile" uid="uid://d0f8wuakopkxb" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="f2"]
 [ext_resource type="PackedScene" path="res://scenes/rooms/shrineHub.tscn" id="h1"]
@@ -91,12 +95,6 @@ texture_margin_left = 24.0
 texture_margin_top = 20.0
 texture_margin_right = 24.0
 texture_margin_bottom = 20.0
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_drop_preview"]
-shader = ExtResource("dropshader")
-shader_parameter/glow_color = Color(0.58, 0.87, 1, 1)
-shader_parameter/core_color = Color(1, 1, 1, 1)
-shader_parameter/pulse_speed = 4.5
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
 
@@ -380,6 +378,7 @@ offset_bottom = 682.6
 size_flags_horizontal = 3
 
 [node name="SpellConfigWheel" type="TextureButton" parent="SelectLayer/Panel/Content/SpellWheelHolder" unique_id=715995130]
+material = ExtResource("15_pktsp")
 custom_minimum_size = Vector2(144, 144)
 layout_mode = 0
 offset_left = 93.6
@@ -404,6 +403,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CardSlot1" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1770084482]
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 62.0
 offset_top = 114.0
@@ -415,6 +415,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CardSlot2" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=122954440]
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 110.5
 offset_top = 86.0
@@ -427,6 +428,7 @@ stretch_mode = 5
 
 [node name="CardSlot3" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1241630606]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 110.5
 offset_top = 30.0
@@ -439,6 +441,7 @@ stretch_mode = 5
 
 [node name="CardSlot4" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1017154711]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 62.0
 offset_top = 2.0
@@ -451,6 +454,7 @@ stretch_mode = 5
 
 [node name="CardSlot5" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1578824623]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 13.5
 offset_top = 30.0
@@ -463,6 +467,7 @@ stretch_mode = 5
 
 [node name="CardSlot6" type="TextureRect" parent="SelectLayer/Panel/Content/SpellWheelHolder/SpellConfigWheel" unique_id=1565032249]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 13.5
 offset_top = 86.0
@@ -613,6 +618,7 @@ pivot_offset = Vector2(160, 160)
 mouse_filter = 2
 
 [node name="WheelTexture" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview" unique_id=785618390]
+material = ExtResource("15_pktsp")
 layout_mode = 0
 offset_right = 320.0
 offset_bottom = 320.0
@@ -641,6 +647,7 @@ offset_bottom = 320.0
 mouse_filter = 2
 
 [node name="CardSlot1" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=179089753]
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 137.333
 offset_top = 240.0
@@ -652,6 +659,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CardSlot2" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=905210839]
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 234.667
 offset_top = 184.0
@@ -664,6 +672,7 @@ stretch_mode = 5
 
 [node name="CardSlot3" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=699112789]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 234.667
 offset_top = 72.0
@@ -676,6 +685,7 @@ stretch_mode = 5
 
 [node name="CardSlot4" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=2032916089]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 137.333
 offset_top = 16.0
@@ -688,6 +698,7 @@ stretch_mode = 5
 
 [node name="CardSlot5" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=678830733]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 40.0
 offset_top = 72.0
@@ -700,6 +711,7 @@ stretch_mode = 5
 
 [node name="CardSlot6" type="TextureRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=413531946]
 visible = false
+material = ExtResource("17_m41bj")
 layout_mode = 0
 offset_left = 40.0
 offset_top = 184.0
@@ -712,7 +724,7 @@ stretch_mode = 5
 
 [node name="DropPreview1" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1243088762]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 137.333
 offset_top = 240.0
@@ -722,7 +734,7 @@ mouse_filter = 2
 
 [node name="DropPreview2" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1270480080]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 234.667
 offset_top = 184.0
@@ -732,7 +744,7 @@ mouse_filter = 2
 
 [node name="DropPreview3" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1198155886]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 234.667
 offset_top = 72.0
@@ -742,7 +754,7 @@ mouse_filter = 2
 
 [node name="DropPreview4" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=1941183528]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 137.333
 offset_top = 16.0
@@ -752,7 +764,7 @@ mouse_filter = 2
 
 [node name="DropPreview5" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=753059093]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 40.0
 offset_top = 72.0
@@ -762,7 +774,7 @@ mouse_filter = 2
 
 [node name="DropPreview6" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellWheelRow/WheelPreview/SpellWheelSlots" unique_id=203102542]
 visible = false
-material = SubResource("ShaderMaterial_drop_preview")
+material = ExtResource("23_ifu7k")
 layout_mode = 0
 offset_left = 40.0
 offset_top = 184.0
@@ -800,6 +812,7 @@ theme_override_constants/v_separation = 18
 columns = 4
 
 [node name="Card_iceShardBurst" type="TextureButton" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList" unique_id=751559407]
+material = ExtResource("17_m41bj")
 custom_minimum_size = Vector2(150, 210)
 clip_contents = true
 layout_mode = 2
@@ -854,6 +867,7 @@ theme_override_font_sizes/font_size = 20
 text = "★"
 
 [node name="Card_perfectFreeze" type="TextureButton" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellScroll/SpellListCenter/SpellList" unique_id=259208025]
+material = ExtResource("17_m41bj")
 custom_minimum_size = Vector2(150, 210)
 clip_contents = true
 layout_mode = 2
@@ -921,6 +935,38 @@ offset_top = 918.0
 offset_right = 554.0
 offset_bottom = 994.0
 text = "UI_BACK"
+
+[node name="SpellListReturnDropArea" type="ColorRect" parent="SelectLayer/SpellConfigPanel/Panel/Content" unique_id=234667369]
+visible = false
+z_index = 5
+material = ExtResource("26_shm6c")
+layout_mode = 0
+offset_left = 8.0
+offset_top = 484.0
+offset_right = 546.0
+offset_bottom = 860.0
+mouse_filter = 2
+
+[node name="Prompt" type="Label" parent="SelectLayer/SpellConfigPanel/Panel/Content/SpellListReturnDropArea" unique_id=1499458622]
+layout_mode = 0
+offset_top = 300.0
+offset_right = 538.0
+offset_bottom = 364.0
+theme_override_colors/font_color = Color(0.05490196, 0.17254902, 0.36862746, 1)
+theme_override_constants/line_spacing = 4
+theme_override_font_sizes/font_size = 18
+text = "拖回此处卸下符卡
+松开鼠标即可放回待选列表"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DragFocusMask" type="ColorRect" parent="SelectLayer/SpellConfigPanel" unique_id=870238108]
+visible = false
+material = ExtResource("26_vd3q1")
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
 
 [node name="SettingsLayer" type="Control" parent="." unique_id=1137753388]
 visible = false

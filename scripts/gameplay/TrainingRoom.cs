@@ -18,7 +18,7 @@ namespace CirnoSnowParty.Gameplay
 
         private static readonly string[] BotRangedOptions = { "snowball", "snowMissile", "snowOfuda", "frostRay" };
         private static readonly string[] BotMeleeOptions = { "snowSword", "snowKnife" };
-        private static readonly string[] BotSpellOptions = { "iceShardBurst", "none" };
+        private static readonly string[] BotSpellOptions = { "auto", "iceShardBurst", "perfectFreeze", "none" };
 
         private string _botRanged;
         private string _botMelee;
@@ -69,7 +69,7 @@ namespace CirnoSnowParty.Gameplay
 
             _botRanged = PickOption(BotRangedOptions, GameState.Instance?.RangedWeapon);
             _botMelee = PickOption(BotMeleeOptions, GameState.Instance?.MeleeWeapon);
-            _botSpell = PickOption(BotSpellOptions, GameState.Instance?.Spells is { Length: > 0 } spells ? spells[0] : "iceShardBurst");
+            _botSpell = PickOption(BotSpellOptions, "auto");
             _bot.SetLoadout(_botRanged, _botMelee, _botSpell);
             RefreshBotPanel();
         }
@@ -111,6 +111,7 @@ namespace CirnoSnowParty.Gameplay
 
         private static string SpellLabel(string id) => id switch
         {
+            "auto" => "自动",
             "iceShardBurst" => "冰晶爆发",
             "perfectFreeze" => "完美冻结",
             "none" => "无",

@@ -8,7 +8,7 @@ namespace CirnoSnowParty.Gameplay
     /// 内部为白色、3D 描边为子弹原色；冻结后静止，内部白色、描边变为灰色，椭球化解除；
     /// 释放后从静止沿随机方向逐渐加速飞行并保持白色（不受重力）；命中角色、障碍物或地面后消失，不反弹。
     /// </summary>
-    public partial class PerfectFreezeSnowball : Node3D
+    public partial class PerfectFreezeSnowball : Node3D, IBotDodgeThreat
     {
         [Export] public float Damage { get; set; } = 6f;
         [Export] public float ReleaseLifetime { get; set; } = 6f;
@@ -18,6 +18,14 @@ namespace CirnoSnowParty.Gameplay
         public Vector3 CurrentVelocity => Velocity;
         public bool IsFrozen => _phase == Phase.Frozen;
         public bool IsActive => _phase != Phase.Gone;
+
+        public bool IsThreatActive => IsActive && !IsFrozen;
+        public bool RequiresMovementToAvoid => false;
+        public Vector3 ThreatPosition => GlobalPosition;
+        public Vector3 ThreatVelocity => CurrentVelocity;
+        public Vector3 ThreatAcceleration => _phase == Phase.Released ? _releaseDirection * _releaseAcceleration : Vector3.Zero;
+        public float ThreatRadius => 0.65f * Mathf.Max(Scale.X, Mathf.Max(Scale.Y, Scale.Z));
+        public float ThreatHorizon => 0.85f;
 
         private enum Phase
         {

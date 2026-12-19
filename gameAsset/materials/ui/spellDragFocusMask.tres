@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://wf5ej1aan81w"]
+
+[ext_resource type="Shader" uid="uid://c8xtnwsybp6qo" path="res://gameAsset/shaders/spellDragFocusMask.gdshader" id="1_ohfmc"]
+
+[resource]
+shader = ExtResource("1_ohfmc")
+shader_parameter/mask_color = Color(0.015, 0.04, 0.085, 0.48)
+shader_parameter/canvas_size = Vector2(1920, 1080)
+shader_parameter/wheel_center = Vector2(1599, 310)
+shader_parameter/wheel_radius = 180.0
+shader_parameter/list_center = Vector2(1599, 686)
+shader_parameter/list_size = Vector2(582, 436)
+shader_parameter/list_radius = 28.0
+shader_parameter/feather = 22.0

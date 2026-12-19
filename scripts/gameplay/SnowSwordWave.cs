@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CirnoSnowParty.Gameplay
 {
     /// <summary>雪剑蓄力剑气：月牙网格 + 手动发射的 GPU 粒子，避免发射器原点漏粒子。</summary>
-    public partial class SnowSwordWave : Node3D
+    public partial class SnowSwordWave : Node3D, IBotDodgeThreat
     {
         [Export] public float Speed { get; set; } = 11f;
         [Export] public float Lifetime { get; set; } = 0.75f;
@@ -27,6 +27,14 @@ namespace CirnoSnowParty.Gameplay
         private readonly HashSet<PlayerController> _hitPlayers = new();
         public PlayerController Shooter { get; set; }
         public Vector3 CurrentVelocity => _released ? Vector3.Zero : GlobalTransform.Basis.Z * Speed;
+
+        public bool IsThreatActive => !_released && !IsQueuedForDeletion();
+        public bool RequiresMovementToAvoid => false;
+        public Vector3 ThreatPosition => GlobalPosition + Vector3.Up * 1.0f;
+        public Vector3 ThreatVelocity => CurrentVelocity;
+        public Vector3 ThreatAcceleration => Vector3.Zero;
+        public float ThreatRadius => 2.4f;
+        public float ThreatHorizon => 0.8f;
         private readonly List<(GpuParticles3D node, ParticleProcessMaterial material, float rate, float lifetime)> _emitters = new();
 
         public override void _Ready()

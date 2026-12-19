@@ -3,7 +3,7 @@ using Godot;
 namespace CirnoSnowParty.Gameplay
 {
     /// <summary>雪导弹：直线飞行、持续加速、旋转，命中或到达最远距离后爆炸造成范围伤害。</summary>
-    public partial class SnowMissile : Node3D
+    public partial class SnowMissile : Node3D, IBotDodgeThreat
     {
         [Export] public float StartSpeed { get; set; } = 6f;
         [Export] public float Acceleration { get; set; } = 26f;
@@ -17,6 +17,14 @@ namespace CirnoSnowParty.Gameplay
         public Vector3 Direction { get; set; } = Vector3.Forward;
         public PlayerController Shooter { get; set; }
         public Vector3 CurrentVelocity => _exploded ? Vector3.Zero : Direction.Normalized() * _speed;
+
+        public bool IsThreatActive => !_exploded;
+        public bool RequiresMovementToAvoid => true;
+        public Vector3 ThreatPosition => GlobalPosition;
+        public Vector3 ThreatVelocity => CurrentVelocity;
+        public Vector3 ThreatAcceleration => Direction.Normalized() * Acceleration;
+        public float ThreatRadius => ExplosionRadius + 0.35f;
+        public float ThreatHorizon => 1.1f;
 
         private float _speed;
         private float _travelled;

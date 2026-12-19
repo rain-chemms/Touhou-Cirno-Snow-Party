@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://s7j7bfvsx4pm"]
+
+[ext_resource type="Shader" uid="uid://c3pjygpqdbnjt" path="res://gameAsset/shaders/spellPendingSlot.gdshader" id="1_1vghu"]
+
+[resource]
+shader = ExtResource("1_1vghu")
+shader_parameter/fill_color = Color(0.34, 0.7, 0.98, 0.2)
+shader_parameter/border_color = Color(0.66, 0.91, 1, 0.82)
+shader_parameter/highlight_color = Color(0.92, 0.99, 1, 0.48)
+shader_parameter/rect_size = Vector2(538, 376)
+shader_parameter/corner_radius = 18.0
+shader_parameter/border_width = 2.6

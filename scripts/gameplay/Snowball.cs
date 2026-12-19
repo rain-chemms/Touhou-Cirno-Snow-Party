@@ -3,7 +3,7 @@ using Godot;
 namespace CirnoSnowParty.Gameplay
 {
     /// <summary>雪球弹体：平飞一段后下坠，命中/落地后播放消失动画与特效。</summary>
-    public partial class Snowball : Node3D
+    public partial class Snowball : Node3D, IBotDodgeThreat
     {
         [Export] public float Speed { get; set; } = 16f;
         [Export] public float Lifetime { get; set; } = 2.2f;
@@ -12,6 +12,14 @@ namespace CirnoSnowParty.Gameplay
         public PlayerController Shooter { get; set; }
         [Export] public float StraightDistance { get; set; } = 4.0f;
         [Export] public float Gravity { get; set; } = 9.8f;
+
+        public bool IsThreatActive => !_dying;
+        public bool RequiresMovementToAvoid => false;
+        public Vector3 ThreatPosition => GlobalPosition;
+        public Vector3 ThreatVelocity => Velocity;
+        public Vector3 ThreatAcceleration => _travelled >= StraightDistance ? Vector3.Down * Gravity : Vector3.Zero;
+        public float ThreatRadius => 0.7f;
+        public float ThreatHorizon => 0.75f;
 
         private float _age;
         private float _travelled;

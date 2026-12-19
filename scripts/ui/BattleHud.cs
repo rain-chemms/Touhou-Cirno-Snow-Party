@@ -86,6 +86,7 @@ namespace CirnoSnowParty.UI
             {
                 _spellWheel.PivotOffset = _spellWheel.Size * 0.5f;
                 _spellWheelTargetDegrees = SpellWheelAnimation.SnapAngle(_spellWheel.RotationDegrees);
+                _spellWheel.Material = GD.Load<Material>("res://gameAsset/materials/ui/spellWheelSkin.tres");
             }
 
             _spellWheelCardsRoot = GetNodeOrNull<Control>("%SpellWheelCards");
@@ -285,6 +286,7 @@ namespace CirnoSnowParty.UI
             }
 
             var cardFrame = GD.Load<Texture2D>("res://gameAsset/textures/ui/panels/panel_spellcard.png");
+            var cardFlowMaterial = GD.Load<Material>("res://gameAsset/materials/ui/spellCardEdgeFlow.tres");
             var snowflake = GD.Load<Texture2D>("res://gameAsset/textures/ui/icons/icon_snowflake.png");
             for (var i = 0; i < slots.Length && i < 6; i++)
             {
@@ -301,6 +303,7 @@ namespace CirnoSnowParty.UI
                     Size = new Vector2(52f, 72f),
                     ClipContents = true,
                     MouseFilter = Control.MouseFilterEnum.Ignore,
+                    Material = cardFlowMaterial,
                 };
 
                 if (snowflake != null)

@@ -11,7 +11,8 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float MoveAcceleration { get; set; } = 45f;
         [Export] public float MoveFriction { get; set; } = 60f;
         [Export] public float SneakAnimSpeed { get; set; } = 1f;
-        [Export] public float JumpVelocity { get; set; } = 6.2f;
+        // 重力为 18，设计基础跳跃高度约 1.5m：sqrt(2 * 18 * 1.5) ≈ 7.35。
+        [Export] public float JumpVelocity { get; set; } = 7.35f;
         [Export] public float Gravity { get; set; } = 18f;
         [Export] public float HoverGravityScale { get; set; } = 0.25f;
         [Export] public float HoverManaPerSecond { get; set; } = 14f;
@@ -86,6 +87,9 @@ namespace CirnoSnowParty.Gameplay
 
         /// <summary>每次按下切换符卡都会递增，HUD用它在按下瞬间播放轮盘转动。</summary>
         public int SpellSwitchSerial { get; private set; }
+
+        /// <summary>符卡成功开始释放时递增，供 Bot 判断一次释放是否真正发生。</summary>
+        public int SpellCastSerial { get; private set; }
 
         public int LastSpellSwitchDirection { get; private set; } = 1;
 
@@ -508,6 +512,41 @@ namespace CirnoSnowParty.Gameplay
             SyncBotFrostRay();
         }
 
+        /// <summary>设置 Bot 下一次尝试释放的符卡，不改变武器。</summary>
+        public void BotSetSpell(string spellId)
+        {
+            _botSpell = spellId ?? string.Empty;
+        }
+
+        /// <summary>Bot 尝试释放指定符卡，返回是否成功开始施法。</summary>
+        public bool BotTrySpell(string spellId)
+        {
+            if (!CanUseBotInput || string.IsNullOrEmpty(spellId) || spellId == "none")
+            {
+                return false;
+            }
+
+            if (_perfectFreezeSpell != null)
+            {
+                return false;
+            }
+
+            if (Power + 0.0001f < GetSpellPowerCost(spellId))
+            {
+                return false;
+            }
+
+            if (spellId == "perfectFreeze" && _rollTimer > 0f)
+            {
+                return false;
+            }
+
+            var serialBefore = SpellCastSerial;
+            BotSetSpell(spellId);
+            TrySpell();
+            return SpellCastSerial != serialBefore;
+        }
+
         /// <summary>人偶装备/卸下冰冻射线时创建或移除 FrostRay 子节点。</summary>
         private void SyncBotFrostRay()
         {
@@ -558,7 +597,6 @@ namespace CirnoSnowParty.Gameplay
             _meleeTimer = 0f;
             _skill1Timer = 0f;
             _skill2Timer = 0f;
-            _spellTimer = 0f;
             _currentSpellCastId = string.Empty;
             StopPerfectFreeze(true);
             CancelHitInterruptedStates();
@@ -657,7 +695,6 @@ namespace CirnoSnowParty.Gameplay
         private float _meleeTimer;
         private float _skill1Timer;
         private float _skill2Timer;
-        private float _spellTimer;
         private string _currentSpellCastId = string.Empty;
         private float _rangedAnimLength = 0.5f;
         private float _meleeAnimLength = 0.5f;
@@ -804,6 +841,10 @@ namespace CirnoSnowParty.Gameplay
             UpdateFrostRayFiringAnim();
             UpdateMeleeRangeIndicator();
             UpdateMeleeChargeAnim();
+            if (_perfectFreezeSpell != null)
+            {
+                StopLowerBodyAnimation();
+            }
             UpdateSwordIdle(dt);
             UpdateHoverWind(dt);
             UpdateFootsteps(dt);
@@ -876,7 +917,6 @@ namespace CirnoSnowParty.Gameplay
             _meleeTimer = Mathf.Max(0f, _meleeTimer - dt);
             _skill1Timer = Mathf.Max(0f, _skill1Timer - dt);
             _skill2Timer = Mathf.Max(0f, _skill2Timer - dt);
-            _spellTimer = Mathf.Max(0f, _spellTimer - dt);
 
             if (_rollRecovery > 0f)
             {
@@ -2233,7 +2273,8 @@ namespace CirnoSnowParty.Gameplay
         public void TrySpell()
         {
             SheatheSword();
-            if (_spellTimer > 0f || _perfectFreezeSpell != null) return;
+            // 符卡没有强制冷却；P 点足够且不在当前符卡施法流程中即可释放。
+            if (_perfectFreezeSpell != null) return;
 
             var spellId = CurrentSpellId;
             if (string.IsNullOrEmpty(spellId))
@@ -2255,7 +2296,7 @@ namespace CirnoSnowParty.Gameplay
             LastSpellCastPowerLevel = PowerLevel;
             if (!SpendPower(cost)) return;
             _currentSpellCastId = spellId;
-            _spellTimer = 18f;
+            SpellCastSerial++;
 
             if (spellId == "perfectFreeze")
             {
@@ -2303,6 +2344,7 @@ namespace CirnoSnowParty.Gameplay
                 _perfectFreezePose.Active = false;
             }
 
+            StopLowerBodyAnimation();
             PlayChargeAnim();
 
             var spell = new PerfectFreezeSpell { Name = "PerfectFreezeSpell" };
@@ -2440,6 +2482,7 @@ namespace CirnoSnowParty.Gameplay
                 _perfectFreezeIkuPose.Active = true;
             }
 
+            StopLowerBodyAnimation();
             PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.14f);
         }
 
@@ -2456,6 +2499,7 @@ namespace CirnoSnowParty.Gameplay
                 _perfectFreezePose.Active = true;
             }
 
+            StopLowerBodyAnimation();
             PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.14f);
         }
 
@@ -2473,6 +2517,7 @@ namespace CirnoSnowParty.Gameplay
             }
 
             // 衣玖姿势保持，作为释放后的后摇，直到 PerfectFreezeFinished 才恢复站立。
+            StopLowerBodyAnimation();
             PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.18f);
         }
 
@@ -2484,6 +2529,10 @@ namespace CirnoSnowParty.Gameplay
             }
 
             _perfectFreezeSpell = null;
+            if (_lastActionId == "spell")
+            {
+                _attackLock = 0f;
+            }
             StopPerfectFreezeSpin(true);
             if (_perfectFreezePose != null)
             {
@@ -2495,6 +2544,7 @@ namespace CirnoSnowParty.Gameplay
                 _perfectFreezeIkuPose.Active = false;
             }
 
+            StopLowerBodyAnimation();
             PlayClipForce(IsOnFloor() ? "Idle" : "Float", 0.2f);
         }
 
@@ -2505,12 +2555,22 @@ namespace CirnoSnowParty.Gameplay
             _perfectFreezeSpell = null;
             if (spell != null && IsInstanceValid(spell))
             {
+                var continueEffect = !clearProjectiles && spell.HasShockwaveStarted;
                 spell.WindupFinished -= OnPerfectFreezeWindupFinished;
                 spell.ShockwaveStarted -= OnPerfectFreezeShockwaveStarted;
                 spell.ShockwaveEnded -= OnPerfectFreezeShockwaveEnded;
                 spell.Released -= OnPerfectFreezeReleased;
                 spell.Finished -= OnPerfectFreezeFinished;
-                spell.Cancel(clearProjectiles);
+
+                if (continueEffect)
+                {
+                    // 冲击波已经生成：打断只结束施法者的动作，不终止符卡特效和已经产生的雪球。
+                    spell.DetachFromCaster();
+                }
+                else
+                {
+                    spell.Cancel(clearProjectiles);
+                }
             }
 
             StopPerfectFreezeSpin(true);
@@ -2523,6 +2583,8 @@ namespace CirnoSnowParty.Gameplay
             {
                 _perfectFreezeIkuPose.Active = false;
             }
+
+            StopLowerBodyAnimation();
         }
 
         public void TryItem()
@@ -2794,6 +2856,14 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>播放蓄力循环动画（翻滚/受击后恢复用）。</summary>
+        private void StopLowerBodyAnimation()
+        {
+            if (_lowerAnims != null && _lowerAnims.IsPlaying())
+            {
+                _lowerAnims.Stop();
+            }
+        }
+
         private void PlayChargeAnim()
         {
             if (_anims == null || !_anims.HasAnimation("Charge"))
@@ -3572,6 +3642,12 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            if (_perfectFreezeSpell != null)
+            {
+                StopLowerBodyAnimation();
+                return;
+            }
+
             var state = _frostRay.State;
             var active = state is FrostRay.RayState.Startup or FrostRay.RayState.Firing
                 or FrostRay.RayState.UltimateAim or FrostRay.RayState.Ultimate;
@@ -3695,6 +3771,12 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>近战蓄力循环动画：站立全身蓄力；移动时下半身走路、上半身保持蓄力。</summary>
         private void UpdateMeleeChargeAnim()
         {
+            if (_perfectFreezeSpell != null)
+            {
+                StopLowerBodyAnimation();
+                return;
+            }
+
             if (!_meleeCharging || _swinging || _anims == null || _charging || _rollTimer > 0f)
             {
                 return;   // 翻滚时让翻滚动画优先，不要被蓄力姿势覆盖

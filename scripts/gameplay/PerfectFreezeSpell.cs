@@ -73,6 +73,10 @@ namespace CirnoSnowParty.Gameplay
         private float _recoveryElapsed;
         private Stage _stage = Stage.Windup;
         private bool _finished;
+        private bool _detached;
+
+        /// <summary>冲击波已经生成，之后的阶段不再依赖施法者节点或输入。</summary>
+        public bool HasShockwaveStarted => _stage is Stage.Shockwave or Stage.Freezing or Stage.Recovering;
 
         public event System.Action<PerfectFreezeSpell> WindupFinished;
         public event System.Action<PerfectFreezeSpell> ShockwaveStarted;
@@ -102,10 +106,17 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            if (_caster == null || !IsInstanceValid(_caster) || _snowballScene == null)
+            if (!_detached && (_caster == null || !IsInstanceValid(_caster) || _snowballScene == null))
             {
-                Cancel(true);
-                return;
+                if (_snowballScene != null && HasShockwaveStarted)
+                {
+                    DetachFromCaster();
+                }
+                else
+                {
+                    Cancel(true);
+                    return;
+                }
             }
 
             var dt = (float)delta;
@@ -389,6 +400,32 @@ namespace CirnoSnowParty.Gameplay
             _stage = Stage.Finished;
             Finished?.Invoke(this);
             QueueFree();
+        }
+
+        /// <summary>
+        /// 施法者被打断/移除后，把已经进入冲击波阶段的特效从施法者节点上解绑，
+        /// 让它继续执行冻结、释放和清理，不再依赖施法者。
+        /// </summary>
+        public void DetachFromCaster()
+        {
+            if (_finished || _detached || !HasShockwaveStarted)
+            {
+                return;
+            }
+
+            _detached = true;
+            _caster = null;
+            var oldParent = GetParent();
+            var worldParent = oldParent?.GetParent();
+            if (worldParent == null && IsInsideTree())
+            {
+                worldParent = GetTree().CurrentScene ?? GetTree().Root;
+            }
+
+            if (worldParent != null && worldParent.IsInsideTree() && worldParent != oldParent)
+            {
+                Reparent(worldParent, true);
+            }
         }
 
         public void Cancel(bool clearProjectiles = false)
