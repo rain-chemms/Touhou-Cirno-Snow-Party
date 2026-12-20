@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://53jpf3kiv2fx"]
 
 [ext_resource type="Shader" uid="uid://dkt55g2wm5rf5" path="res://gameAsset/shaders/cirnoToonOutline.gdshader" id="1_wq3oa"]
-[ext_resource type="Texture2D" uid="uid://dto1m8pokns8j" path="res://gameAsset/models/character/cirno/cirno__08.png" id="2_v1qx3"]
+[ext_resource type="Texture2D" uid="uid://cu7j35y3lijng" path="res://gameAsset/models/character/cirno/textures/image_20.png" id="2_v1qx3"]
 
 [resource]
 resource_name = "cirnoToonFace6Outline"

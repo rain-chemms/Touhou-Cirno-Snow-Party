@@ -1,0 +1,134 @@
+{
+  "texture_size": 2048,
+  "uv_map": "UVMap",
+  "note_zh": "六张贴图共用同一套重展 UV；只需替换裙子底色贴图，或在 .blend 中切换对应材质。",
+  "note_en": "All textures share the same re-unwrapped UV atlas. Swap only the base-color texture, or use the matching material in the .blend.",
+  "palettes": [
+    {
+      "id": "original",
+      "name_en": "Original Blue / Pink",
+      "name_zh": "原版 · 蓝 / 粉",
+      "file": "cirno_pinafore_original.png",
+      "primary": "#005DC3",
+      "secondary": "#FEEBF2",
+      "material": "N00_002_03_Tops_01_CLOTH",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    },
+    {
+      "id": "crimson",
+      "name_en": "Crimson / Cream",
+      "name_zh": "绯红 · 奶油",
+      "file": "cirno_pinafore_crimson.png",
+      "primary": "#B51232",
+      "secondary": "#F4DDB8",
+      "material": "Pinafore_Palette_Crimson",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    },
+    {
+      "id": "emerald",
+      "name_en": "Emerald / Mint",
+      "name_zh": "翡翠 · 薄荷",
+      "file": "cirno_pinafore_emerald.png",
+      "primary": "#0E7A4A",
+      "secondary": "#DDF2DA",
+      "material": "Pinafore_Palette_Emerald",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    },
+    {
+      "id": "violet",
+      "name_en": "Violet / Lilac",
+      "name_zh": "紫罗兰 · 丁香",
+      "file": "cirno_pinafore_violet.png",
+      "primary": "#6A35B8",
+      "secondary": "#EADFFF",
+      "material": "Pinafore_Palette_Violet",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    },
+    {
+      "id": "midnight",
+      "name_en": "Midnight / Gold",
+      "name_zh": "午夜 · 金色",
+      "file": "cirno_pinafore_midnight.png",
+      "primary": "#0A1C4F",
+      "secondary": "#F2C55C",
+      "material": "Pinafore_Palette_Midnight",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    },
+    {
+      "id": "sakura",
+      "name_en": "Sakura / Ivory",
+      "name_zh": "樱花 · 象牙",
+      "file": "cirno_pinafore_sakura.png",
+      "primary": "#D74C86",
+      "secondary": "#FFF1F5",
+      "material": "Pinafore_Palette_Sakura",
+      "lit_color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "shade_color": [
+        0.7,
+        0.68,
+        0.82,
+        1
+      ]
+    }
+  ]
+}

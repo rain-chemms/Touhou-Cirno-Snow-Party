@@ -1,44 +1,49 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://dxxf7w7vqj52o"]
 
-[ext_resource type="PackedScene" path="res://gameAsset/models/character/cirno/cirno.glb" id="1_glb"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0.tres" id="m1"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBody0.tres" id="m2"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonBody1.tres" id="m3"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0.tres" id="m4"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth0.tres" id="m5"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth1.tres" id="m6"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth2.tres" id="m7"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace0.tres" id="m8"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace1.tres" id="m9"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace2.tres" id="m10"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace3.tres" id="m11"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace4.tres" id="m12"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace5.tres" id="m13"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace6.tres" id="m14"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonFace7.tres" id="m15"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonHair0.tres" id="m16"]
-[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonOther0.tres" id="m17"]
+[ext_resource type="PackedScene" uid="uid://bl5hsntolb8pp" path="res://gameAsset/models/character/cirno/cirno.gltf" id="1_esdbt"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth3.tres" id="8_id2df"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth4.tres" id="9_a7ja4"]
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth5.tres" id="10_dgf1u"]
+[ext_resource type="Material" uid="uid://dku37jpycqui" path="res://gameAsset/materials/cirno/cirnoToonBow_baked0.tres" id="m1"]
+[ext_resource type="Material" uid="uid://bc8vvg4j3eao8" path="res://gameAsset/materials/cirno/cirnoToonBody0.tres" id="m2"]
+[ext_resource type="Material" uid="uid://dgqif1me2do7c" path="res://gameAsset/materials/cirno/cirnoToonBody1.tres" id="m3"]
+[ext_resource type="Material" uid="uid://j3s4dt63ooy7" path="res://gameAsset/materials/cirno/cirnoToonCirno_IceWings0.tres" id="m4"]
+[ext_resource type="Material" uid="uid://dbvxbywgkw8ix" path="res://gameAsset/materials/cirno/cirnoToonCloth0.tres" id="m5"]
+[ext_resource type="Material" uid="uid://4pn68haijxb" path="res://gameAsset/materials/cirno/cirnoToonCloth1.tres" id="m6"]
+[ext_resource type="Material" uid="uid://baky78gmrlhe6" path="res://gameAsset/materials/cirno/cirnoToonCloth2.tres" id="m7"]
+[ext_resource type="Material" uid="uid://b0l10b3dw72u2" path="res://gameAsset/materials/cirno/cirnoToonFace0.tres" id="m8"]
+[ext_resource type="Material" uid="uid://bd0r7arxcigky" path="res://gameAsset/materials/cirno/cirnoToonFace1.tres" id="m9"]
+[ext_resource type="Material" uid="uid://bqv23vki4h7id" path="res://gameAsset/materials/cirno/cirnoToonFace2.tres" id="m10"]
+[ext_resource type="Material" uid="uid://bscopoi24w0qu" path="res://gameAsset/materials/cirno/cirnoToonFace3.tres" id="m11"]
+[ext_resource type="Material" uid="uid://bedesks0mqqpc" path="res://gameAsset/materials/cirno/cirnoToonFace4.tres" id="m12"]
+[ext_resource type="Material" uid="uid://dm3gm75ejgdhb" path="res://gameAsset/materials/cirno/cirnoToonFace5.tres" id="m13"]
+[ext_resource type="Material" uid="uid://dcjt032idem4" path="res://gameAsset/materials/cirno/cirnoToonFace6.tres" id="m14"]
+[ext_resource type="Material" uid="uid://c72ctaeybkvsj" path="res://gameAsset/materials/cirno/cirnoToonFace7.tres" id="m15"]
+[ext_resource type="Material" uid="uid://byxdy8u1tgvnq" path="res://gameAsset/materials/cirno/cirnoToonHair0.tres" id="m16"]
+[ext_resource type="Material" uid="uid://cc5n0rhryr8d3" path="res://gameAsset/materials/cirno/cirnoToonOther0.tres" id="m17"]
 
-[node name="Cirno" type="Node3D"]
+[node name="Cirno" type="Node3D" unique_id=7581962]
 
-[node name="Model" parent="." instance=ExtResource("1_glb")]
+[node name="Model" parent="." unique_id=1276790204 instance=ExtResource("1_esdbt")]
 
-[node name="Bow_baked" parent="Model/Armature/Skeleton3D/J_Bip_C_Head"]
+[node name="cirnoBow" parent="Model/cirno/Skeleton3D/J_Bip_C_Head" parent_id_path=PackedInt32Array(1276790204, 1731812345) index="0" unique_id=1640336850]
 surface_material_override/0 = ExtResource("m1")
 
-[node name="Body" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoBody" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="1" unique_id=158759022]
 surface_material_override/0 = ExtResource("m2")
 surface_material_override/1 = ExtResource("m3")
 
-[node name="Cirno_IceWings" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoWings" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="2" unique_id=408998071]
 surface_material_override/0 = ExtResource("m4")
 
-[node name="Cloth" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoCloth" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="3" unique_id=1261222073]
 surface_material_override/0 = ExtResource("m5")
 surface_material_override/1 = ExtResource("m6")
-surface_material_override/2 = ExtResource("m7")
+surface_material_override/2 = ExtResource("8_id2df")
+surface_material_override/3 = ExtResource("9_a7ja4")
+surface_material_override/4 = ExtResource("10_dgf1u")
 
-[node name="Face" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoFace" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="4" unique_id=1704382888]
 surface_material_override/0 = ExtResource("m8")
 surface_material_override/1 = ExtResource("m9")
 surface_material_override/2 = ExtResource("m10")
@@ -48,8 +53,13 @@ surface_material_override/5 = ExtResource("m13")
 surface_material_override/6 = ExtResource("m14")
 surface_material_override/7 = ExtResource("m15")
 
-[node name="Hair" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoHair" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="5" unique_id=165872823]
 surface_material_override/0 = ExtResource("m16")
 
-[node name="Other" parent="Model/Armature/Skeleton3D"]
+[node name="cirnoOther" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="6" unique_id=1806160166]
 surface_material_override/0 = ExtResource("m17")
+
+[node name="cirnoPinafore" parent="Model/cirno/Skeleton3D" parent_id_path=PackedInt32Array(1276790204, 1287321739) index="7" unique_id=84431152]
+surface_material_override/0 = ExtResource("m7")
+
+[editable path="Model"]

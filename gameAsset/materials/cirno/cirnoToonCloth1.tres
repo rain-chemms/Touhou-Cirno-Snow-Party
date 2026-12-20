@@ -2,7 +2,7 @@
 
 [ext_resource type="Material" uid="uid://b262bx1uj1xib" path="res://gameAsset/materials/cirno/cirnoToonCloth1Outline.tres" id="1_alb43"]
 [ext_resource type="Shader" uid="uid://cgnay6in1chh5" path="res://gameAsset/shaders/cirnoToon.gdshader" id="1_pk20s"]
-[ext_resource type="Texture2D" uid="uid://dlj1it2posx73" path="res://gameAsset/models/character/cirno/cirno__15.png" id="2_alb43"]
+[ext_resource type="Texture2D" uid="uid://dl0twjtrkvgur" path="res://gameAsset/models/character/cirno/textures/image_08.png" id="2_alb43"]
 
 [resource]
 resource_name = "cirnoToonCloth1"
@@ -10,24 +10,25 @@ render_priority = 0
 next_pass = ExtResource("1_alb43")
 shader = ExtResource("1_pk20s")
 shader_parameter/albedo_texture = ExtResource("2_alb43")
+shader_parameter/normal_strength = 0.0
 shader_parameter/base_color = Color(0.680413, 0.9106242, 0.91780174, 1)
-shader_parameter/shade_color = Color(0.7200, 0.7900, 0.9500, 1)
+shader_parameter/shade_color = Color(0.72, 0.79, 0.95, 1)
+shader_parameter/shade_color_deep = Color(0.56, 0.65, 0.88, 1)
+shader_parameter/gi_equalization = 0.35
 shader_parameter/light_direction = Vector3(0.17991906, 0.41981113, 0.88959974)
 shader_parameter/shade_threshold = 0.0
 shader_parameter/shade_softness = 0.05
 shader_parameter/shade_strength = 1.0
+shader_parameter/deep_threshold = -0.55
+shader_parameter/deep_softness = 0.25
 shader_parameter/alpha_scissor = 0.5
 shader_parameter/rim_color = Color(0.8, 0.93, 1, 1)
 shader_parameter/rim_strength = 0.25
 shader_parameter/rim_power = 3.0
+shader_parameter/matcap_color = Color(0.85, 0.92, 1, 1)
+shader_parameter/matcap_strength = 0.35
+shader_parameter/emission_color = Color(0.4, 0.7, 1, 1)
+shader_parameter/emission_strength = 0.0
 shader_parameter/edge_color = Color(0.5, 0.47, 0.58, 1)
 shader_parameter/edge_darken = 0.0
 shader_parameter/edge_power = 3.0
-shader_parameter/shade_color_deep = Color(0.5600, 0.6500, 0.8800, 1)
-shader_parameter/gi_equalization = 0.35
-shader_parameter/matcap_strength = 0.35
-shader_parameter/matcap_color = Color(0.8500, 0.9200, 1.0000, 1)
-shader_parameter/emission_strength = 0.00
-shader_parameter/emission_color = Color(0.4000, 0.7000, 1.0000, 1)
-shader_parameter/deep_threshold = -0.55
-shader_parameter/deep_softness = 0.25

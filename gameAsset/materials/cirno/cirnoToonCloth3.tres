@@ -1,0 +1,33 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Material" path="res://gameAsset/materials/cirno/cirnoToonCloth3Outline.tres" id="1_bhyk5"]
+[ext_resource type="Shader" uid="uid://cgnay6in1chh5" path="res://gameAsset/shaders/cirnoToon.gdshader" id="1_ie3i3"]
+[ext_resource type="Texture2D" uid="uid://cc3ppjj1ae2vj" path="res://gameAsset/models/character/cirno/textures/image_09.png" id="2_bhyk5"]
+
+[resource]
+resource_name = "cirnoToonCloth3"
+render_priority = 0
+next_pass = ExtResource("1_bhyk5")
+shader = ExtResource("1_ie3i3")
+shader_parameter/albedo_texture = ExtResource("2_bhyk5")
+shader_parameter/base_color = Color(1, 1, 1, 1)
+shader_parameter/shade_color = Color(0.7200, 0.7900, 0.9500, 1)
+shader_parameter/light_direction = Vector3(0.17991906, 0.41981113, 0.88959974)
+shader_parameter/shade_threshold = 0.0
+shader_parameter/shade_softness = 0.05
+shader_parameter/shade_strength = 1.0
+shader_parameter/alpha_scissor = 0.5
+shader_parameter/rim_color = Color(0.8, 0.93, 1, 1)
+shader_parameter/rim_strength = 0.25
+shader_parameter/rim_power = 3.0
+shader_parameter/edge_color = Color(0.5, 0.47, 0.58, 1)
+shader_parameter/edge_darken = 0.0
+shader_parameter/edge_power = 3.0
+shader_parameter/shade_color_deep = Color(0.5600, 0.6500, 0.8800, 1)
+shader_parameter/gi_equalization = 0.35
+shader_parameter/matcap_strength = 0.35
+shader_parameter/matcap_color = Color(0.8500, 0.9200, 1.0000, 1)
+shader_parameter/emission_strength = 0.00
+shader_parameter/emission_color = Color(0.4000, 0.7000, 1.0000, 1)
+shader_parameter/deep_threshold = -0.55
+shader_parameter/deep_softness = 0.25
