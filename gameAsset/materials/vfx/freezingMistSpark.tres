@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cfxuuyagjpi3k"]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/freezingMistSpark.gdshader" id="1_qm11i"]
+[ext_resource type="Texture2D" uid="uid://b2fon3auko60u" path="res://gameAsset/textures/vfx/particles/sparkStar.png" id="2_0sg0o"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qm11i")
+shader_parameter/albedo_tex = ExtResource("2_0sg0o")
+shader_parameter/tint = Color(0.6117647, 0.9137255, 1, 1)
+shader_parameter/glow = 3.3

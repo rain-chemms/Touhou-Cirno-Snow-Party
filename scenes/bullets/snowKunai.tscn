@@ -1,9 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://cjdc67kef0kns"]
 
-[ext_resource type="Script" path="res://scripts/gameplay/Snowball.cs" id="1_script"]
-[ext_resource type="PackedScene" path="res://gameAsset/models/bullet/snowKunai/snowKunai.gltf" id="2_model"]
+[ext_resource type="Script" uid="uid://co3kedbrg2uf8" path="res://scripts/gameplay/Snowball.cs" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://q2mbpyvydwc" path="res://gameAsset/models/bullet/snowKunai/snowKunai.gltf" id="2_model"]
 
-[node name="snowKunai" type="Node3D"]
+[node name="snowKunai" type="Node3D" unique_id=569329472]
 script = ExtResource("1_script")
+AlignToVelocity = true
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=498222517 instance=ExtResource("2_model")]

@@ -60,6 +60,16 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>角色所在阵营：0 = 我方，1 = 敌方。用于远程角色脚下圈的红/蓝白判断。</summary>
         [Export] public int TeamSide { get; set; } = 0;
 
+        /// <summary>
+        /// 是否为敌对玩家：正常按 TeamSide 判断；训练室里的训练 Bot
+        /// （IsTrainingDummy）与可操控角色始终互为敌方，不受 TeamSide 影响。
+        /// </summary>
+        public bool IsHostileTo(PlayerController other)
+        {
+            return other != null && other != this
+                && (IsTrainingDummy || other.IsTrainingDummy || other.TeamSide != TeamSide);
+        }
+
         public float Health { get; private set; }
         public float Mana { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
@@ -214,6 +224,169 @@ namespace CirnoSnowParty.Gameplay
             ? Mathf.Clamp(_meleeChargeTimer / Mathf.Max(MeleeChargeTime, 0.05f), 0f, 1f)
             : 0f;
         public float ItemCharges { get; private set; } = 3f;
+
+        /// <summary>当前水平速度，用于把冰壶按角色速度甩出。</summary>
+        public float HorizontalSpeed => new Vector2(Velocity.X, Velocity.Z).Length();
+
+        /// <summary>是否正带着一个已停止的冰壶。</summary>
+        public bool IsCarryingCurlingStone => GetCarriedCurlingStone() != null;
+
+        /// <summary>
+        /// 只有正在地面移动、且没有进行任何非移动操作时才能顺手带起冰壶。
+        /// 跳跃、翻滚本身算移动，携带中可以继续使用；攻击/技能/符卡/道具会让冰壶脱手。
+        /// </summary>
+        public bool CanPickUpCurlingStone
+        {
+            get
+            {
+                if (IsDead || IsControlLocked || IsLightHitStun || _stunPhase != 0)
+                {
+                    return false;
+                }
+
+                if (_hitLockTimer > 0f || _attackLock > 0f || _rollTimer > 0f)
+                {
+                    return false;
+                }
+
+                if (_charging || _meleeCharging || IsUltimateActive || IsSpellActionActive
+                    || _perfectFreezeSpell != null)
+                {
+                    return false;
+                }
+
+                if (_frostRay != null && _frostRay.State != FrostRay.RayState.Idle
+                    && _frostRay.State != FrostRay.RayState.Cooldown)
+                {
+                    return false;
+                }
+
+                if (!IsOnFloor() || HorizontalSpeed < CurlingStonePickupMinSpeed)
+                {
+                    return false;
+                }
+
+                return GetCarriedCurlingStone() == null && !_curlingStoneReleaseQueued;
+            }
+        }
+
+        private const float CurlingStonePickupMinSpeed = 0.55f;
+        // 站立时使用操作也至少给一个脱手初速，跑动时则以当前水平速度为准。
+        private const float CurlingStoneMinReleaseSpeed = 2.5f;
+
+        private UltimateIceCurlStone? _carriedCurlingStone;
+        private bool _curlingStoneReleaseQueued;
+        private Vector3 _queuedCurlingStoneDirection;
+        private float _queuedCurlingStoneSpeed;
+
+        private Vector3 FacingDirectionFlat => new Vector3(Mathf.Sin(Rotation.Y), 0f, Mathf.Cos(Rotation.Y));
+
+        private UltimateIceCurlStone? GetCarriedCurlingStone()
+        {
+            if (_carriedCurlingStone == null)
+            {
+                return null;
+            }
+
+            if (!IsInstanceValid(_carriedCurlingStone) || !_carriedCurlingStone.IsCarriedBy(this))
+            {
+                _carriedCurlingStone = null;
+                _curlingStoneReleaseQueued = false;
+                return null;
+            }
+
+            return _carriedCurlingStone;
+        }
+
+        internal bool TryPickUpCurlingStone(UltimateIceCurlStone stone)
+        {
+            if (stone == null || !IsInstanceValid(stone) || !CanPickUpCurlingStone)
+            {
+                return false;
+            }
+
+            if (GetCarriedCurlingStone() != null)
+            {
+                return false;
+            }
+
+            if (!stone.BeginCarry(this))
+            {
+                return false;
+            }
+
+            _carriedCurlingStone = stone;
+            return true;
+        }
+
+        internal void NotifyCurlingStoneCarryEnded(UltimateIceCurlStone stone)
+        {
+            if (_carriedCurlingStone != stone)
+            {
+                return;
+            }
+
+            _carriedCurlingStone = null;
+            _curlingStoneReleaseQueued = false;
+        }
+
+        /// <summary>非移动操作输入时调用：记下启动操作瞬间的速度/朝向，并在本帧结束后脱手。</summary>
+        private void ScheduleCurlingStoneReleaseForAction()
+        {
+            if (GetCarriedCurlingStone() == null)
+            {
+                _curlingStoneReleaseQueued = false;
+                return;
+            }
+
+            if (_curlingStoneReleaseQueued)
+            {
+                return;
+            }
+
+            _curlingStoneReleaseQueued = true;
+            _queuedCurlingStoneDirection = FacingDirectionFlat;
+            _queuedCurlingStoneSpeed = Mathf.Max(HorizontalSpeed, CurlingStoneMinReleaseSpeed);
+        }
+
+        private void FinalizeQueuedCurlingStoneRelease()
+        {
+            if (!_curlingStoneReleaseQueued)
+            {
+                return;
+            }
+
+            var direction = _queuedCurlingStoneDirection;
+            var speed = _queuedCurlingStoneSpeed;
+            _curlingStoneReleaseQueued = false;
+            var stone = GetCarriedCurlingStone();
+            if (stone == null)
+            {
+                return;
+            }
+
+            _carriedCurlingStone = null;
+            stone.ReleaseFromCarry(direction, speed);
+        }
+
+        /// <summary>被击飞/击倒/强制浮空时立刻脱手，使用受击前的水平速度，不随受击位移。</summary>
+        private void ReleaseCarriedCurlingStoneForKnockback()
+        {
+            var stone = GetCarriedCurlingStone();
+            if (stone == null)
+            {
+                _curlingStoneReleaseQueued = false;
+                return;
+            }
+
+            var direction = _curlingStoneReleaseQueued ? _queuedCurlingStoneDirection : FacingDirectionFlat;
+            var speed = _curlingStoneReleaseQueued
+                ? _queuedCurlingStoneSpeed
+                : Mathf.Max(HorizontalSpeed, CurlingStoneMinReleaseSpeed);
+            _curlingStoneReleaseQueued = false;
+            _carriedCurlingStone = null;
+            stone.ReleaseFromCarry(direction, speed);
+        }
 
         private const float ClipBlend = 0.28f;
 
@@ -576,6 +749,7 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>归位：回到初始位置/朝向，回满状态并清除受击、蓄力、翻滚。</summary>
         public void ResetToHome()
         {
+            ReleaseCarriedCurlingStoneForKnockback();
             GlobalPosition = _homePosition;
             GlobalRotation = new Vector3(0f, _homeYaw, 0f);
             Velocity = Vector3.Zero;
@@ -598,11 +772,13 @@ namespace CirnoSnowParty.Gameplay
             _rollRecovery = 0f;
             _speedScale = 1f;
             _meleeTimer = 0f;
-            _skill1Timer = 0f;
-            _skill2Timer = 0f;
             _currentSpellCastId = string.Empty;
             StopPerfectFreeze(true);
             CancelHitInterruptedStates();
+            CancelUltimateState();
+            _iceSpikeFieldActive = false;
+            FreeIceSpikeHitbox();
+            GlobalRotation = new Vector3(0f, _homeYaw, 0f);
 
             if (_botActive)
             {
@@ -644,6 +820,10 @@ namespace CirnoSnowParty.Gameplay
         private float _swordYaw;
         private float _swordPitch;
         private bool _swordPoseInit;
+        private Tween? _swordVisibilityTween;
+        private Tween? _swordSwingTween;
+        private Tween? _swordLungeStartTween;
+        private Tween? _swordSlashSpawnTween;
         private Vector3 _swordHomePos = new Vector3(0f, 1.02f, 0f);   // 圆心（胸口）
         private System.Collections.Generic.List<CpuParticles3D> _rollMistGroup;
         private AudioStreamPlayer3D _jumpSfx;
@@ -696,8 +876,6 @@ namespace CirnoSnowParty.Gameplay
         private string _lastActionId = "";
         private float _cooldown;
         private float _meleeTimer;
-        private float _skill1Timer;
-        private float _skill2Timer;
         private string _currentSpellCastId = string.Empty;
         private float _rangedAnimLength = 0.5f;
         private float _meleeAnimLength = 0.5f;
@@ -767,6 +945,7 @@ namespace CirnoSnowParty.Gameplay
                 CreateReticle();
             }
             PlayClip("Idle");
+            ApplyUltimateDebugArgs();
         }
 
         private void CacheAnimationLengths()
@@ -795,6 +974,8 @@ namespace CirnoSnowParty.Gameplay
         public override void _PhysicsProcess(double delta)
         {
             var dt = (float)delta;
+            // 上一帧使用非移动操作时，冰壶在本帧开头脱手；动作自身的即时推动/伤害已在上一帧跳过携带中的冰壶。
+            FinalizeQueuedCurlingStoneRelease();
             TickTimers(dt);
             if (_perfectFreezeSpell == null && (IsControllable || _botActive) && !IsControlLocked)
             {
@@ -840,6 +1021,7 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
+            UpdateUltimateSkill(dt);
             MoveAndSlide();
             UpdateFrostRayFiringAnim();
             UpdateMeleeRangeIndicator();
@@ -918,8 +1100,7 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
             _meleeTimer = Mathf.Max(0f, _meleeTimer - dt);
-            _skill1Timer = Mathf.Max(0f, _skill1Timer - dt);
-            _skill2Timer = Mathf.Max(0f, _skill2Timer - dt);
+            TickUltimatePersistentEffects(dt);
 
             if (_rollRecovery > 0f)
             {
@@ -932,13 +1113,14 @@ namespace CirnoSnowParty.Gameplay
                 _speedScale = 1f;
             }
 
-            if (!_hovering)
+            if (!_hovering && !IsFreezingMistChanneling)
             {
                 Mana = Mathf.Min(MaxMana, Mana + 12f * dt);
             }
 
             Stamina = Mathf.Min(MaxStamina, Stamina + 18f * dt);
             HandleAbilities();
+            TickUltimateSmoke(dt);
         }
 
         private void HandleMovement(float dt)
@@ -1861,8 +2043,24 @@ namespace CirnoSnowParty.Gameplay
                 stunTime = Mathf.Max(stunTime, 2.6f);
             }
 
+            // LvMax 冷冻冰雾在施法中拥有击飞霸体：扣血但不进入击飞/眩晕，使旋转不被打断。
+            if (heavy && !knockedOut && _ultimateImmuneToInterrupt)
+            {
+                heavy = false;
+            }
+
+            // 被击飞/击倒：携带中的冰壶立刻脱手，不跟着受击位移一起移动。
+            if (knockedOut || heavy)
+            {
+                ReleaseCarriedCurlingStoneForKnockback();
+            }
+
             // 普通命中不打断攻击蓄力；只有击飞/致命眩晕才中断蓄力
             CancelHitInterruptedStates(knockedOut || heavy);
+            if (knockedOut || heavy)
+            {
+                InterruptUltimateSkill(knockedOut);
+            }
 
             var push = GlobalPosition - hitOrigin;
             push.Y = 0f;
@@ -1930,6 +2128,9 @@ namespace CirnoSnowParty.Gameplay
             {
                 return;
             }
+
+            // 被极光强制浮空同样属于非自主位移：冰壶脱手，不跟随浮空。
+            ReleaseCarriedCurlingStoneForKnockback();
 
             if (!_frostSuspensionActive)
             {
@@ -2153,6 +2354,7 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>雪剑挥砍；chargeRatio ≥ 阈值时释放蓄力重击（范围 ×1.75 + 剑气）。</summary>
         public void TryMelee(float chargeRatio = 0f)
         {
+            ScheduleCurlingStoneReleaseForAction();
             // 极光锁定期间不能近战
             if (_frostRay != null && _frostRay.IsLocked)
             {
@@ -2253,28 +2455,17 @@ namespace CirnoSnowParty.Gameplay
 
         public void TrySkill1()
         {
-            SheatheSword();
-            if (_skill1Timer > 0f || Mana < 20f) return;
-            if (!BeginAction("skill1", AttackLockTime)) return;
-            _skill1Timer = 4f;
-            Mana -= 20f;
-            PlayAttackAnim("RangedAttack", _rangedAnimLength);
-            OnSkillPerformed?.Invoke(1);
+            TryUltimateSkill(0);
         }
 
         public void TrySkill2()
         {
-            SheatheSword();
-            if (_skill2Timer > 0f || Mana < 45f) return;
-            if (!BeginAction("skill2", AttackLockTime)) return;
-            _skill2Timer = 9f;
-            Mana -= 45f;
-            PlayAttackAnim("MeleeAttack", _meleeAnimLength);
-            OnSkillPerformed?.Invoke(2);
+            TryUltimateSkill(1);
         }
 
         public void TrySpell()
         {
+            ScheduleCurlingStoneReleaseForAction();
             SheatheSword();
             // 符卡没有强制冷却；P 点足够且不在当前符卡施法流程中即可释放。
             if (_perfectFreezeSpell != null) return;
@@ -2298,8 +2489,16 @@ namespace CirnoSnowParty.Gameplay
             if (!BeginAction("spell", lockTime)) return;
             LastSpellCastPowerLevel = PowerLevel;
             if (!SpendPower(cost)) return;
+
+            // 符卡优先级高于必杀技：可以打断正在释放的大/小必杀技。
+            if (IsUltimateActive)
+            {
+                PreemptCurrentUltimate($"spell {spellId}");
+            }
+
             _currentSpellCastId = spellId;
             SpellCastSerial++;
+            LogUltimateSmoke($"spell {spellId} power={LastSpellCastPowerLevel}");
             NotifySpellCastBroadcast(this, spellId);
 
             if (spellId == "perfectFreeze")
@@ -2593,6 +2792,7 @@ namespace CirnoSnowParty.Gameplay
 
         public void TryItem()
         {
+            ScheduleCurlingStoneReleaseForAction();
             SheatheSword();
             if (ItemCharges <= 0f) return;
             ItemCharges -= 1f;
@@ -2658,6 +2858,7 @@ namespace CirnoSnowParty.Gameplay
                 {
                     if (pressed)
                     {
+                        ScheduleCurlingStoneReleaseForAction();
                         _frostRay.SetEmitterVisible(true);
                         _frostRay.PressFire();
                     }
@@ -2687,6 +2888,7 @@ namespace CirnoSnowParty.Gameplay
 
             if (meleePressed && !_meleeCharging && _meleeTimer <= 0f)
             {
+                ScheduleCurlingStoneReleaseForAction();
                 _meleeCharging = true;
                 _meleeChargeTimer = 0f;
                 _previewOffsetSmooth = -1f;   // 下次显示时直接对齐
@@ -2781,6 +2983,7 @@ namespace CirnoSnowParty.Gameplay
 
         private void StartCharge()
         {
+            ScheduleCurlingStoneReleaseForAction();
             SheatheSword();   // 开始远程蓄力也视为切武器
             _charging = true;
             _chargeTimer = 0f;
@@ -2967,6 +3170,7 @@ namespace CirnoSnowParty.Gameplay
 
         private void Shoot(float chargeRatio = 0f)
         {
+            ScheduleCurlingStoneReleaseForAction();
             SheatheSword();
             if (_snowballScene == null) return;
 
@@ -3034,6 +3238,7 @@ namespace CirnoSnowParty.Gameplay
             var baseYaw = Mathf.Atan2(dir.X, dir.Z);
             var range = reach > 0f ? reach : MeleeRange;
             var fullCharge = damageRatio >= 0.999f;
+            PushCurlingStonesFromMelee(dir, range, fullCharge);
 
 
             const float HalfArc = 72.5f;
@@ -3175,7 +3380,7 @@ namespace CirnoSnowParty.Gameplay
             tween.TweenProperty(this, "rotation:y", yaw, 0.12f);
         }
 
-        /// <summary>光标射线命中受击盒时，返回该部位的世界中心。</summary>
+        /// <summary>光标射线命中受击盒或可锁定冰壶时，返回目标的世界中心。</summary>
         private Vector3? AimHitboxPoint()
         {
             if (_botActive)
@@ -3183,6 +3388,15 @@ namespace CirnoSnowParty.Gameplay
                 return _botAimPoint;
             }
 
+            return FindMouseHoverTarget()?.Point;
+        }
+
+        /// <summary>
+        /// 鼠标悬停目标：受击盒(1/2)或可锁定冰壶(3)。
+        /// 同一鼠标射线上两者同时存在时按射线命中距离取更近者，避免冰壶被身后的敌人抢走。
+        /// </summary>
+        private (Vector3 Point, int State)? FindMouseHoverTarget()
+        {
             if (_camera == null)
             {
                 return null;
@@ -3191,17 +3405,38 @@ namespace CirnoSnowParty.Gameplay
             var mouse = GetViewport().GetMousePosition();
             var from = _camera.ProjectRayOrigin(mouse);
             var to = from + _camera.ProjectRayNormal(mouse) * 100f;
-            var query = PhysicsRayQueryParameters3D.Create(from, to);
-            query.CollideWithBodies = false;   // 只检测受击盒（Area3D），忽略角色胶囊
-            query.CollideWithAreas = true;
-            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
 
+            (Vector3 Point, int State)? best = null;
+            var bestDistance = float.MaxValue;
+
+            var hitboxQuery = PhysicsRayQueryParameters3D.Create(from, to);
+            hitboxQuery.CollideWithBodies = false;   // 只检测受击盒（Area3D），忽略角色胶囊
+            hitboxQuery.CollideWithAreas = true;
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(hitboxQuery);
             if (hit.Count > 0 && hit["collider"].As<GodotObject>() is Hitbox box)
             {
-                return HitboxCenter(box);
+                best = (HitboxCenter(box), box.PartName == "head" ? 2 : 1);
+                bestDistance = from.DistanceTo((Vector3)hit["position"]);
             }
 
-            return null;
+            // 鼠标悬停在召唤出的冰壶上时，同样按跨高度狙击处理。
+            var stoneQuery = PhysicsRayQueryParameters3D.Create(from, to);
+            stoneQuery.CollideWithBodies = true;
+            stoneQuery.CollideWithAreas = false;
+            stoneQuery.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+            var stoneHit = GetWorld3D().DirectSpaceState.IntersectRay(stoneQuery);
+            if (stoneHit.Count > 0
+                && stoneHit["collider"].As<GodotObject>() is UltimateIceCurlStone stone
+                && stone.IsLockTargetable)
+            {
+                var stoneDistance = from.DistanceTo((Vector3)stoneHit["position"]);
+                if (stoneDistance < bestDistance)
+                {
+                    best = (stone.GlobalPosition, 3);
+                }
+            }
+
+            return best;
         }
 
         /// <summary>受击盒的真实几何中心：Hitbox 节点只是容器，形状在其 CollisionShape3D 子节点上。</summary>
@@ -3446,6 +3681,9 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            CancelActiveBasicSwordSwing();
+            KillSwordVisibilityTween();
+
             const float HalfArc = 72.5f;
             const float Windup = 0.10f;        // 前摇：拔剑/蓄势（更快起手）
             const float SweepTime = 0.20f;     // 挥砍（更快、更有爆发力）
@@ -3477,6 +3715,7 @@ namespace CirnoSnowParty.Gameplay
 
             // 冲刺在前摇结束后才开始，保证"冲刺 75% 出手"的时序成立
             var startLunge = CreateTween();
+            _swordLungeStartTween = startLunge;
             startLunge.TweenInterval(Windup);
             startLunge.TweenCallback(Callable.From(() =>
             {
@@ -3496,14 +3735,16 @@ namespace CirnoSnowParty.Gameplay
             _swordOut = true;
             _swordPoseInit = false;
             _swinging = true;   // 挥砍期间禁止待机逻辑写入姿态
-            // 攻击时剑身放平（清掉跑动/待机的倾斜）
-            pivot.Rotation = new Vector3(0f, pivot.Rotation.Y, 0f);
 
             // —— 前摇：剑从无到有长出来，同时从身后拉到起手位 ——
             var tween = CreateTween();
+            _swordSwingTween = tween;
             tween.SetParallel(true);
             tween.TweenProperty(pivot, "scale", Vector3.One, Windup)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+            // 攻击时剑身放平；用 tween 逐渐压平，避免前摇一开始剑身角度跳变。
+            tween.TweenProperty(pivot, "rotation:x", 0f, Windup)
+                .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);
             // 剑身从身后拉出的感觉：先把 yaw 拉回一点再扫
             tween.TweenProperty(pivot, "rotation:y", startYaw - Mathf.DegToRad(22f), Windup * 0.5f)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);
@@ -3521,6 +3762,9 @@ namespace CirnoSnowParty.Gameplay
             // —— 挥砍结束：不缩小，直接进入持剑待机（缩小只在收剑时发生）——
             tween.Chain().TweenCallback(Callable.From(() =>
             {
+                _swordSwingTween = null;
+                _swordLungeStartTween = null;
+                _swordSlashSpawnTween = null;
                 _swinging = false;
 
                 // 刀光已到达最终位置：脱离角色节点，冻结在世界坐标里，
@@ -3557,8 +3801,13 @@ namespace CirnoSnowParty.Gameplay
             var slashDelay = Windup + LungeTime * Mathf.Lerp(1f, 1.4f, lunge01) * 0.75f;
 
             var slashTimer = CreateTween();
+            _swordSlashSpawnTween = slashTimer;
             slashTimer.TweenInterval(slashDelay);
-            slashTimer.TweenCallback(Callable.From(() => SpawnSwordSlash(rangeScale)));
+            slashTimer.TweenCallback(Callable.From(() =>
+            {
+                _swordSlashSpawnTween = null;
+                SpawnSwordSlash(rangeScale);
+            }));
         }
 
         /// <summary>按 ApplyLunge 的逐帧速度插值模拟冲刺距离（到出手时刻为止）。</summary>
@@ -3961,6 +4210,38 @@ namespace CirnoSnowParty.Gameplay
             return playback;
         }
 
+        /// <summary>
+        /// 复制一份完整动画并注册到主 AnimationPlayer。与同内容的原动画交叉淡入时，可从头播放而不产生姿态硬切。
+        /// </summary>
+        private string EnsureFullClip(string sourceName, string targetName)
+        {
+            if (_filteredClips.TryGetValue(targetName, out var cached))
+            {
+                return cached;
+            }
+
+            if (_anims == null || !_anims.HasAnimation(sourceName))
+            {
+                return sourceName;
+            }
+
+            var source = _anims.GetAnimation(sourceName);
+            if (source == null)
+            {
+                return sourceName;
+            }
+
+            var duplicate = (Animation)source.Duplicate();
+            duplicate.ResourceName = targetName;
+            var library = new AnimationLibrary();
+            library.AddAnimation(targetName, duplicate);
+            _anims.AddAnimationLibrary(targetName, library);
+
+            var playback = $"{targetName}/{targetName}";
+            _filteredClips[targetName] = playback;
+            return playback;
+        }
+
         private static bool IsLowerBodyBone(string path)
         {
             return path.Contains("upperleg") || path.Contains("lowerleg")
@@ -3978,13 +4259,18 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            KillSwordVisibilityTween();
+            // 从当前大小继续淡入，避免中途切换动作时先缩小再放大的跳变。
+            var startScale = _swordPivot.Visible && _swordPivot.Scale.X > 0.01f
+                ? _swordPivot.Scale.X
+                : 0.01f;
             _swordPivot.Visible = true;
-            _swordPivot.Scale = Vector3.One * 0.2f;
+            _swordPivot.Scale = Vector3.One * startScale;
             _swordOut = true;
             _swordPoseInit = false;
 
-            var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
-            tween.TweenProperty(_swordPivot, "scale", Vector3.One, 0.14f);
+            _swordVisibilityTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+            _swordVisibilityTween.TweenProperty(_swordPivot, "scale", Vector3.One, 0.16f);
         }
 
         /// <summary>收起雪剑（使用其它攻击时调用）。</summary>
@@ -3996,21 +4282,83 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            CancelActiveBasicSwordSwing();
+
             if (!_swordOut || _swordPivot == null)
             {
                 return;
             }
 
+            KillSwordVisibilityTween();
             _swordOut = false;
-            var tween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
-            tween.TweenProperty(_swordPivot, "scale", Vector3.One * 0.01f, 0.12f);
-            tween.TweenCallback(Callable.From(() =>
+            _swordVisibilityTween = CreateTween().SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+            _swordVisibilityTween.TweenProperty(_swordPivot, "scale", Vector3.One * 0.01f, 0.12f);
+            _swordVisibilityTween.TweenCallback(Callable.From(() =>
             {
                 if (_swordPivot != null && !_swordOut)
                 {
                     _swordPivot.Visible = false;
                 }
             }));
+        }
+
+        private void KillSwordVisibilityTween()
+        {
+            if (_swordVisibilityTween != null && _swordVisibilityTween.IsValid())
+            {
+                _swordVisibilityTween.Kill();
+            }
+
+            _swordVisibilityTween = null;
+        }
+
+        private void KillSwordSwingTweens()
+        {
+            if (_swordSwingTween != null && _swordSwingTween.IsValid())
+            {
+                _swordSwingTween.Kill();
+            }
+
+            if (_swordLungeStartTween != null && _swordLungeStartTween.IsValid())
+            {
+                _swordLungeStartTween.Kill();
+            }
+
+            if (_swordSlashSpawnTween != null && _swordSlashSpawnTween.IsValid())
+            {
+                _swordSlashSpawnTween.Kill();
+            }
+
+            _swordSwingTween = null;
+            _swordLungeStartTween = null;
+            _swordSlashSpawnTween = null;
+        }
+
+        /// <summary>被收剑/其他动作打断时终止普攻挥剑链，让刀光淡出而不是在后续动作里凭空出现。</summary>
+        private void CancelActiveBasicSwordSwing()
+        {
+            var hadActiveSwing = (_swordSwingTween != null && _swordSwingTween.IsValid())
+                || (_swordLungeStartTween != null && _swordLungeStartTween.IsValid())
+                || (_swordSlashSpawnTween != null && _swordSlashSpawnTween.IsValid());
+            KillSwordSwingTweens();
+            if (!hadActiveSwing)
+            {
+                return;
+            }
+
+            _swinging = false;
+            if (_activeSlash != null && IsInstanceValid(_activeSlash))
+            {
+                var parent = GetParent();
+                if (parent != null)
+                {
+                    _activeSlash.Reparent(parent, true);
+                }
+
+                _activeSlash.FadeOutNow();
+            }
+
+            _activeSlash = null;
         }
 
         /// <summary>持剑待机：剑放在右手侧，跑动时向下倾斜像拖着剑跑；姿态变化走插值。</summary>
@@ -4166,28 +4514,10 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
-        /// <summary>光标下方是空瞄(0)/身体(1)/头部(2)。</summary>
+        /// <summary>光标下方是空瞄(0)/身体(1)/头部(2)/可锁定冰壶(3)。</summary>
         private int ReticleState()
         {
-            if (_camera == null)
-            {
-                return 0;
-            }
-
-            var mouse = GetViewport().GetMousePosition();
-            var from = _camera.ProjectRayOrigin(mouse);
-            var to = from + _camera.ProjectRayNormal(mouse) * 100f;
-            var query = PhysicsRayQueryParameters3D.Create(from, to);
-            query.CollideWithBodies = false;
-            query.CollideWithAreas = true;
-            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-
-            if (hit.Count > 0 && hit["collider"].As<GodotObject>() is Hitbox box)
-            {
-                return box.PartName == "head" ? 2 : 1;
-            }
-
-            return 0;
+            return FindMouseHoverTarget()?.State ?? 0;
         }
 
         private void ApplyReticleState(int state)
@@ -4210,6 +4540,14 @@ namespace CirnoSnowParty.Gameplay
                     _reticleTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
                     _reticleTween.TweenProperty(_reticle, "scale", new Vector2(1.5f, 1.5f), 0.1f);
                     _reticleTween.TweenProperty(_reticle, "scale", new Vector2(0.8f, 0.8f), 0.22f)
+                        .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+                    break;
+
+                case 3:   // 可锁定冰壶：冰蓝放大回弹
+                    _reticle.Modulate = new Color(0.52f, 0.89f, 1f);
+                    _reticleTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+                    _reticleTween.TweenProperty(_reticle, "scale", new Vector2(1.35f, 1.35f), 0.1f);
+                    _reticleTween.TweenProperty(_reticle, "scale", Vector2.One, 0.2f)
                         .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
                     break;
 
@@ -4271,12 +4609,12 @@ namespace CirnoSnowParty.Gameplay
             cleanup.TweenCallback(Callable.From(() => { if (IsInstanceValid(particles)) particles.QueueFree(); }));
         }
 
-        private void PlayAttackAnim(string clip, float animLength)
+        private void PlayAttackAnim(string clip, float animLength, float blend = 0.22f)
         {
             if (_anims == null || !_anims.HasAnimation(clip)) return;
             _currentClip = clip;
             _anims.SpeedScale = Mathf.Max(animLength / Mathf.Max(AttackLockTime, 0.05f), 0.2f);
-            _anims.Play(clip, 0.22f);   // 蓄力/待机切到攻击时更柔和，避免姿态跳变
+            _anims.Play(clip, blend);   // 蓄力/待机切到攻击时更柔和，避免姿态跳变
         }
 
         private void PlayClip(string clip)

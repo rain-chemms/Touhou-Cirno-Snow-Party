@@ -9,6 +9,10 @@ namespace CirnoSnowParty.Core
 
         public string RangedWeapon { get; set; } = "snowball";
         public string MeleeWeapon { get; set; } = "snowSword";
+        /// <summary>小必杀技（Q）的装备 id；对应 策划案/必杀技设计/琪露诺/小必杀技。</summary>
+        public string SmallUltimate { get; set; } = UltimateCatalog.DefaultSmallId;
+        /// <summary>大必杀技（E）的装备 id；对应 策划案/必杀技设计/琪露诺/大必杀技。</summary>
+        public string BigUltimate { get; set; } = UltimateCatalog.DefaultBigId;
         public string MapId { get; set; } = "hakureiShrine";
         public string[] Spells { get; set; } = { "iceShardBurst", "perfectFreeze" };
 

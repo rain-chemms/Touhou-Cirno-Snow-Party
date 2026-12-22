@@ -25,6 +25,7 @@ namespace CirnoSnowParty.Gameplay
         private ShaderMaterial _material;
         private readonly HashSet<TrainingDummy> _hit = new();
         private readonly HashSet<PlayerController> _hitPlayers = new();
+        private readonly HashSet<ulong> _hitStones = new();
         public PlayerController Shooter { get; set; }
         public Vector3 CurrentVelocity => _released ? Vector3.Zero : GlobalTransform.Basis.Z * Speed;
 
@@ -314,6 +315,16 @@ namespace CirnoSnowParty.Gameplay
             var results = GetWorld3D().DirectSpaceState.IntersectShape(query, 16);
             foreach (var result in results)
             {
+                if (result["collider"].As<GodotObject>() is UltimateIceCurlStone stone)
+                {
+                    if (_hitStones.Add(stone.GetInstanceId()))
+                    {
+                        stone.ApplyAttackPush(Shooter, GlobalTransform.Basis.Z, 1.4f);
+                    }
+
+                    continue;
+                }
+
                 if (result["collider"].As<GodotObject>() is not Hitbox box)
                 {
                     continue;

@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://c0wsp8w7o4ptu"]
+
+[ext_resource type="Shader" uid="uid://tcvkgavajkv2" path="res://gameAsset/shaders/snowParticleBillboard.gdshader" id="1_ufy1g"]
+[ext_resource type="Texture2D" uid="uid://ckbs0340n8bj1" path="res://gameAsset/textures/vfx/particles/knightKickSnowflake.png" id="2_7ag04"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ufy1g")
+shader_parameter/albedo_tex = ExtResource("2_7ag04")
+shader_parameter/tint = Color(0.7882353, 0.9607843, 1, 1)
+shader_parameter/glow = 2.2

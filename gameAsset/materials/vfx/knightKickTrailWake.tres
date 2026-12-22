@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://7icsnvs3fg1j"]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/knightKickTrail.gdshader" id="1_msm2b"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/particles/knightKickTrailMist.png" id="2_loahr"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_msm2b")
+shader_parameter/trail_tex = ExtResource("2_loahr")
+shader_parameter/tint = Color(0.72, 0.93, 1, 0.64)
+shader_parameter/glow = 1.8
+shader_parameter/flow_speed = 2.4
+shader_parameter/flow_strength = 0.12
+shader_parameter/flow_frequency = 8.0
+shader_parameter/twinkle_speed = 2.5
+shader_parameter/twinkle_strength = 0.1

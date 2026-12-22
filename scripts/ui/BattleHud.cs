@@ -29,6 +29,18 @@ namespace CirnoSnowParty.UI
         private CanvasItem _ultimatePanel;
         private Tween _actionPanelFadeTween;
         private bool _actionPanelsDimmed;
+        private Control? _smallUltimateCard;
+        private Control? _bigUltimateCard;
+        private Label? _smallUltimateTitleLabel;
+        private Label? _bigUltimateTitleLabel;
+        private Label? _smallUltimateNameLabel;
+        private Label? _bigUltimateNameLabel;
+        private TextureRect? _smallUltimateIcon;
+        private TextureRect? _bigUltimateIcon;
+        private Label? _smallUltimateManaLabel;
+        private Label? _bigUltimateManaLabel;
+        private string _lastSmallUltimateId = string.Empty;
+        private string _lastBigUltimateId = string.Empty;
 
         private const float HealthBarSmoothTime = 0.34f;
         private const float ManaBarSmoothTime = 0.26f;
@@ -97,6 +109,26 @@ namespace CirnoSnowParty.UI
             _weaponPanel = GetNodeOrNull<CanvasItem>("WeaponPanel");
             _ultimatePanel = GetNodeOrNull<CanvasItem>("Ultimate&SpellPanel");
 
+            _smallUltimateCard = GetNodeOrNull<Control>("Ultimate&SpellPanel/SmallUltimateCard");
+            _bigUltimateCard = GetNodeOrNull<Control>("Ultimate&SpellPanel/BigUltimateCard");
+            _smallUltimateTitleLabel = GetNodeOrNull<Label>("Ultimate&SpellPanel/SmallUltimateCard/CardTitle");
+            _bigUltimateTitleLabel = GetNodeOrNull<Label>("Ultimate&SpellPanel/BigUltimateCard/CardTitle");
+            _smallUltimateNameLabel = GetNodeOrNull<Label>("%SmallUltimateNameLabel");
+            _bigUltimateNameLabel = GetNodeOrNull<Label>("%BigUltimateNameLabel");
+            _smallUltimateIcon = GetNodeOrNull<TextureRect>("Ultimate&SpellPanel/SmallUltimateCard/CardIcon");
+            _bigUltimateIcon = GetNodeOrNull<TextureRect>("Ultimate&SpellPanel/BigUltimateCard/CardIcon");
+            _smallUltimateManaLabel = GetNodeOrNull<Label>("%SmallUltimateManaLabel");
+            _bigUltimateManaLabel = GetNodeOrNull<Label>("%BigUltimateManaLabel");
+            if (_smallUltimateTitleLabel != null)
+            {
+                _smallUltimateTitleLabel.Text = "Q";
+            }
+
+            if (_bigUltimateTitleLabel != null)
+            {
+                _bigUltimateTitleLabel.Text = "E";
+            }
+
             // 头像直接使用主场景中的真实 Cirno 实例，只移动这个子视口摄像机。
             // SubViewport 不启用独立 World3D，因此同时渲染当前游戏场景。
             _portraitCamera = GetNodeOrNull<Camera3D>("%PortraitCamera");
@@ -128,6 +160,7 @@ namespace CirnoSnowParty.UI
                 }
             }
             UpdateVitals(delta);
+            UpdateUltimateCards();
             UpdateSpellWheel();
             UpdateSpellWheelCards();
             UpdateActionPanelFade();
@@ -206,6 +239,123 @@ namespace CirnoSnowParty.UI
         }
 
         /// <summary>
+        private void UpdateUltimateCards()
+        {
+            if (_player == null)
+            {
+                return;
+            }
+
+            var smallCost = UltimateCatalog.Get(_player.SmallUltimateId)?.ManaCost ?? 0f;
+            var bigCost = UltimateCatalog.Get(_player.BigUltimateId)?.ManaCost ?? 0f;
+            UpdateUltimateCardSlot(
+                _smallUltimateCard,
+                _smallUltimateNameLabel,
+                _smallUltimateIcon,
+                _smallUltimateManaLabel,
+                _player.SmallUltimateId,
+                ref _lastSmallUltimateId,
+                smallCost,
+                _player.Mana >= smallCost || _player.IsFreezingMistChanneling,
+                false);
+            UpdateUltimateCardSlot(
+                _bigUltimateCard,
+                _bigUltimateNameLabel,
+                _bigUltimateIcon,
+                _bigUltimateManaLabel,
+                _player.BigUltimateId,
+                ref _lastBigUltimateId,
+                bigCost,
+                _player.Mana >= bigCost,
+                _player.IsUltimateCharging);
+        }
+
+        private static void UpdateUltimateCardSlot(
+            Control? card,
+            Label? nameLabel,
+            TextureRect? icon,
+            Label? manaLabel,
+            string id,
+            ref string lastId,
+            float manaCost,
+            bool canAfford,
+            bool charging)
+        {
+            var definition = UltimateCatalog.Get(id);
+            if (id != lastId || lastId.Length == 0)
+            {
+                lastId = id;
+                if (definition != null)
+                {
+                    if (nameLabel != null)
+                    {
+                        nameLabel.Text = definition.DisplayName;
+                    }
+
+                    if (icon != null)
+                    {
+                        var texture = GD.Load<Texture2D>(definition.IconPath);
+                        if (texture != null)
+                        {
+                            icon.Texture = texture;
+                        }
+                    }
+
+                    if (card != null)
+                    {
+                        var tooltip = $"{definition.DisplayName}\n{definition.Description}\n消耗 {definition.ManaCost:0} 灵力";
+                        if (definition.ManaDrainPerSecond > 0.0001f)
+                        {
+                            tooltip += $"\n按住持续消耗 {definition.ManaDrainPerSecond:0.#} 灵力值/s";
+                        }
+
+                        card.TooltipText = tooltip;
+                    }
+                }
+                else if (nameLabel != null)
+                {
+                    nameLabel.Text = "未装备";
+                }
+            }
+
+            if (manaLabel != null)
+            {
+                var drainPerSecond = definition?.ManaDrainPerSecond ?? 0f;
+                manaLabel.Visible = true;
+                if (charging)
+                {
+                    manaLabel.AddThemeFontSizeOverride("font_size", 18);
+                    manaLabel.Text = "蓄";
+                }
+                else if (drainPerSecond > 0.0001f)
+                {
+                    // 小卡片内分两行显示固定消耗和按住期间的实际净消耗速度。
+                    manaLabel.AddThemeFontSizeOverride("font_size", 10);
+                    manaLabel.Text = $"灵{manaCost:0}\n{drainPerSecond:0.#}灵力值/s";
+                }
+                else
+                {
+                    manaLabel.AddThemeFontSizeOverride("font_size", 18);
+                    manaLabel.Text = $"灵{manaCost:0}";
+                }
+
+                manaLabel.Modulate = charging || canAfford
+                    ? Colors.White
+                    : new Color(1f, 0.55f, 0.45f, 1f);
+            }
+
+            var iconAlpha = charging ? 0.9f : (canAfford ? 1f : 0.38f);
+            if (icon != null)
+            {
+                icon.Modulate = new Color(1f, 1f, 1f, iconAlpha);
+            }
+
+            if (nameLabel != null)
+            {
+                nameLabel.Modulate = new Color(1f, 1f, 1f, charging || canAfford ? 1f : 0.58f);
+            }
+        }
+
         /// 按下Ctrl切换符卡时，让雪花轮盘顺时针转一格（6分支→60°）。
         /// 目标角度按逻辑档位绝对累计，连续快速按下时不会因中断动画而停在半格角。
         /// </summary>

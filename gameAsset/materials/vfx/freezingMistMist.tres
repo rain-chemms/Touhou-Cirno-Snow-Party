@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://b0ngnnymey68v"]
+
+[ext_resource type="Shader" uid="uid://tcvkgavajkv2" path="res://gameAsset/shaders/snowParticleBillboard.gdshader" id="1_vaac0"]
+[ext_resource type="Texture2D" uid="uid://b0hpoxr06603l" path="res://gameAsset/models/bullet/frostRay/particles/soft_puff.png" id="2_t87rp"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_vaac0")
+shader_parameter/albedo_tex = ExtResource("2_t87rp")
+shader_parameter/tint = Color(0.5254902, 0.8392157, 1, 1)
+shader_parameter/glow = 1.1

@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://ylrmt05wysyo"]
+
+[ext_resource type="Script" uid="uid://d0ddmhgf6ncm" path="res://scripts/gameplay/SnowMissile.cs" id="1_kkehd"]
+[ext_resource type="Material" path="res://gameAsset/materials/vfx/icePickShardTrailSnow.tres" id="2_v02gw"]
+[ext_resource type="Script" uid="uid://cliyraymaiojh" path="res://scripts/gameplay/IcePickShardFlightAnimation.cs" id="3_hml6a"]
+[ext_resource type="PackedScene" uid="uid://ch2rfpr1yr427" path="res://gameAsset/models/bullet/icePickShard/icePickShard.gltf" id="4_mqbnc"]
+[ext_resource type="Material" path="res://gameAsset/materials/vfx/icePickShardSelfGlow.tres" id="5_hml6a"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardPale.tres" id="6_ufvcy"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardWhite.tres" id="7_yros0"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardCyan.tres" id="8_vm4r6"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardDeep.tres" id="9_xoopv"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardAccent.tres" id="10_a0ygg"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardGlow.tres" id="11_2jshl"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardSnow.tres" id="12_688qs"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardCore.tres" id="13_kmiu3"]
+[ext_resource type="Material" path="res://gameAsset/materials/bullet/icePickShard/icePickShardOutline.tres" id="14_edv27"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_xnvet"]
+material = ExtResource("2_v02gw")
+size = Vector2(0.2, 0.2)
+
+[node name="iceFragmentMissile" type="Node3D" unique_id=578430389]
+script = ExtResource("1_kkehd")
+SpinSpeed = 0.0
+
+[node name="NoseLight" type="OmniLight3D" parent="." unique_id=1266890122]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.82)
+light_color = Color(0.72, 0.92, 1, 1)
+light_energy = 0.7
+omni_range = 1.6
+omni_attenuation = 1.4
+
+[node name="Trail" type="CPUParticles3D" parent="." unique_id=2034238906]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.8)
+amount = 26
+lifetime = 0.45
+mesh = SubResource("QuadMesh_xnvet")
+direction = Vector3(0, 0, 1)
+spread = 25.0
+gravity = Vector3(0, -1.2, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 2.4
+scale_amount_min = 0.5
+scale_amount_max = 1.1
+
+[node name="SonicBoom" type="AudioStreamPlayer3D" parent="." unique_id=160558463]
+unit_size = 6.0
+max_distance = 30.0
+
+[node name="ModelPivot" type="Node3D" parent="." unique_id=795020268]
+transform = Transform3D(2.5, 0, 0, 0, 2.5, 0, 0, 0, 2.5, 0, 0, 0)
+script = ExtResource("3_hml6a")
+
+[node name="Model" parent="ModelPivot" unique_id=1148662897 instance=ExtResource("4_mqbnc")]
+
+[node name="icePickShard" parent="ModelPivot/Model" index="0" unique_id=1586215104]
+material_overlay = ExtResource("5_hml6a")
+surface_material_override/0 = ExtResource("6_ufvcy")
+surface_material_override/1 = ExtResource("7_yros0")
+surface_material_override/2 = ExtResource("8_vm4r6")
+surface_material_override/3 = ExtResource("9_xoopv")
+surface_material_override/4 = ExtResource("10_a0ygg")
+surface_material_override/5 = ExtResource("11_2jshl")
+surface_material_override/6 = ExtResource("12_688qs")
+surface_material_override/7 = ExtResource("13_kmiu3")
+surface_material_override/8 = ExtResource("14_edv27")
+
+[editable path="ModelPivot/Model"]

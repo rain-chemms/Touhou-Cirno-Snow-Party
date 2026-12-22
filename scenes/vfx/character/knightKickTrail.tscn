@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://dm6dff64pvo6w"]
+
+[ext_resource type="Material" uid="uid://b4khlenclcs84" path="res://gameAsset/materials/vfx/knightKickTrailWakeProcess.tres" id="1_e3rop"]
+[ext_resource type="Material" uid="uid://7icsnvs3fg1j" path="res://gameAsset/materials/vfx/knightKickTrailWake.tres" id="2_8wlv2"]
+[ext_resource type="Material" uid="uid://c7c18bng5ykk6" path="res://gameAsset/materials/vfx/knightKickTrailCrystalProcess.tres" id="3_utvdy"]
+[ext_resource type="Material" uid="uid://bosrpufseuy7w" path="res://gameAsset/materials/vfx/knightKickTrailCrystal.tres" id="4_0u7dc"]
+[ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickTrailGlintProcess.tres" id="5_0u7dc"]
+[ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickTrailGlint.tres" id="6_gep3n"]
+[ext_resource type="Script" uid="uid://3b8cky041qvl" path="res://scripts/gameplay/KnightKickTrailRibbon.cs" id="7_1xst2"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_gep3n"]
+material = ExtResource("2_8wlv2")
+size = Vector2(0.95, 0.95)
+
+[sub_resource type="QuadMesh" id="QuadMesh_1xst2"]
+material = ExtResource("4_0u7dc")
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="QuadMesh" id="QuadMesh_yvahr"]
+material = ExtResource("6_gep3n")
+size = Vector2(0.24, 0.24)
+
+[node name="KnightKickTrail" type="Node3D" unique_id=870390997]
+
+[node name="WakeTrail" type="GPUParticles3D" parent="." unique_id=411736959]
+cast_shadow = 0
+amount = 18
+lifetime = 0.6
+preprocess = 0.2
+randomness = 0.65
+visibility_aabb = AABB(-5, -5, -5, 10, 10, 10)
+process_material = ExtResource("1_e3rop")
+draw_pass_1 = SubResource("QuadMesh_gep3n")
+
+[node name="CrystalTrail" type="GPUParticles3D" parent="." unique_id=792593489]
+cast_shadow = 0
+amount = 24
+lifetime = 0.7
+preprocess = 0.2
+randomness = 0.7
+visibility_aabb = AABB(-5, -5, -5, 10, 10, 10)
+process_material = ExtResource("3_utvdy")
+draw_pass_1 = SubResource("QuadMesh_1xst2")
+
+[node name="GlintTrail" type="GPUParticles3D" parent="." unique_id=1812690103]
+cast_shadow = 0
+amount = 20
+lifetime = 0.55
+preprocess = 0.15
+randomness = 0.75
+process_material = ExtResource("5_0u7dc")
+draw_pass_1 = SubResource("QuadMesh_yvahr")
+
+[node name="Ribbon" type="MeshInstance3D" parent="." unique_id=465316540]
+script = ExtResource("7_1xst2")

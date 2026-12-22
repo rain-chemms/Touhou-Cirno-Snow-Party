@@ -1,0 +1,70 @@
+[gd_scene format=3 uid="uid://clsgbjtto511n"]
+
+[ext_resource type="Script" uid="uid://ct01qev4pbbrv" path="res://scripts/gameplay/FreezingMistBurst.cs" id="1_voheh"]
+[ext_resource type="Material" uid="uid://d3p6roww8hlfj" path="res://gameAsset/materials/vfx/freezingMistBurst.tres" id="2_43eur"]
+[ext_resource type="Material" uid="uid://duxd2vauutcfp" path="res://gameAsset/materials/vfx/freezingMistSnowBurst.tres" id="3_cfuma"]
+[ext_resource type="Material" uid="uid://c0wsp8w7o4ptu" path="res://gameAsset/materials/vfx/freezingMistSnow.tres" id="4_5g8w4"]
+[ext_resource type="Material" uid="uid://dusn1eslr814p" path="res://gameAsset/materials/vfx/freezingMistMistBurst.tres" id="5_2nv4m"]
+[ext_resource type="Material" uid="uid://b0ngnnymey68v" path="res://gameAsset/materials/vfx/freezingMistMist.tres" id="6_mqasc"]
+[ext_resource type="Material" uid="uid://cy8ru5gfcccsq" path="res://gameAsset/materials/vfx/freezingMistSparkBurst.tres" id="7_pibsr"]
+[ext_resource type="Material" uid="uid://cfxuuyagjpi3k" path="res://gameAsset/materials/vfx/freezingMistSpark.tres" id="8_tsx4j"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_l8isc"]
+material = ExtResource("2_43eur")
+radius = 1.0
+height = 2.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_hbnxg"]
+material = ExtResource("4_5g8w4")
+size = Vector2(0.14, 0.14)
+
+[sub_resource type="QuadMesh" id="QuadMesh_kjkvm"]
+material = ExtResource("6_mqasc")
+size = Vector2(0.4, 0.4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_c5md1"]
+material = ExtResource("8_tsx4j")
+size = Vector2(0.14, 0.14)
+
+[node name="FreezingMistBurst" type="Node3D" unique_id=1738666347]
+script = ExtResource("1_voheh")
+
+[node name="BurstShell" type="MeshInstance3D" parent="." unique_id=702186052]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_l8isc")
+
+[node name="SnowBurst" type="GPUParticles3D" parent="." unique_id=2057894728]
+emitting = false
+amount = 70
+lifetime = 0.55
+one_shot = true
+explosiveness = 0.9
+randomness = 0.35
+visibility_aabb = AABB(-1.6, -1.6, -1.6, 3.2, 3.2, 3.2)
+local_coords = true
+process_material = ExtResource("3_cfuma")
+draw_pass_1 = SubResource("QuadMesh_hbnxg")
+
+[node name="MistBurst" type="GPUParticles3D" parent="." unique_id=1811983733]
+emitting = false
+amount = 30
+lifetime = 0.6
+one_shot = true
+explosiveness = 0.9
+randomness = 0.35
+visibility_aabb = AABB(-1.8, -1.8, -1.8, 3.6, 3.6, 3.6)
+local_coords = true
+process_material = ExtResource("5_2nv4m")
+draw_pass_1 = SubResource("QuadMesh_kjkvm")
+
+[node name="SparkBurst" type="GPUParticles3D" parent="." unique_id=72522855]
+emitting = false
+amount = 40
+lifetime = 0.45
+one_shot = true
+explosiveness = 0.9
+randomness = 0.4
+visibility_aabb = AABB(-1.8, -1.8, -1.8, 3.6, 3.6, 3.6)
+local_coords = true
+process_material = ExtResource("7_pibsr")
+draw_pass_1 = SubResource("QuadMesh_c5md1")

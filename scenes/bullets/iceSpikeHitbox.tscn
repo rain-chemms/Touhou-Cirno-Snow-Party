@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://b0awm0cn8k8hl"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4rw3o"]
+
+[node name="IceSpikeHitbox" type="Area3D" unique_id=62910036]
+collision_layer = 0
+monitorable = false
+
+[node name="HitShape" type="CollisionShape3D" parent="." unique_id=1381012863]
+shape = SubResource("BoxShape3D_4rw3o")

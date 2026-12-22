@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace CirnoSnowParty.Gameplay
@@ -12,6 +13,14 @@ namespace CirnoSnowParty.Gameplay
         public PlayerController Shooter { get; set; }
         [Export] public float StraightDistance { get; set; } = 4.0f;
         [Export] public float Gravity { get; set; } = 9.8f;
+        /// <summary>必杀技弹体使用：不伤害/不穿透同阵营角色，避免误伤队友。</summary>
+        [Export] public bool IgnoreAllies { get; set; }
+        /// <summary>雪锥等有尖头的弹体朝速度方向，而不是固定指向世界 +Z。</summary>
+        [Export] public bool AlignToVelocity { get; set; }
+        /// <summary>可穿透的目标数量；0 表示命中即消失。</summary>
+        [Export] public int PierceCount { get; set; }
+
+        private readonly HashSet<Rid> _pierceExclude = new();
 
         public bool IsThreatActive => !_dying;
         public bool RequiresMovementToAvoid => false;
@@ -28,6 +37,7 @@ namespace CirnoSnowParty.Gameplay
         public override void _Ready()
         {
             AddToGroup("projectile");
+            AlignToFlightDirection();
         }
 
         public override void _PhysicsProcess(double delta)
@@ -48,7 +58,7 @@ namespace CirnoSnowParty.Gameplay
 
             if (Velocity == Vector3.Zero)
             {
-                Velocity = -GlobalTransform.Basis.Z * Speed;
+                Velocity = (AlignToVelocity ? GlobalTransform.Basis.Z : -GlobalTransform.Basis.Z) * Speed;
             }
 
             // 前段直线飞行：不施加重力，但保留竖直速度（保证沿瞄准方向直线飞）
@@ -56,6 +66,8 @@ namespace CirnoSnowParty.Gameplay
             {
                 Velocity += new Vector3(0f, -Gravity * dt, 0f);
             }
+
+            AlignToFlightDirection();
 
             var next = GlobalPosition + Velocity * dt;
             _travelled += new Vector3(Velocity.X, 0f, Velocity.Z).Length() * dt;
@@ -70,6 +82,14 @@ namespace CirnoSnowParty.Gameplay
             {
                 GlobalPosition = (Vector3)hit["position"];
                 var collider = hit["collider"].As<GodotObject>() as Node;
+                var stone = FindIceCurlStone(collider);
+                if (stone != null)
+                {
+                    stone.ApplyAttackPush(Shooter, Velocity.Normalized(), Mathf.Max(1f, Damage / 10f) * Mathf.Max(1f, Scale.X));
+                    Die(false);
+                    return;
+                }
+
                 var dummy = FindDummy(collider);
                 var playerTarget = FindPlayerTarget(collider);
                 var headshot = false;
@@ -80,6 +100,10 @@ namespace CirnoSnowParty.Gameplay
                     var damage = Damage * (headshot ? 1.5f : 1f);
                     dummy.TakeDamage(damage);
                     Shooter?.AddPowerFromDamage(damage);
+                    if (Shooter != null && IsInstanceValid(Shooter) && Shooter.UltimateDebugSmoke)
+                    {
+                        GD.Print($"[UltimateSmoke] snowballHit {dummy.Name} damage={damage:0.0} pierceRemaining={PierceCount}");
+                    }
                 }
                 else if (playerTarget != null)
                 {
@@ -87,6 +111,18 @@ namespace CirnoSnowParty.Gameplay
                     var damage = Damage * (headshot ? 1.5f : 1f);
                     playerTarget.TakeDamage(damage, GlobalPosition, 2.5f);
                     Shooter?.AddPowerFromDamage(damage);
+                    if (Shooter != null && IsInstanceValid(Shooter) && Shooter.UltimateDebugSmoke)
+                    {
+                        GD.Print($"[UltimateSmoke] snowballHit {playerTarget.Name} damage={damage:0.0} pierceRemaining={PierceCount}");
+                    }
+                }
+
+                if ((dummy != null || playerTarget != null) && PierceCount > 0)
+                {
+                    PierceCount--;
+                    AddPierceIgnore(dummy != null ? (Node)dummy : playerTarget);
+                    GlobalPosition = next;
+                    return;
                 }
 
                 Die(headshot);
@@ -140,11 +176,43 @@ namespace CirnoSnowParty.Gameplay
             return null;
         }
 
+        /// <summary>
+        /// AlignToVelocity 时让模型尖端（雪锥模型本地 +Z）朝向当前速度方向。
+        /// 重力改变速度后每帧重新对齐，使尖头始终指向飞行方向而不是固定世界方向。
+        /// </summary>
+        private void AlignToFlightDirection()
+        {
+            if (!AlignToVelocity || Velocity.LengthSquared() < 0.0001f)
+            {
+                return;
+            }
+
+            var forward = Velocity.Normalized();
+            var up = Mathf.Abs(forward.Dot(Vector3.Up)) > 0.98f ? Vector3.Forward : Vector3.Up;
+            var right = up.Cross(forward);
+            if (right.LengthSquared() < 0.0001f)
+            {
+                right = Vector3.Right;
+            }
+
+            right = right.Normalized();
+            var modelUp = forward.Cross(right).Normalized();
+            var currentScale = GlobalBasis.Scale;
+            GlobalBasis = new Basis(right, modelUp, forward).Scaled(currentScale);
+        }
+
+        private bool IsAlly(PlayerController pc)
+        {
+            // 训练 Bot 与可操控角色互为敌方，即使 TeamSide 相同也不按友军过滤。
+            return IgnoreAllies && Shooter != null && IsInstanceValid(Shooter) && !Shooter.IsHostileTo(pc);
+        }
+
         private PlayerController FindPlayerTarget(Node node)
         {
             while (node != null)
             {
-                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable)
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable &&
+                    !IsAlly(pc))
                 {
                     return pc;
                 }
@@ -155,6 +223,51 @@ namespace CirnoSnowParty.Gameplay
             return null;
         }
 
+        private static UltimateIceCurlStone? FindIceCurlStone(Node node)
+        {
+            while (node != null)
+            {
+                if (node is UltimateIceCurlStone stone)
+                {
+                    return stone;
+                }
+
+                node = node.GetParent();
+            }
+
+            return null;
+        }
+
+        /// <summary>穿透后把已命中目标及其受击盒加入后续射线排除列表。</summary>
+        private void AddPierceIgnore(Node? target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (target is CollisionObject3D body)
+            {
+                _pierceExclude.Add(body.GetRid());
+            }
+
+            foreach (var child in target.GetChildren())
+            {
+                if (child is CollisionObject3D collision)
+                {
+                    _pierceExclude.Add(collision.GetRid());
+                }
+
+                foreach (var grandChild in child.GetChildren())
+                {
+                    if (grandChild is CollisionObject3D nested)
+                    {
+                        _pierceExclude.Add(nested.GetRid());
+                    }
+                }
+            }
+        }
+
         /// <summary>收集翻滚/倒地起身保护中的角色刚体与受击盒 RID，让雪球直接穿过。</summary>
         private Godot.Collections.Array<Rid> BuildInvulnerableExclude()
         {
@@ -163,7 +276,13 @@ namespace CirnoSnowParty.Gameplay
             {
                 foreach (var node in GetTree().GetNodesInGroup(group))
                 {
-                    if (node is not PlayerController pc || !pc.IsInvulnerable)
+                    if (node is not PlayerController pc)
+                    {
+                        continue;
+                    }
+
+                    var isAlly = IsAlly(pc);
+                    if (!pc.IsInvulnerable && !isAlly && !_pierceExclude.Contains(pc.GetRid()))
                     {
                         continue;
                     }
@@ -177,6 +296,11 @@ namespace CirnoSnowParty.Gameplay
                         }
                     }
                 }
+            }
+
+            foreach (var rid in _pierceExclude)
+            {
+                exclude.Add(rid);
             }
 
             return exclude;

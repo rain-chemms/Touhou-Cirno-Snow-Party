@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/knightKickTrailSpark.gdshader" id="1_glint"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/particles/knightKickTrailSnowflakeSmall.png" id="2_glint"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_glint")
+shader_parameter/albedo_tex = ExtResource("2_glint")
+shader_parameter/tint = Color(0.86, 0.97, 1, 1)
+shader_parameter/glow = 3.4
+shader_parameter/twinkle_speed = 5.8
+shader_parameter/twinkle_strength = 0.28

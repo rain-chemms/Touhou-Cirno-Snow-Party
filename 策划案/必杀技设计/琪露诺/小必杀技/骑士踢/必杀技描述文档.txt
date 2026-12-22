@@ -1,0 +1,29 @@
+骑士踢 
+
+(1)必杀技描述:
+在当前位置上基础上,向上升(脚部携带粒子尾气),升空后自动瞄准距离自身最近的一个敌人朝她踢去, 踢中敌人时会将其击飞(若无可瞄准敌人则踢向原地的地面),踢击可以同时命中多名敌人
+
+本必杀技能在空中释放
+
+本必杀技使用过程可以被击飞打断
+
+(2)P点对其的增幅:
+0.00P -> 0.99: Lv0 初始状态无任何增益
+1.00P -> 1.99P: Lv1 飞踢伤害提升1.5倍
+2.00P -> 2.99P: Lv2 整个飞踢释放的速度变快
+3.00P -> 3.99P: Lv3 飞踢的击飞距离更远
+>= 4.00P : LvMax 飞踢命中敌人后会再触发一次飞踢
+
+(3)实现落地补充:
+- 释放: Q, 20灵力, 无冷却; 空中/地面都可用; 上升后自动瞄准.
+- 数值: 上升9(Lv2为12.5)/耗时0.32秒(Lv2为0.22秒); 俯冲18(Lv2为27); 命中范围2.05米, 可同时命中多名敌人.
+- 伤害30(Lv1为45); 击飞水平8.5(Lv3为1.35倍), 垂直5.8.
+- 目标: 先找18米内最近敌方玩家, 没有则找木桩, 都没有则踢向施法位置的地面.
+- Lv4: 首次命中后再执行一次完整的升空与俯冲; 每次命中会触发范围判定.
+- 表现: 上升阶段保留专属拖尾的雪雾/冰屑/闪光粒子, 但主丝带只在俯冲段启用, 不再出现竖向尾气柱; 旧的snowPuff尾气已移除; 下踢阶段切换为专用下踢姿势(右腿斜下前伸、左腿后屈、身体前压, 基础动画为Float), 并在右脚挂载新的冰雪粒子特效knightKickFootAura; 命中时使用专属knightKickImpact冰爆.
+- 身体倾斜: 下踢时由KnightKickDivePose按当前踢向计算下俯角, 以0.85倍驱动人物视觉根绕本地X轴前倾, 范围-25°~50°; 仅旋转视觉, 不影响碰撞/血条/判定; 命中或结束/打断后约0.12秒回正.
+- 脚部新特效: scenes/vfx/character/knightKickFootAura.tscn; 包含绕脚雪花SnowSwirl、冰晶火花IceSwirl和下踢起手冰晶爆散IceBurst; 使用独立新贴图knightKickFootCrystal.png(雪花)和knightKickFootSpark.png(火花/爆散); 加色shader knightKickFootSpark.gdshader支持相机billboard、随机旋转、闪烁并保留粒子缩放.
+- 专属丝带与粒子拖尾: scenes/vfx/character/knightKickTrail.tscn; Ribbon由KnightKickTrailRibbon.cs按脚部真实路径生成世界空间丝带, 使用贴图knightKickTrailRibbon.png/shader knightKickTrailRibbon.gdshader/材质knightKickTrailRibbon.tres; 粒子层包含WakeTrail(雪雾knightKickTrailMist.png)、CrystalTrail(雪花knightKickTrailSnowflakeLarge.png)和GlintTrail(小雪花knightKickTrailSnowflakeSmall.png), 使用knightKickTrail.gdshader/knightKickTrailSpark.gdshader及对应材质与过程材质. 粒子在上升阶段出现, 主丝带只在俯冲段启动; 命中时停止主丝带, 粒子在技能结束或被打断时全部停止并淡出; 不再使用旧knightKickSnowflake/sparkStar/soft_puff贴图.
+- 落地专属冰爆: scenes/vfx/character/knightKickImpact.tscn; KnightKickImpactFx.cs驱动Ring水平扩散并与一次性Shards/Sparks粒子一起淡出; 使用knightKickImpactBurst.png、knightKickImpactSnowflakeLarge.png、knightKickImpactSnowflakeSmall.png与knightKickImpactRing/Shard/Spark材质; Lv4二次踢会再次播放.
+- 被重击时中断, 未命中时按原地点收尾.
+- 代码: PlayerControllerUltimateSkills.cs 中 StartKnightKick / UpdateKnightKick / ChooseKnightKickTarget / ApplyKnightKickImpact / StartKnightKickTrail / StopKnightKickTrail; 下踢姿势在 KnightKickDivePose.cs; 丝带与冰爆在 KnightKickTrailRibbon.cs / KnightKickImpactFx.cs.

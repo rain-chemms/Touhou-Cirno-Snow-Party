@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://ckow33k6rxwa1"]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/knightKickFootSpark.gdshader" id="1_afav2"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/particles/knightKickFootSpark.png" id="2_kxfgk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_afav2")
+shader_parameter/albedo_tex = ExtResource("2_kxfgk")
+shader_parameter/tint = Color(0.68, 0.93, 1, 1)
+shader_parameter/glow = 3.6
+shader_parameter/twinkle_speed = 4.2
+shader_parameter/twinkle_strength = 0.22

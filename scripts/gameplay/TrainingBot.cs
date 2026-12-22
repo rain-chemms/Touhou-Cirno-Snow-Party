@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using CirnoSnowParty.Core;
 
 namespace CirnoSnowParty.Gameplay
 {
@@ -62,7 +63,9 @@ namespace CirnoSnowParty.Gameplay
         private AttackKind _attackKind = AttackKind.None;
         private float _attackHoldTimer;
         private float _attackCooldown;
+        // Bot 自身的技能决策间隔，不是技能冷却；必杀技本体只受灵力限制。
         private float _skillCooldown = 1.5f;
+        private int _lastUltimateSlot = -1;
 
         private float _jumpTimer = 1.2f;
         private float _jumpHoldTimer;
@@ -110,6 +113,7 @@ namespace CirnoSnowParty.Gameplay
             _jumpHoldTimer = 0f;
             _strafeTimer = 1.5f;
             _skillCooldown = 1.5f;
+            _lastUltimateSlot = -1;
             _dodgeCooldown = 0f;
             _chasedPickup = null;
 
@@ -186,6 +190,27 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            // 必杀技或符卡执行期间停止普通攻击输入，避免 Bot 用基础攻击取消自己的技能。
+            if (Actor.IsUltimateActive || Actor.IsSpellActionActive)
+            {
+                if (_attackKind != AttackKind.None)
+                {
+                    Actor.CancelBotCharge();
+                }
+                ReleaseAttack();
+                _attackKind = AttackKind.None;
+                _attackHoldTimer = 0f;
+                return;
+            }
+
+            // 必杀技无冷却、只受灵力限制；只要装备的必杀技已经可用就优先释放，
+            // 即使 Bot 当前正按着普通攻击蓄力，也允许其打断基础攻击来用必杀技。
+            if (!ShouldPrioritizeSpell() && TryCastUltimate(distance))
+            {
+                _attackCooldown = _rng.RandfRange(0.35f, 0.75f);
+                return;
+            }
+
             var frostRay = RangedWeapon == "frostRay";
 
             // 非冰冻射线关闭蓄力时：直接普通攻击，不按住蓄力
@@ -204,13 +229,12 @@ namespace CirnoSnowParty.Gameplay
                     return;
                 }
 
-                if (TryCastSpell(distance))
+                if (TryCastBotSkillAction(distance))
                 {
                     _attackCooldown = _rng.RandfRange(0.55f, 1.15f);
                     return;
                 }
 
-                TryCastSkill(distance);
                 if (distance < 3.4f && _rng.Randf() < 0.55f)
                 {
                     Actor.TryMelee(0f);
@@ -242,13 +266,11 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
-            if (TryCastSpell(distance))
+            if (TryCastBotSkillAction(distance))
             {
                 _attackCooldown = _rng.RandfRange(0.55f, 1.15f);
                 return;
             }
-
-            TryCastSkill(distance);
 
             if (distance < 3.4f && _rng.Randf() < 0.55f)
             {
@@ -289,24 +311,161 @@ namespace CirnoSnowParty.Gameplay
             return 0.8f;
         }
 
-        private void TryCastSkill(float distance)
+        /// <summary>
+        /// Bot 的技能决策：低血量或被近战威胁时优先符卡保命，其余时候优先使用小/大必杀技，
+        /// 再用符卡和普通攻击填充空档。两种必杀技均按当前玩家装备的 SmallUltimateId / BigUltimateId 选取。
+        /// </summary>
+        private bool TryCastBotSkillAction(float distance)
         {
-            // 偶尔穿插技能；与符卡共用 PlayerController 的后摇取消链。
-            if (_skillCooldown > 0f || distance >= 6.5f)
+            if (Actor == null || !IsInstanceValid(Actor))
             {
-                return;
+                return false;
             }
 
-            _skillCooldown = _rng.RandfRange(4.0f, 7.0f);
-            var roll = _rng.RandiRange(0, 1);
-            if (roll == 0)
+            if (ShouldPrioritizeSpell())
             {
-                Actor.TrySkill1();
+                if (TryCastSpell(distance))
+                {
+                    return true;
+                }
+
+                return TryCastUltimate(distance);
+            }
+
+            if (TryCastUltimate(distance))
+            {
+                return true;
+            }
+
+            return TryCastSpell(distance);
+        }
+
+        private bool ShouldPrioritizeSpell()
+        {
+            if (Actor == null || !IsInstanceValid(Actor))
+            {
+                return false;
+            }
+
+            if (Actor.Health <= Actor.MaxHealth * 0.45f)
+            {
+                return true;
+            }
+
+            var targetActor = Target as PlayerController;
+            return targetActor != null && !targetActor.IsDead
+                && (targetActor.IsMeleeAttacking || targetActor.IsMeleeCharging);
+        }
+
+        /// <summary>按当前装备和距离选择 Q/E，成功开始一次必杀技后返回 true。</summary>
+        private bool TryCastUltimate(float distance)
+        {
+            if (Actor == null || !IsInstanceValid(Actor) || !Actor.CanUseBotInput)
+            {
+                return false;
+            }
+
+            if (_skillCooldown > 0f || Actor.IsRolling || Actor.IsUltimateActive || Actor.IsSpellActionActive)
+            {
+                return false;
+            }
+
+            var targetActor = Target as PlayerController;
+            if (targetActor != null && (targetActor.IsDead || targetActor.IsInvulnerable))
+            {
+                return false;
+            }
+
+            var small = UltimateCatalog.Get(Actor.SmallUltimateId);
+            var big = UltimateCatalog.Get(Actor.BigUltimateId);
+            var canUseSmall = small != null && CanBotCastUltimate(small, distance);
+            var canUseBig = big != null && CanBotCastUltimate(big, distance);
+            if (!canUseSmall && !canUseBig)
+            {
+                return false;
+            }
+
+            int slot;
+            if (!canUseSmall)
+            {
+                slot = 1;
+            }
+            else if (!canUseBig)
+            {
+                slot = 0;
             }
             else
             {
-                Actor.TrySkill2();
+                // 两个槽都可用时交替释放，确保 Bot 会真正使用当前装备的两套必杀技；
+                // 首次使用从大必杀技开始，避免小必杀技先把灵力花光后大必杀技一直排不上。
+                slot = _lastUltimateSlot <= 0 ? 1 : 0;
             }
+
+            if (TryBotUltimateSlot(slot))
+            {
+                return true;
+            }
+
+            var fallbackSlot = 1 - slot;
+            var fallbackOk = fallbackSlot == 0 ? canUseSmall : canUseBig;
+            if (fallbackOk && TryBotUltimateSlot(fallbackSlot))
+            {
+                return true;
+            }
+
+            // 失败可能只是时机/姿态问题，短暂等待后再试，不套用完整技能间隔。
+            _skillCooldown = 0.35f;
+            return false;
+        }
+
+        private bool TryBotUltimateSlot(int slot)
+        {
+            if (!Actor.TryUltimateSkill(slot))
+            {
+                return false;
+            }
+
+            _lastUltimateSlot = slot;
+            _skillCooldown = _rng.RandfRange(3.0f, 5.0f);
+            ReleaseAttack();
+            _attackKind = AttackKind.None;
+            _attackHoldTimer = 0f;
+            return true;
+        }
+
+        private bool CanBotCastUltimate(UltimateDefinition definition, float distance)
+        {
+            if (Actor == null || !IsInstanceValid(Actor))
+            {
+                return false;
+            }
+
+            if (Actor.Mana < definition.ManaCost)
+            {
+                return false;
+            }
+
+            if (!definition.CanCastInAir && !Actor.IsOnFloor())
+            {
+                return false;
+            }
+
+            return distance <= UltimateAiRange(definition.Id);
+        }
+
+        private float UltimateAiRange(string id)
+        {
+            return id switch
+            {
+                "freezingMist" => (Actor.PowerLevel >= 3 ? 4.8f : 3.2f) * 0.92f,
+                "swordSnowMachine" => 6.5f,
+                "iceSpikes" => 8.5f,
+                "knightKick" => 18f,
+                "iceCurl" => 12f,
+                "iceFragment" => 18f,
+                "snowColumnMachine" => 16f,
+                _ => 6.5f,
+            };
         }
 
         private string ResolveLoadoutSpell(string spellMode)
@@ -498,7 +657,8 @@ namespace CirnoSnowParty.Gameplay
         /// </summary>
         private void TryDodgeProjectiles()
         {
-            if (_dodgeCooldown > 0f || Actor == null || !IsInstanceValid(Actor) || Actor.IsRolling)
+            if (_dodgeCooldown > 0f || Actor == null || !IsInstanceValid(Actor) || Actor.IsRolling
+                || Actor.IsUltimateActive || Actor.IsSpellActionActive)
             {
                 return;
             }
@@ -827,6 +987,33 @@ namespace CirnoSnowParty.Gameplay
             return _chasedPickup;
         }
 
+        private bool ShouldCloseForFreezingMist(float distance)
+        {
+            if (Actor == null || !IsInstanceValid(Actor) || Actor.IsUltimateActive || Actor.IsSpellActionActive)
+            {
+                return false;
+            }
+
+            if (_skillCooldown > 0f || Actor.SmallUltimateId != "freezingMist")
+            {
+                return false;
+            }
+
+            var definition = UltimateCatalog.Get(Actor.SmallUltimateId);
+            if (definition == null || Actor.Mana < definition.ManaCost)
+            {
+                return false;
+            }
+
+            var targetActor = Target as PlayerController;
+            if (targetActor != null && (targetActor.IsDead || targetActor.IsInvulnerable))
+            {
+                return false;
+            }
+
+            return distance > UltimateAiRange(definition.Id);
+        }
+
         private void UpdateMovement(float dt, Vector3 flatToTarget, float distance)
         {
             _jumpHoldTimer -= dt;
@@ -882,6 +1069,11 @@ namespace CirnoSnowParty.Gameplay
                     }
                 }
             }
+            else if (ShouldCloseForFreezingMist(distance))
+            {
+                // 冷冻冰雾是以自身为中心的近身范围技：准备释放时主动贴近目标，避免一直站在半径外。
+                desired = dir;
+            }
             else
             {
                 // 优先追向附近能被拾取的3D P点；拾取判定由 PowerPickup3D 自动完成
@@ -916,13 +1108,17 @@ namespace CirnoSnowParty.Gameplay
                 Actor.BotSetMoveInput(Vector2.Zero);
             }
 
-            _jumpTimer -= dt;
-            if (_jumpTimer <= 0f)
+            // 技能释放期间不插入新的跳跃/悬浮指令，避免在必杀技或符卡中制造多余动作。
+            if (!Actor.IsUltimateActive && !Actor.IsSpellActionActive)
             {
-                _jumpTimer = _rng.RandfRange(1.8f, 3.4f);
-                Actor.BotRequestJump();
-                Actor.BotSetJumpHeld(true);
-                _jumpHoldTimer = 0.45f;   // 长按片刻，触发跳跃后的悬浮
+                _jumpTimer -= dt;
+                if (_jumpTimer <= 0f)
+                {
+                    _jumpTimer = _rng.RandfRange(1.8f, 3.4f);
+                    Actor.BotRequestJump();
+                    Actor.BotSetJumpHeld(true);
+                    _jumpHoldTimer = 0.45f;   // 长按片刻，触发跳跃后的悬浮
+                }
             }
         }
 

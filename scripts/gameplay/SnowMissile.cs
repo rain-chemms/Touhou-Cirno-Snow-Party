@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace CirnoSnowParty.Gameplay
@@ -13,6 +14,11 @@ namespace CirnoSnowParty.Gameplay
         [Export] public Vector3 SpinAxis { get; set; } = Vector3.Forward;
         [Export] public float SpinSpeed { get; set; } = 10f;
         [Export] public float ProbeRadius { get; set; } = 0.28f;   // 扫掠球半径（防高速穿透）
+        /// <summary>必杀技弹体使用：不伤害同阵营角色，也不被同阵营受击盒提前引爆。</summary>
+        [Export] public bool IgnoreAllies { get; set; }
+
+        /// <summary>爆炸结算完成、节点销毁前触发；必杀技可借此生成二次破片。</summary>
+        public event Action<SnowMissile>? Exploded;
 
         public Vector3 Direction { get; set; } = Vector3.Forward;
         public PlayerController Shooter { get; set; }
@@ -36,6 +42,33 @@ namespace CirnoSnowParty.Gameplay
             AddToGroup("projectile");
             _speed = StartSpeed;
             _probe = new SphereShape3D { Radius = ProbeRadius };
+            AlignToFlightDirection();
+        }
+
+        /// <summary>
+        /// 让冰锥弹尖端（模型本地 +Z）朝向当前飞行方向；兼容近乎垂直的瞄准方向。
+        /// 在 _Ready 时对齐一次，之后只绕本地轴向旋转，不会把尖端转偏。
+        /// </summary>
+        public void AlignToFlightDirection()
+        {
+            var forward = Direction;
+            if (forward.LengthSquared() < 0.0001f)
+            {
+                return;
+            }
+
+            forward = forward.Normalized();
+            var referenceUp = Mathf.Abs(forward.Dot(Vector3.Up)) > 0.98f ? Vector3.Forward : Vector3.Up;
+            var right = referenceUp.Cross(forward);
+            if (right.LengthSquared() < 0.0001f)
+            {
+                right = Vector3.Right;
+            }
+
+            right = right.Normalized();
+            var modelUp = forward.Cross(right).Normalized();
+            var currentScale = GlobalBasis.Scale;
+            GlobalBasis = new Basis(right, modelUp, forward).Scaled(currentScale);
         }
 
         public override void _PhysicsProcess(double delta)
@@ -104,7 +137,7 @@ namespace CirnoSnowParty.Gameplay
                     return;
                 }
 
-                if (node is PlayerController pc && pc != Shooter && !pc.IsDead &&
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !IsAlly(pc) &&
                     pc.GlobalPosition.DistanceTo(GlobalPosition) <= ExplosionRadius * 0.6f)
                 {
                     Explode(null, pc);
@@ -132,7 +165,12 @@ namespace CirnoSnowParty.Gameplay
             {
                 foreach (var node in GetTree().GetNodesInGroup(group))
                 {
-                    if (node is not PlayerController pc || !pc.IsInvulnerable)
+                    if (node is not PlayerController pc)
+                    {
+                        continue;
+                    }
+
+                    if (!pc.IsInvulnerable && !IsAlly(pc))
                     {
                         continue;
                     }
@@ -166,11 +204,17 @@ namespace CirnoSnowParty.Gameplay
             return null;
         }
 
+        private bool IsAlly(PlayerController pc)
+        {
+            // 训练 Bot 与可操控角色互为敌方，即使 TeamSide 相同也不按友军过滤。
+            return IgnoreAllies && Shooter != null && IsInstanceValid(Shooter) && !Shooter.IsHostileTo(pc);
+        }
+
         private PlayerController FindPlayerTarget(Node node)
         {
             while (node != null)
             {
-                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable)
+                if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable && !IsAlly(pc))
                 {
                     return pc;
                 }
@@ -221,7 +265,7 @@ namespace CirnoSnowParty.Gameplay
                         Shooter?.AddPowerFromDamage(Damage);
                     }
                 }
-                else if (node is PlayerController pc && pc != Shooter && !pc.IsDead && pc != directPlayer)
+                else if (node is PlayerController pc && pc != Shooter && !pc.IsDead && pc != directPlayer && !IsAlly(pc))
                 {
                     var center = pc.GlobalPosition + new Vector3(0f, 0.75f, 0f);
                     var distance = center.DistanceTo(GlobalPosition);
@@ -239,7 +283,7 @@ namespace CirnoSnowParty.Gameplay
 
             foreach (var node in GetTree().GetNodesInGroup("player"))
             {
-                if (node is not PlayerController pc || pc == Shooter || pc.IsDead || pc == directPlayer)
+                if (node is not PlayerController pc || pc == Shooter || pc.IsDead || pc == directPlayer || IsAlly(pc))
                 {
                     continue;
                 }
@@ -257,11 +301,31 @@ namespace CirnoSnowParty.Gameplay
                 }
             }
 
+            foreach (var node in GetTree().GetNodesInGroup("ultimateIceCurlStone"))
+            {
+                if (node is UltimateIceCurlStone stone && IsInstanceValid(stone))
+                {
+                    var delta = stone.GlobalPosition - GlobalPosition;
+                    delta.Y = 0f;
+                    if (delta.LengthSquared() <= ExplosionRadius * ExplosionRadius * 1.3f)
+                    {
+                        var pushDirection = delta.LengthSquared() < 0.001f ? Vector3.Right : delta.Normalized();
+                        stone.ApplyAttackPush(Shooter, pushDirection, 2f);
+                    }
+                }
+            }
+
             PlayBoomSfx();
             SpawnBlastSphere();
             SpawnBurstParticles();
             SpawnExplosionVfx();
             DetachTrail();
+            if (Shooter != null && IsInstanceValid(Shooter) && Shooter.UltimateDebugSmoke)
+            {
+                GD.Print($"[UltimateSmoke] snowMissileExplode damage={Damage:0.0} radius={ExplosionRadius:0.0} direct={(directPlayer != null || directHit != null)}");
+            }
+
+            Exploded?.Invoke(this);
             QueueFree();
         }
 

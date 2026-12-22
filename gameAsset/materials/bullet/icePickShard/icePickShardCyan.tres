@@ -1,0 +1,10 @@
+﻿[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "icePickShardCyan"
+albedo_color = Color(0.6824, 0.851, 0.9098, 1)
+metallic = 0.0
+roughness = 1.0
+emission_enabled = true
+emission = Color(0.6824, 0.851, 0.9098, 1)
+emission_energy_multiplier = 1.0

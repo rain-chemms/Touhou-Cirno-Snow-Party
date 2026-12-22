@@ -245,9 +245,24 @@ offset_right = 85.0
 offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
 theme_override_font_sizes/font_size = 14
-text = "未实现"
+text = "剑状制雪机"
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="SmallUltimateManaLabel" type="Label" parent="Ultimate&SpellPanel/SmallUltimateCard" unique_id=195136275]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 21.0
+offset_top = 52.0
+offset_right = 74.0
+offset_bottom = 82.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.043137256, 0.14509805, 0.2784314, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "灵20"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BigUltimateCard" type="Control" parent="Ultimate&SpellPanel" unique_id=1886780813]
 anchors_preset = 0
@@ -299,9 +314,24 @@ offset_right = 85.0
 offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.055, 0.173, 0.369, 1)
 theme_override_font_sizes/font_size = 14
-text = "未实现"
+text = "寒冰破片"
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="BigUltimateManaLabel" type="Label" parent="Ultimate&SpellPanel/BigUltimateCard" unique_id=498517186]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 21.0
+offset_top = 52.0
+offset_right = 74.0
+offset_bottom = 82.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.043137256, 0.14509805, 0.2784314, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "灵45"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PowerPanel" type="Control" parent="Ultimate&SpellPanel" unique_id=2140068375]
 anchors_preset = 0

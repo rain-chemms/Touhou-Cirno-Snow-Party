@@ -1,0 +1,37 @@
+[gd_resource type="ParticleProcessMaterial" format=3 uid="uid://cakaidaxtw8qj"]
+
+[sub_resource type="Gradient" id="Gradient_nirhu"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.5019608, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_h3l0h"]
+gradient = SubResource("Gradient_nirhu")
+
+[resource]
+lifetime_randomness = 0.3
+emission_shape = 2
+emission_sphere_radius = 0.12
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.25
+initial_velocity_max = 1.0
+angular_velocity_min = -240.0
+angular_velocity_max = 240.0
+gravity = Vector3(0, 0, 0)
+radial_accel_min = -0.4
+radial_accel_max = 0.6
+tangential_accel_min = 3.0
+tangential_accel_max = 7.0
+damping_min = 0.6
+damping_max = 1.5
+scale_min = 0.32
+scale_max = 0.85
+color_ramp = SubResource("GradientTexture1D_h3l0h")
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+turbulence_noise_scale = 4.0
+turbulence_noise_speed = Vector3(1.2, 0.8, 1.2)
+turbulence_noise_speed_random = 0.8
+turbulence_influence_max = 0.35

@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dr387otbwxa4j"]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/freezingMistAura.gdshader" id="1_hx8xg"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_hx8xg")
+shader_parameter/mist_color = Color(0.24, 0.58, 0.95, 1)
+shader_parameter/frost_color = Color(0.72, 0.93, 1, 1)
+shader_parameter/core_color = Color(0.97, 1, 1, 1)
+shader_parameter/opacity = 1.0
+shader_parameter/fade = 1.0
+shader_parameter/swirl_speed = 0.75
+shader_parameter/pattern_scale = 1.0
+shader_parameter/flash = 0.0

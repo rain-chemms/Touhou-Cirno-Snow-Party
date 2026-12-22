@@ -1,0 +1,25 @@
+寒冰破片
+
+(1)必杀技描述:
+
+朝鼠标瞄准方向发射一个散发冰雪气息缓慢直线飞行的雪球,雪球飞行一段距离或是碰到敌人后爆炸并向随机方向爆出雪锥(这些雪锥直线飞行一段距离后受重力影响,不穿透),若冰气息雪球直接命中敌人则该名敌人倍击飞一段距离
+
+本必杀技可在空中释放, 在空中释放时角色前后摇过程中下落速度减缓
+
+发射过程可以被击飞打断
+
+(2)P点对其的增幅:
+0.00P -> 0.99: Lv0 初始状态无任何增益
+1.00P -> 1.99P: Lv1 发射的雪锥和冰气息雪球飞行速度提升2倍
+2.00P -> 2.99P: Lv2 增加爆出的雪锥的量
+3.00P -> 3.99P: Lv3 爆出雪锥的伤害和大小都提升1.25倍
+>= 4.00P : LvMax 向瞄准方向一次发射两个冰气雪球(发射时两个冰气雪球间有一个很小的发射间隔)
+
+(3)实现落地补充:
+- 释放: E, 45灵力, 无冷却; 前摇0.22秒, 收尾0.36秒; 空中可用, 施法期间下落速度减缓.
+- 朝向: 起手时角色转向鼠标瞄准方向, 每次主弹发射时再对齐当前瞄准方向; 技能结束后保持该朝向.
+- 主弹体: 直线速度8(Lv1为16), 最远18米, 爆炸半径2.25; 直接命中沿用重击击飞(水平力9). 主弹冰锥模型(_Ready)按飞行方向对齐本地+Z尖端, 近垂直方向也可正确对齐; 之后只绕本地Z轴自旋.
+- 破片: 数量8(Lv2为12); 初始速度7(Lv1为14); 垂直散射范围-0.1~0.30(比旧版-0.1~0.78收窄); 直线2.5米后受重力20影响, 不穿透; 伤害8(Lv3为1.25倍); 基础大小1.4倍, Lv3再×1.25(合计1.75倍).
+- Lv4 的两次主弹间隔0.22秒; 主弹和破片都对同阵营关闭伤害.
+- 表现: 主弹改用专用iceFragmentMissile.tscn(SnowMissile根节点), 模型为icePickShard.gltf; ModelPivot挂IcePickShardFlightAnimation.cs并放大2.5倍(根节点1倍, 命中/爆炸判定不变), 0.2秒SmoothStep使滚转速度/俯仰摆动(±4.5°)/缩放(0.72→1)平滑渐入; Trail CPUParticles3D使用icePickShardTrailSnow.tres雪花拖尾; 9个表面材质改用gameAsset/materials/bullet/icePickShard/下的雪白/冰蓝自发光材质(metallic=0, roughness=1, emission=albedo, 无clearcoat); MeshInstance3D的material_overlay继续叠加icePickShardSelfGlow.tres浅蓝色自发光(参数调低). 主弹爆炸特效保持原样. 炸出的破片仍沿用原设计: snowKunai.tscn雪锥模型, AlignToVelocity开启, 由SnowMissile.Exploded事件触发生成. 动画、拖尾、自发光和尺寸只影响表现, 命中仍按SnowMissile/Snowball中心射线结算.
+- 代码: PlayerControllerUltimateSkills.cs 中 StartIceFragment / UpdateIceFragment / FireIceFragmentShot / SpawnIceFragmentShards; SnowMissile.cs 新增 Exploded 事件与 IgnoreAllies; IcePickShardFlightAnimation.cs 实现主弹飞行动画; iceFragmentMissile.tscn 为主弹专用预制体; gameAsset/materials/bullet/icePickShard/*.tres 为主弹风格化材质; icePickShardSelfGlow.gdshader / icePickShardSelfGlow.tres 提供浅蓝色自发光; 破片仍用 snowKunai.tscn.

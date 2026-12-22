@@ -1,4 +1,5 @@
 using Godot;
+using CirnoSnowParty.Core;
 using CirnoSnowParty.Gameplay;
 using System.Collections.Generic;
 
@@ -111,8 +112,10 @@ namespace CirnoSnowParty.UI
             HookAllButtons(GetNodeOrNull<Control>("SelectLayer"));
             HookAllButtons(GetNodeOrNull<Control>("WeaponLayer"));
             HookAllButtons(GetNodeOrNull<Control>("ModeLayer"));
+            HookUltimateCards();
             HookSpellCardButtons();
             RefreshYin();
+            RefreshUltimateCards();
             CaptureYinRestPose();
             RefreshSpellPanel();
             InitializeSpellConfigWheel();
@@ -2204,7 +2207,7 @@ namespace CirnoSnowParty.UI
             ("perfectFreeze", "完美冻结", "定身举手并向随机方向发射大量彩色雪球，消耗 3.00P。"),
         };
 
-        /// <summary>打开攻击方式选择面板：kind = "ranged" / "melee"。</summary>
+        /// <summary>打开选择面板：kind = "ranged" / "melee" / "smallUltimate" / "bigUltimate"。</summary>
         public void OpenWeaponPanel(string kind)
         {
             ResetYinHoverPose();
@@ -2220,40 +2223,101 @@ namespace CirnoSnowParty.UI
                 child.QueueFree();
             }
 
-            var options = kind == "ranged" ? RangedWeapons : MeleeWeapons;
-            var state = CirnoSnowParty.Core.GameState.Instance;
-            var current = state == null ? "" : (kind == "ranged" ? state.RangedWeapon : state.MeleeWeapon);
-
-            foreach (var (id, label, texture) in options)
+            var title = layer.GetNodeOrNull<Label>("Panel/Content/WeaponTitle");
+            var state = GameState.Instance;
+            var isUltimate = kind == "smallUltimate" || kind == "bigUltimate";
+            if (title != null)
             {
-                var row = new Button { Text = (id == current ? "★ " : "") + label, CustomMinimumSize = new Vector2(0, 70) };
-                var icon = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/{texture}.png");
-                if (icon != null)
+                title.Text = kind switch
                 {
-                    row.Icon = icon;
-                    row.ExpandIcon = false;
-                }
+                    "ranged" => "选择远程武器",
+                    "melee" => "选择近战武器",
+                    "smallUltimate" => "选择小必杀技",
+                    "bigUltimate" => "选择大必杀技",
+                    _ => "选择",
+                };
+            }
 
-                var captured = id;
-                row.Pressed += () =>
+            if (isUltimate)
+            {
+                var slot = kind == "smallUltimate" ? UltimateSlot.Small : UltimateSlot.Big;
+                var currentId = state == null
+                    ? (slot == UltimateSlot.Small ? UltimateCatalog.DefaultSmallId : UltimateCatalog.DefaultBigId)
+                    : UltimateCatalog.Normalize(slot == UltimateSlot.Small ? state.SmallUltimate : state.BigUltimate, slot);
+
+                foreach (var definition in UltimateCatalog.ForSlot(slot))
                 {
-                    if (CirnoSnowParty.Core.GameState.Instance != null)
+                    var row = new Button
                     {
-                        if (kind == "ranged")
-                        {
-                            CirnoSnowParty.Core.GameState.Instance.RangedWeapon = captured;
-                        }
-                        else
-                        {
-                            CirnoSnowParty.Core.GameState.Instance.MeleeWeapon = captured;
-                        }
+                        Text = (definition.Id == currentId ? "★ " : "") + definition.DisplayName,
+                        CustomMinimumSize = new Vector2(0, 76),
+                        TooltipText = $"{definition.Description}\n消耗 {definition.ManaCost:0} 灵力",
+                    };
+                    var icon = GD.Load<Texture2D>(definition.IconPath);
+                    if (icon != null)
+                    {
+                        row.Icon = icon;
+                        row.ExpandIcon = false;
                     }
 
-                    RefreshYin();
-                    CloseWeaponPanel();
-                };
+                    var capturedId = definition.Id;
+                    var capturedSlot = slot;
+                    row.Pressed += () =>
+                    {
+                        if (GameState.Instance != null)
+                        {
+                            if (capturedSlot == UltimateSlot.Small)
+                            {
+                                GameState.Instance.SmallUltimate = capturedId;
+                            }
+                            else
+                            {
+                                GameState.Instance.BigUltimate = capturedId;
+                            }
+                        }
 
-                list.AddChild(row);
+                        RefreshUltimateCards();
+                        CloseWeaponPanel();
+                    };
+                    list.AddChild(row);
+                }
+            }
+            else
+            {
+                var options = kind == "ranged" ? RangedWeapons : MeleeWeapons;
+                var current = state == null ? "" : (kind == "ranged" ? state.RangedWeapon : state.MeleeWeapon);
+
+                foreach (var (id, label, texture) in options)
+                {
+                    var row = new Button { Text = (id == current ? "★ " : "") + label, CustomMinimumSize = new Vector2(0, 70) };
+                    var icon = GD.Load<Texture2D>($"res://gameAsset/textures/ui/hud/yinyang/{texture}.png");
+                    if (icon != null)
+                    {
+                        row.Icon = icon;
+                        row.ExpandIcon = false;
+                    }
+
+                    var captured = id;
+                    row.Pressed += () =>
+                    {
+                        if (GameState.Instance != null)
+                        {
+                            if (kind == "ranged")
+                            {
+                                GameState.Instance.RangedWeapon = captured;
+                            }
+                            else
+                            {
+                                GameState.Instance.MeleeWeapon = captured;
+                            }
+                        }
+
+                        RefreshYin();
+                        CloseWeaponPanel();
+                    };
+
+                    list.AddChild(row);
+                }
             }
 
             // 主面板收起，子面板拉出
@@ -2624,6 +2688,74 @@ namespace CirnoSnowParty.UI
                 melee.Scale = _yinMeleeRestScale;
                 melee.RotationDegrees = _yinMeleeRestRotation;
             }
+        }
+
+        private void HookUltimateCards()
+        {
+            var small = GetNodeOrNull<TextureButton>("SelectLayer/Panel/Content/SmallUltimateCardButton");
+            var big = GetNodeOrNull<TextureButton>("SelectLayer/Panel/Content/BigUltimateCardButton");
+            if (small != null)
+            {
+                small.Pressed += () => OpenWeaponPanel("smallUltimate");
+            }
+
+            if (big != null)
+            {
+                big.Pressed += () => OpenWeaponPanel("bigUltimate");
+            }
+        }
+
+        /// <summary>刷新小/大必杀技卡片（名称、图标、说明和当前选择）。</summary>
+        private void RefreshUltimateCards()
+        {
+            var state = GameState.Instance;
+            if (state == null)
+            {
+                return;
+            }
+
+            var smallId = UltimateCatalog.Normalize(state.SmallUltimate, UltimateSlot.Small);
+            var bigId = UltimateCatalog.Normalize(state.BigUltimate, UltimateSlot.Big);
+            state.SmallUltimate = smallId;
+            state.BigUltimate = bigId;
+
+            ApplyUltimateCard(
+                GetNodeOrNull<TextureButton>("SelectLayer/Panel/Content/SmallUltimateCardButton"),
+                UltimateCatalog.Get(smallId));
+            ApplyUltimateCard(
+                GetNodeOrNull<TextureButton>("SelectLayer/Panel/Content/BigUltimateCardButton"),
+                UltimateCatalog.Get(bigId));
+        }
+
+        private static void ApplyUltimateCard(TextureButton? button, UltimateDefinition? definition)
+        {
+            if (button == null || definition == null)
+            {
+                return;
+            }
+
+            if (button.GetNodeOrNull<Label>("CardTitle") is { } title)
+            {
+                title.Text = definition.Slot == UltimateSlot.Small ? "小必杀技" : "大必杀技";
+            }
+
+            if (button.GetNodeOrNull<Label>("CardName") is { } name)
+            {
+                name.Text = definition.DisplayName;
+            }
+
+            if (button.GetNodeOrNull<TextureRect>("CardIcon") is { } icon)
+            {
+                var texture = GD.Load<Texture2D>(definition.IconPath);
+                if (texture != null)
+                {
+                    icon.Texture = texture;
+                }
+
+                icon.Modulate = Colors.White;
+            }
+
+            button.TooltipText = $"{definition.DisplayName}\n{definition.Description}\n消耗 {definition.ManaCost:0} 灵力\n点击更换";
         }
 
         /// <summary>根据当前装备刷新两枚阴阳玉贴图。</summary>
@@ -4645,13 +4777,6 @@ namespace CirnoSnowParty.UI
                     if (button.Name == "QuitButton" || button.Name == "SettingsButton")
                     {
                         button.Disabled = false;
-                        continue;
-                    }
-
-                    if (button.Name == "SmallUltimateCardButton" || button.Name == "BigUltimateCardButton")
-                    {
-                        // 大、小必杀技卡分开始终显示并保持禁用，等待必杀技系统实现
-                        button.Disabled = true;
                         continue;
                     }
 

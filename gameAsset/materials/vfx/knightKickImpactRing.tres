@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://gameAsset/shaders/knightKickImpactRing.gdshader" id="1_ring"]
+[ext_resource type="Texture2D" path="res://gameAsset/textures/vfx/particles/knightKickImpactBurst.png" id="2_ring"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ring")
+shader_parameter/burst_tex = ExtResource("2_ring")
+shader_parameter/tint = Color(0.8, 0.95, 1, 1)
+shader_parameter/glow = 2.6
+shader_parameter/fade = 1.0

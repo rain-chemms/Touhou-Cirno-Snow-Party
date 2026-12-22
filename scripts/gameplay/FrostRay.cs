@@ -38,6 +38,8 @@ namespace CirnoSnowParty.Gameplay
         public bool SneakFiring { get; set; }
         public RayState State { get; private set; } = RayState.Idle;
         public bool IsLocked => State is RayState.UltimateAim or RayState.Ultimate;
+        /// <summary>当前鼠标瞄准是否已吸附敌人或冰壶。</summary>
+        public bool HasLockTarget => IsValidLockTarget(_lockedTarget);
         public bool IsDraining => State == RayState.Cooldown;
 
         /// <summary>光束正在收束：此时固定浮游炮的位置与朝向，避免光柱甩动。</summary>
@@ -68,7 +70,7 @@ namespace CirnoSnowParty.Gameplay
         private float _stateTimer;
         private float _lockYaw;
         private bool _fireHeld;
-        private Hitbox _lockedHitbox;
+        private GodotObject? _lockedTarget;
         private float _lockGraceTimer;
         private Vector3 _lockSmoothPoint;
         private Vector3 _aimPoint;
@@ -564,7 +566,7 @@ namespace CirnoSnowParty.Gameplay
                 // 极光发射被击飞打断：直接冷却，立即停止后续判定与伤害结算
                 State = RayState.Cooldown;
                 _stateTimer = 0f;
-                _lockedHitbox = null;
+                _lockedTarget = null;
                 _lockGraceTimer = 0f;
                 _playerDamageAccum.Clear();
                 _ultimatePlayerDamageAccum.Clear();
@@ -731,7 +733,7 @@ namespace CirnoSnowParty.Gameplay
             _emitterYaw = RotateToward(_emitterYaw, desiredYaw, turnSpeed * dt);
 
             // 俯仰单独限速：锁头/锁身体切换时炮口会明显抬起或压下
-            var isLockedNow = _lockedHitbox != null && IsInstanceValid(_lockedHitbox);
+            var isLockedNow = IsValidLockTarget(_lockedTarget);
             var pitchSpeed = isLockedNow ? Mathf.Min(turnSpeed * 0.45f, 2.2f) : turnSpeed * 0.7f;
             _emitterPitch = RotateToward(_emitterPitch, desiredPitch, pitchSpeed * dt);
 
@@ -849,9 +851,9 @@ namespace CirnoSnowParty.Gameplay
         /// <summary>当前真正瞄准的点：锁定敌人时取它的受击盒中心。</summary>
         private Vector3 EmitterAimPoint()
         {
-            if (_lockedHitbox != null && IsInstanceValid(_lockedHitbox))
+            if (IsValidLockTarget(_lockedTarget))
             {
-                var center = HitboxCenter(_lockedHitbox);
+                var center = LockTargetCenter(_lockedTarget);
 
                 // 锁定点做一点平滑，避免目标轻微移动时炮口抖动
                 if (_lockSmoothPoint == Vector3.Zero)
@@ -954,33 +956,33 @@ namespace CirnoSnowParty.Gameplay
             _aimPoint = aimPoint;
             _aimPointEye = ComputeEyeAimPoint(aimPoint);
             var desired = Mathf.Atan2(toAim.X, toAim.Z);
-            var targetPart = FindLockTarget(aimPoint);
+            var target = FindLockTarget(aimPoint);
 
-            if (targetPart != null && IsInstanceValid(targetPart))
+            if (target != null && IsValidLockTarget(target))
             {
-                // 直接命中新的受击盒：立即切换并刷新宽限
-                _lockedHitbox = targetPart;
+                // 直接命中新的受击盒/冰壶：立即切换并刷新宽限
+                _lockedTarget = target;
                 _lockGraceTimer = 0f;
             }
-            else if (_lockedHitbox != null && IsInstanceValid(_lockedHitbox))
+            else if (IsValidLockTarget(_lockedTarget))
             {
                 // 鼠标轻微滑开时保持锁定一小段时间，避免抖动掉锁
                 _lockGraceTimer += dt;
                 if (_lockGraceTimer > 0.25f)
                 {
-                    _lockedHitbox = null;
+                    _lockedTarget = null;
                 }
             }
             else
             {
-                _lockedHitbox = null;
+                _lockedTarget = null;
                 _lockGraceTimer = 0f;
             }
 
             var turnSpeed = AimTurnSpeed;
-            if (_lockedHitbox != null && IsInstanceValid(_lockedHitbox))
+            if (IsValidLockTarget(_lockedTarget))
             {
-                var toTarget = HitboxCenter(_lockedHitbox) - origin;
+                var toTarget = LockTargetCenter(_lockedTarget) - origin;
                 toTarget.Y = 0f;
                 desired = Mathf.Atan2(toTarget.X, toTarget.Z);
                 turnSpeed = LockTurnSpeed;
@@ -999,12 +1001,73 @@ namespace CirnoSnowParty.Gameplay
 
         private bool IsFrostRayTarget(GodotObject owner)
         {
-            return owner != null && owner != GetParent()
-                && (owner is TrainingDummy || owner is PlayerController);
+            if (owner == null || owner == GetParent())
+            {
+                return false;
+            }
+
+            if (owner is TrainingDummy || owner is PlayerController)
+            {
+                return true;
+            }
+
+            // 召唤出的冰壶也可以被鼠标狙击锁定；不再额外给冰壶挂 Hitbox，
+            // 避免近战/弹体命中扫描把冰壶误当成角色。
+            return owner is UltimateIceCurlStone stone && stone.IsLockTargetable;
         }
 
-        /// <summary>用鼠标视线直接打受击盒来找锁定目标（比在落点上打竖线可靠）。</summary>
-        private Hitbox FindLockTarget(Vector3 aimPoint)
+        private bool IsValidLockTarget(GodotObject? target)
+        {
+            if (target == null || !IsInstanceValid(target))
+            {
+                return false;
+            }
+
+            if (target is Hitbox hitbox)
+            {
+                return IsFrostRayTarget(hitbox.Owner3D);
+            }
+
+            if (target is UltimateIceCurlStone stone)
+            {
+                return IsFrostRayTarget(stone);
+            }
+
+            return false;
+        }
+
+        private GodotObject? ResolveLockTarget(GodotObject? collider)
+        {
+            if (collider is Hitbox hitbox && IsFrostRayTarget(hitbox.Owner3D))
+            {
+                return hitbox;
+            }
+
+            if (collider is UltimateIceCurlStone stone && IsFrostRayTarget(stone))
+            {
+                return stone;
+            }
+
+            return null;
+        }
+
+        private static Vector3 LockTargetCenter(GodotObject target)
+        {
+            if (target is Hitbox hitbox)
+            {
+                return HitboxCenter(hitbox);
+            }
+
+            if (target is UltimateIceCurlStone stone)
+            {
+                return stone.GlobalPosition;
+            }
+
+            return target is Node3D node ? node.GlobalPosition : Vector3.Zero;
+        }
+
+        /// <summary>用鼠标视线直接打受击盒/冰壶来找锁定目标（比在落点上打竖线可靠）。</summary>
+        private GodotObject? FindLockTarget(Vector3 aimPoint)
         {
             var camera = GetViewport().GetCamera3D();
             if (camera != null)
@@ -1017,10 +1080,9 @@ namespace CirnoSnowParty.Gameplay
                 var rayQuery = PhysicsRayQueryParameters3D.Create(from, to);
                 rayQuery.CollideWithAreas = true;
                 var rayHit = GetWorld3D().DirectSpaceState.IntersectRay(rayQuery);
-                if (rayHit.Count > 0 && rayHit["collider"].As<GodotObject>() is Hitbox hitBox
-                    && IsFrostRayTarget(hitBox.Owner3D))   // 不要锁到自己
+                if (rayHit.Count > 0 && ResolveLockTarget(rayHit["collider"].As<GodotObject>()) is { } rayTarget)
                 {
-                    return hitBox;   // 鼠标指头就锁头，指身体就锁身体
+                    return rayTarget;   // 鼠标指头就锁头，指身体就锁身体，指冰壶就锁冰壶
                 }
             }
 
@@ -1040,10 +1102,9 @@ namespace CirnoSnowParty.Gameplay
 
             foreach (var overlap in GetWorld3D().DirectSpaceState.IntersectShape(assistQuery, 8))
             {
-                if (overlap["collider"].As<GodotObject>() is Hitbox assistBox
-                    && IsFrostRayTarget(assistBox.Owner3D))
+                if (ResolveLockTarget(overlap["collider"].As<GodotObject>()) is { } assistTarget)
                 {
-                    return assistBox;
+                    return assistTarget;
                 }
             }
 
@@ -1059,10 +1120,9 @@ namespace CirnoSnowParty.Gameplay
             var overlaps = GetWorld3D().DirectSpaceState.IntersectShape(shapeQuery, 8);
             foreach (var overlap in overlaps)
             {
-                if (overlap["collider"].As<GodotObject>() is Hitbox box
-                    && IsFrostRayTarget(box.Owner3D))
+                if (ResolveLockTarget(overlap["collider"].As<GodotObject>()) is { } fallbackTarget)
                 {
-                    return box;
+                    return fallbackTarget;
                 }
             }
 
@@ -1139,6 +1199,7 @@ namespace CirnoSnowParty.Gameplay
             // 只有真正开火（且光柱已足够粗）才产生伤害判定
             if (firing && _beamCurrentWidth > 0.02f)
             {
+                PushCurlingStones(from, dir);
                 if (State == RayState.Ultimate)
                 {
                     // 极光贯穿：沿光柱扫过所有敌人，光柱不被第一个目标截断
@@ -1511,6 +1572,33 @@ namespace CirnoSnowParty.Gameplay
                 {
                     _impactMotes.Emitting = false;
                 }
+            }
+        }
+
+        /// <summary>冰冻射线光束扫到冰壶时持续施加推力；冰壶自身的推力刷新由 ApplyContinuousPush 限频。</summary>
+        private void PushCurlingStones(Vector3 from, Vector3 dir)
+        {
+            foreach (var node in GetTree().GetNodesInGroup("ultimateIceCurlStone"))
+            {
+                if (node is not UltimateIceCurlStone stone || !IsInstanceValid(stone))
+                {
+                    continue;
+                }
+
+                var delta = stone.GlobalPosition - from;
+                var along = delta.Dot(dir);
+                if (along < 0f || along > MaxRange)
+                {
+                    continue;
+                }
+
+                var perpendicular = (delta - dir * along).Length();
+                if (perpendicular > 1.05f)
+                {
+                    continue;
+                }
+
+                stone.ApplyContinuousPush(dir, 0.55f);
             }
         }
 

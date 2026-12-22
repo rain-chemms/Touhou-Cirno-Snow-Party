@@ -1,0 +1,42 @@
+[gd_resource type="ParticleProcessMaterial" format=3 uid="uid://chtattxgyxihx"]
+
+[sub_resource type="Gradient" id="Gradient_5gqmj"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.6, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_73akt"]
+gradient = SubResource("Gradient_5gqmj")
+
+[resource]
+lifetime_randomness = 0.25
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.2
+emission_ring_radius = 0.16
+emission_ring_inner_radius = 0.05
+emission_ring_cone_angle = 0.0
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.55
+angular_velocity_min = -120.0
+angular_velocity_max = 120.0
+gravity = Vector3(0, 0, 0)
+radial_accel_min = -0.6
+radial_accel_max = 0.3
+tangential_accel_min = 2.2
+tangential_accel_max = 5.2
+damping_min = 0.4
+damping_max = 1.2
+scale_min = 0.35
+scale_max = 0.9
+color_ramp = SubResource("GradientTexture1D_73akt")
+turbulence_enabled = true
+turbulence_noise_strength = 0.7
+turbulence_noise_scale = 3.0
+turbulence_noise_speed = Vector3(0.6, 0.4, 0.6)
+turbulence_noise_speed_random = 0.6
+turbulence_influence_min = 0.15
+turbulence_influence_max = 0.45
