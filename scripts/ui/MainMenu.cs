@@ -3592,7 +3592,10 @@ namespace CirnoSnowParty.UI
             material.SetShaderParameter("canvas_size", mask.Size);
             if (wheel != null)
             {
-                material.SetShaderParameter("wheel_center", inverse * wheel.GetGlobalRect().GetCenter());
+                // wheel 是旋转节点（GetSpellConfigWheelSpinRoot），旋转后 GetGlobalRect 的矩形会平移，
+                // 其中心不再等于轮盘视觉中心；用局部中心经全局变换求旋转中心，遮罩才能始终压在轮盘上。
+                var wheelCenter = wheel.GetGlobalTransform() * (wheel.Size * 0.5f);
+                material.SetShaderParameter("wheel_center", inverse * wheelCenter);
                 material.SetShaderParameter("wheel_radius", Mathf.Min(wheel.Size.X, wheel.Size.Y) * 0.5f + 18f);
             }
 
