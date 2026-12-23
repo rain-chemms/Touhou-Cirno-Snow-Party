@@ -468,9 +468,9 @@ namespace CirnoSnowParty.Gameplay
                     _nextDamageTimes[id] = _age + 0.9f;
 
                     var isEnemy = Caster.IsHostileTo(target);
-                    var damage = isEnemy
-                        ? Mathf.Clamp(6f + speed * 1.8f, 8f, 45f) * (PowerLevel >= 1 ? 1.5f : 1f)
-                        : 0f;
+                    // 冰壶攻击不分敌我：无论由谁推出，只要目标被击飞就造成伤害。
+                    // 敌方受击仍只为施法者提供 P 点，命中自己/同队不额外加 P。
+                    var damage = Mathf.Clamp(6f + speed * 1.8f, 8f, 45f) * (PowerLevel >= 1 ? 1.5f : 1f);
                     var horizontalSpeed = Mathf.Clamp(speed * 0.85f, 2.5f, 12f) * (PowerLevel >= 4 ? 1.35f : 1f);
                     var upwardSpeed = Mathf.Clamp(speed * 0.45f, 2.5f, 6f) * (PowerLevel >= 4 ? 1.25f : 1f);
 

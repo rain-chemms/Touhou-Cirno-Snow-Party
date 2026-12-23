@@ -1669,10 +1669,17 @@ namespace CirnoSnowParty.Gameplay
                     }
                 }
 
-                var released = !_botActive && !_ultimateSmokeMode && !Input.IsActionPressed("skill2");
-                if (released || _snowColumnChargeRatio >= 1f)
+                // 真人必须主动松开 E 才会发射；即使蓄满也继续保持蓄力姿势和锁定。
+                // 训练 Bot / 自动冒烟没有按键输入，蓄满后自动模拟松开。
+                var humanReleased = !_botActive && !_ultimateSmokeMode && !Input.IsActionPressed("skill2");
+                var botAutoRelease = (_botActive || _ultimateSmokeMode) && _snowColumnChargeRatio >= 1f;
+                if (humanReleased || botAutoRelease)
                 {
                     FireSnowColumnVolley();
+                }
+                else
+                {
+                    _attackLock = Mathf.Max(_attackLock, 0.2f);
                 }
 
                 return;

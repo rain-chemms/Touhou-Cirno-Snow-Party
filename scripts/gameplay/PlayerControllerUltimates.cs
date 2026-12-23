@@ -575,7 +575,7 @@ namespace CirnoSnowParty.Gameplay
         }
 
         /// <summary>
-        /// 必杀技通过此入口对任意玩家施加击飞/击倒；伤害为 0 时只击飞不扣血（冰壶也用于击飞同阵营）。
+        /// 必杀技通过此入口对任意玩家施加击飞/击倒；伤害为 0 时只击飞不扣血。
         /// 击飞方向由 direction 的水平分量决定，upwardSpeed 用于让目标落在冰刺等持续区域里。
         /// </summary>
         public bool ReceiveUltimateLaunch(
