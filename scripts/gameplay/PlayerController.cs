@@ -1305,6 +1305,14 @@ namespace CirnoSnowParty.Gameplay
 
         private void StartRoll(Vector3 direction)
         {
+            // 翻滚是主动脱离动作：可立即打断剑状制雪机，并清掉它留下的动作锁。
+            if (_ultimateId == "swordSnowMachine")
+            {
+                InterruptUltimateSkill(true);
+                _attackLock = 0f;
+                LogUltimateSmoke("rollInterrupt swordSnowMachine");
+            }
+
             if (direction.LengthSquared() < 0.01f)
             {
                 direction = -GlobalTransform.Basis.Z;
@@ -3378,6 +3386,47 @@ namespace CirnoSnowParty.Gameplay
             var yaw = Mathf.Atan2(flat.X, flat.Z);   // +Z 正面朝向目标
             var tween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
             tween.TweenProperty(this, "rotation:y", yaw, 0.12f);
+        }
+
+        /// <summary>鼠标当前指向的可攻击敌人受击盒；用于冷冻光束的狙击锁定。</summary>
+        private Hitbox? FindMouseHoverEnemyHitbox(out Vector3 point)
+        {
+            point = default;
+            if (_camera == null)
+            {
+                return null;
+            }
+
+            var mouse = GetViewport().GetMousePosition();
+            var from = _camera.ProjectRayOrigin(mouse);
+            var to = from + _camera.ProjectRayNormal(mouse) * 100f;
+            var query = PhysicsRayQueryParameters3D.Create(from, to);
+            query.CollideWithBodies = false;
+            query.CollideWithAreas = true;
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (hit.Count == 0 || hit["collider"].As<GodotObject>() is not Hitbox box
+                || !IsFreezingBeamTarget(box.Owner3D))
+            {
+                return null;
+            }
+
+            point = HitboxCenter(box);
+            return box;
+        }
+
+        private bool IsFreezingBeamTarget(Node3D? owner)
+        {
+            if (owner is PlayerController player)
+            {
+                return player != this && !player.IsDead && IsHostileTo(player);
+            }
+
+            if (owner is TrainingDummy dummy)
+            {
+                return !dummy.IsDead;
+            }
+
+            return false;
         }
 
         /// <summary>光标射线命中受击盒或可锁定冰壶时，返回目标的世界中心。</summary>

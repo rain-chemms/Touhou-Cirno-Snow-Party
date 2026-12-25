@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bvvwanns6fhy0"]
+
+[ext_resource type="Script" uid="uid://cwdywpyna6qpp" path="res://scripts/gameplay/SwordSpinVortexVfx.cs" id="1_jw4ha"]
+
+[node name="snowSwordSpinVortex" type="Node3D" unique_id=880033490]
+script = ExtResource("1_jw4ha")

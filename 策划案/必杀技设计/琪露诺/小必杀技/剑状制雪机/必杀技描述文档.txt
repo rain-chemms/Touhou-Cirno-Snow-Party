@@ -1,11 +1,11 @@
 剑状制雪机 
 
 (1)必杀技描述:
-使用后: 消耗一定量灵力后,拿着雪剑朝着当前移动方向前方冲刺并旋转挥舞雪剑,同时需要有剑光流动的特效(复用之前的特效素材);旋转完成后先短暂收剑蓄势(搭姿势),再将雪剑向前刺出,刺击命中造成击飞效果. 刺出命中特效出现在剑尖,与刺出动作同步;剑的所有亮剑/收剑/姿态切换都使用渐变过渡.
+使用后: 消耗一定量灵力后,拿着雪剑朝着当前移动方向前方冲刺并旋转挥舞雪剑,同时需要有剑光流动的特效(复用之前的特效素材);旋转完成后先短暂收剑蓄势(搭姿势),再将雪剑向前方及两侧宽范围刺出,刺击命中造成击飞效果. 刺出命中特效出现在剑尖,与刺出动作同步;剑的所有亮剑/收剑/姿态切换都使用渐变过渡.
 
 本必杀技不能在空中释放
 
-挥舞过程可以被击飞打断
+挥舞过程可以被击飞打断, 也可以由角色主动翻滚打断
 
 (2)P点对其的增幅:
 0.00P -> 0.99: Lv0 初始状态无任何增益
@@ -16,12 +16,12 @@
 
 (3)实现落地补充:
 - 释放: Q, 20灵力, 无冷却; 只能在地面释放; 时序=旋转冲刺0.82秒 → 蓄势前摇0.18秒 → 突刺0.26秒; 动作锁1.45秒.
-- 数值: 旋转冲刺距离4.5米(Lv1为6.75米); 旋转角速度760度/秒(Lv2为1.5倍); 旋转判定半径2.2米(Lv3为3.3米); 旋转每0.22秒造成8点伤害; 突刺在刺出开始后0.08秒对前方2.8米内目标造成24点伤害并击飞.
+- 数值: 旋转冲刺距离4.5米(Lv1为6.75米); 旋转角速度760度/秒(Lv2为1.5倍); 旋转判定半径2.2米(Lv3为3.3米); 旋转每0.22秒造成8点伤害; 突刺在刺出开始后0.08秒造成24点伤害并击飞. 突刺判定=前方扇形(半径4.4米、半角约77度)与角色两侧胶囊形前半区(半径2.4米、前段长2.8米, 最远向前5.2米)的并集, 使角色左右也能命中, 但不覆盖身后.
 - 蓄势前摇(搭姿势): 旋转结束后角色停住冲刺并平滑转向最终刺出方向, 雪剑从旋转姿态收到身后、剑尖斜指蓄势, 身体切换到普通近战攻击动画的前摇姿态; 蓄势与突刺共用同一段MeleeAttack动画副本, 突刺时不会重播动画, 因此手臂与剑不会出现姿态硬切.
 - 刺出: 角色沿最终方向前冲2.4米(约9.23米/秒), 雪剑枢轴同时快速前移并转正; 命中判定与snowImpactStar都在刺出开始后0.08秒触发, 特效位置由GetSwordTipPosition按剑尖局部z=2.037米实时计算, 保证特效与剑同步.
 - 剑动画渐变: 剑枢轴目标姿态使用指数插值, 旋转/蓄势/刺出/收势均不瞬移; 亮剑与收剑用缩放tween淡入淡出; 旋转→蓄势的身体动画使用交叉淡入; 结束时剑先平滑回到持剑姿态再收剑; 普攻挥剑的起手yaw/pitch、取消时的刀光淡出也统一做过渡, 避免被其他动作打断时跳变.
 - Lv4 旋转期间每0.115秒向随机方向发射小雪锥, 随机速度10~16, 飞行1.5米后受重力12影响; 小雪锥默认随飞行速度对齐, 尖端朝向飞行方向.
-- 表现: 角色本体旋转冲刺并显示雪剑; 旋转刀光复用scenes/vfx/weapon/snowSwordSlash.tscn; 刺击命中时在剑尖生成现有scenes/vfx/snowEffect/snowImpactStar.tscn(缩放1.5)并播放雪剑命中音效.
-- 旋速/冲刺距离/判定范围分别由P点等级独立放大; 被重击时中断.
-- 代码: PlayerControllerUltimateSkills.cs 中 StartSwordSnowMachine / UpdateSwordSnowMachine / PlaySwordSnowMachineWindup / ApplySwordThrust / UpdateSwordSnowMachineRig / GetSwordTipPosition / SpawnSwordSnowCone; PlayerController.cs 中 EnsureFullClip / ShowSwordIdle / SheatheSword / CancelActiveBasicSwordSwing; PlayerControllerUltimates.cs 中动作锁与打断入口.
+- 表现: 角色本体旋转冲刺并显示雪剑; 旋转阶段在角色脚下生成持续跟随的环形旋风(scenes/vfx/weapon/snowSwordSpinVortex.tscn, 贴图gameAsset/textures/vfx/swordSpinVortex/vortexSwirl.png), 外半径与旋转判定一致(2.2米, Lv3起3.3米), 两层同向纹理持续旋转并带九采样屏幕模糊和折射, 不再每0.22秒重复生成劈砍; 最后突刺改用扁平尖头气刃贴图(scenes/vfx/weapon/snowSwordThrustAirBlade.tscn, 贴图gameAsset/textures/vfx/swordThrustAir/airBlade.png), 水平铺在刺出方向前方5.0米×1.35米, 再向前滑出0.7米, 同样带屏幕模糊和折射, 随扫光展开; 刃缘加宽加亮, 消散时继续前移、尾端烧蚀, 亮边保留余辉后整体淡出; 刺击命中时仍在剑尖生成现有scenes/vfx/snowEffect/snowImpactStar.tscn(缩放1.5)并播放雪剑命中音效.
+- 旋速/冲刺距离/判定范围分别由P点等级独立放大; 被重击或主动翻滚时中断, 翻滚打断会同时清除本次技能的动作锁并进入翻滚.
+- 代码: PlayerControllerUltimateSkills.cs 中 StartSwordSnowMachine / UpdateSwordSnowMachine / PlaySwordSnowMachineWindup / ApplySwordThrust / UpdateSwordSnowMachineRig / GetSwordTipPosition / SpawnSwordSnowCone / StartSwordSpinVfx / StopSwordSpinVfx / SpawnSwordThrustAirBladeVfx; SwordSpinVortexVfx.cs / swordSpinVortex.gdshader / gameAsset/textures/vfx/swordSpinVortex/vortexSwirl.png; SwordThrustAirBladeVfx.cs / swordThrustAirBlade.gdshader / gameAsset/textures/vfx/swordThrustAir/airBlade.png; PlayerController.cs 中 EnsureFullClip / ShowSwordIdle / SheatheSword / CancelActiveBasicSwordSwing / StartRoll; PlayerControllerUltimates.cs 中动作锁与打断入口.
 

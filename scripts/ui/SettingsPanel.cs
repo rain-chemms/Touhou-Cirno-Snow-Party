@@ -362,6 +362,7 @@ namespace CirnoSnowParty.UI
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
             };
             reset.AddThemeFontSizeOverride("font_size", 24);
+            ApplyDangerButtonStyle(reset);
             reset.Pressed += () =>
             {
                 CirnoSnowParty.Core.InputBindings.ResetDefaults();
@@ -369,6 +370,31 @@ namespace CirnoSnowParty.UI
             };
             HookPress(reset);
             box.AddChild(reset);
+        }
+
+        /// <summary>把“恢复默认”按钮套用项目已有的红色危险按钮样式。</summary>
+        private static void ApplyDangerButtonStyle(Button button)
+        {
+            button.AddThemeStyleboxOverride("normal", CreateDangerButtonStyle("button_danger_normal.png"));
+            button.AddThemeStyleboxOverride("hover", CreateDangerButtonStyle("button_danger_hover.png"));
+            button.AddThemeStyleboxOverride("pressed", CreateDangerButtonStyle("button_danger_pressed.png"));
+            button.AddThemeStyleboxOverride("disabled", CreateDangerButtonStyle("button_danger_disabled.png"));
+        }
+
+        private static StyleBoxTexture CreateDangerButtonStyle(string fileName)
+        {
+            return new StyleBoxTexture
+            {
+                Texture = GD.Load<Texture2D>($"res://gameAsset/textures/ui/buttons/{fileName}"),
+                ContentMarginLeft = 30f,
+                ContentMarginTop = 24f,
+                ContentMarginRight = 30f,
+                ContentMarginBottom = 24f,
+                TextureMarginLeft = 24f,
+                TextureMarginTop = 20f,
+                TextureMarginRight = 24f,
+                TextureMarginBottom = 20f,
+            };
         }
 
         /// <summary>键帽悬停/按下的缩放与亮度反馈。</summary>

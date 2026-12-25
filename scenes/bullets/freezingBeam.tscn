@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://dm5wy6dxg2aou"]
+
+[ext_resource type="Script" uid="uid://bxg7u4kmu7sse" path="res://scripts/gameplay/FreezingBeamProjectile.cs" id="1_fusl4"]
+[ext_resource type="PackedScene" uid="uid://c51bnmpq305v" path="res://gameAsset/models/bullet/freezeBeam/freezeBeam.gltf" id="2_ho5ag"]
+
+[node name="freezingBeam" type="Node3D" unique_id=1386713849]
+script = ExtResource("1_fusl4")
+
+[node name="Model" parent="." unique_id=1426604232 instance=ExtResource("2_ho5ag")]

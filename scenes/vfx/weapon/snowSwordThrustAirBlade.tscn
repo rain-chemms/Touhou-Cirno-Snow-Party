@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://db656wjsrw3qb"]
+
+[ext_resource type="Script" uid="uid://n6y2manbf877" path="res://scripts/gameplay/SwordThrustAirBladeVfx.cs" id="1_e6t25"]
+
+[node name="snowSwordThrustAirBlade" type="Node3D" unique_id=157397486]
+script = ExtResource("1_e6t25")

@@ -6,12 +6,6 @@
 [ext_resource type="FontFile" uid="uid://d0f8wuakopkxb" path="res://gameAsset/fonts/sekuya/Sekuya-Regular.ttf" id="4_fonten"]
 [ext_resource type="PackedScene" uid="uid://dy22vpe7o8x87" path="res://gameAsset/models/buildingMat/scarletDevilMansion/vinylRecord/vinylRecord.gltf" id="5_vinyl"]
 [ext_resource type="Texture2D" uid="uid://4uvlejaqp2la" path="res://gameAsset/textures/ui/recordDisplayer/mainPanel.png" id="6_panel"]
-[ext_resource type="Texture2D" uid="uid://co7vkjscbg7ja" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_normal.png" id="7_left_n"]
-[ext_resource type="Texture2D" uid="uid://cai02xrrvrykf" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_hover.png" id="8_left_h"]
-[ext_resource type="Texture2D" uid="uid://btqrulrq8dpqb" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_left_pressed.png" id="9_left_p"]
-[ext_resource type="Texture2D" uid="uid://dxpgk0jgv1i02" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_normal.png" id="10_right_n"]
-[ext_resource type="Texture2D" uid="uid://cxvbhar68ofi6" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_hover.png" id="11_right_h"]
-[ext_resource type="Texture2D" uid="uid://bxy0d7q6gb8hc" path="res://gameAsset/textures/ui/recordDisplayer/button/drawer_arrow_right_pressed.png" id="12_right_p"]
 [ext_resource type="Texture2D" uid="uid://bkpv7jbt7wocf" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_normal.png" id="13_play_n"]
 [ext_resource type="Texture2D" uid="uid://cljofd8arti0d" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_hover.png" id="14_play_h"]
 [ext_resource type="Texture2D" uid="uid://dmmfgqperiqsc" path="res://gameAsset/textures/ui/recordDisplayer/button/song_play_pressed.png" id="15_play_p"]
@@ -79,6 +73,22 @@ offset_top = 165.0
 offset_right = 604.0
 offset_bottom = 490.0
 mouse_filter = 2
+
+[node name="SlotTrackTitle" type="Label" parent="DrawerSlide/RecordSlot" unique_id=2081418120]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_left = 18.0
+offset_top = 66.0
+offset_right = 550.0
+offset_bottom = 246.0
+theme_override_colors/font_color = Color(0.76, 0.87, 0.97, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.05, 0.12, 0.55)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("3_fontcn")
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
 
 [node name="VinylView" type="SubViewportContainer" parent="DrawerSlide/RecordSlot" unique_id=1574837520]
 layout_mode = 0

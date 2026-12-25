@@ -31,7 +31,26 @@ namespace CirnoSnowParty.Gameplay
         private const float SwordMachineThrustDuration = 0.26f;
         private const float SwordMachineThrustStrikeTime = 0.08f;
         private const float SwordMachineThrustBaseDistance = 2.4f;
+        // 突刺判定：前方扇形 + 覆盖角色两侧（仅前半区，不含身后）的胶囊形。
+        private const float SwordMachineThrustConeRange = 4.4f;
+        private const float SwordMachineThrustConeDot = 0.22f;
+        private const float SwordMachineThrustCapsuleLength = 2.8f;
+        private const float SwordMachineThrustSideRadius = 2.4f;
         private const float SwordBladeTipLocalZ = 0.75f + 1.17f * 1.1f;
+
+        // 冷冻光束：3 道扇形水平射线柱；命中敌人或穿过静态场景时每条射线独立缩短，Lv4 留下完美冻结雪球尾迹。
+        private const float FreezingBeamWindupDuration = 0.26f;
+        private const float FreezingBeamRecoveryDuration = 0.42f;
+        private const float FreezingBeamBaseLength = 5.0f;
+        private const float FreezingBeamSpeed = 18.0f;
+        private const float FreezingBeamMaxTravel = 18.0f;
+        private const float FreezingBeamBaseDamage = 10.0f;
+        private const float FreezingBeamDamageInterval = 0.15f;
+        private const float FreezingBeamLengthLossPerHit = 0.75f;
+        private const float FreezingBeamBaseHitRadius = 0.27f;
+        private const float FreezingBeamFanHalfAngleDegrees = 10f;
+        private const float FreezingBeamMuzzleOffset = 0.35f;
+        private const float FreezingBeamHeight = 1.05f;
 
         private float _ultimatePulseTimer;
         private float _curlingStoneTrimTimer;
@@ -40,6 +59,10 @@ namespace CirnoSnowParty.Gameplay
         private float _freezingMistAuraTickTimer;
         private bool _freezingMistBurstResolved;
         private bool _swordMachineStrikeResolved;
+        private SwordSpinVortexVfx? _swordSpinVfx;
+        private Hitbox? _freezingBeamLockHitbox;
+        private Vector3 _freezingBeamAimPoint;
+        private bool _freezingBeamAimLocked;
 
         private bool _iceSpikeFieldActive;
         private float _iceSpikeFieldTime;
@@ -325,6 +348,7 @@ namespace CirnoSnowParty.Gameplay
             }
 
             SpawnUltimateVfx("res://scenes/vfx/snowEffect/snowShockwave.tscn", GlobalPosition + Vector3.Up * 0.8f, 0.9f);
+            StartSwordSpinVfx(GetSwordMachineSpinRadius(_ultimatePowerLevel));
             PlayUltimateSfx(
                 GD.Randf() < 0.5f
                     ? "res://gameAsset/audios/sfx/weapon/snowSword/snowSword_dash_1.ogg"
@@ -332,6 +356,36 @@ namespace CirnoSnowParty.Gameplay
                 0f,
                 8f,
                 38f);
+        }
+
+        private static float GetSwordMachineSpinRadius(int level)
+        {
+            return level >= 3 ? 3.3f : 2.2f;
+        }
+
+        private void StartSwordSpinVfx(float radius)
+        {
+            StopSwordSpinVfx();
+            var scene = GD.Load<PackedScene>("res://scenes/vfx/weapon/snowSwordSpinVortex.tscn");
+            if (scene == null || scene.Instantiate() is not SwordSpinVortexVfx vortex)
+            {
+                return;
+            }
+
+            vortex.OuterRadius = radius;
+            vortex.Position = new Vector3(0f, 0.95f, 0f);
+            AddChild(vortex);
+            _swordSpinVfx = vortex;
+        }
+
+        private void StopSwordSpinVfx()
+        {
+            if (_swordSpinVfx != null && IsInstanceValid(_swordSpinVfx))
+            {
+                _swordSpinVfx.Stop();
+            }
+
+            _swordSpinVfx = null;
         }
 
         private void UpdateSwordSnowMachine(float dt)
@@ -354,7 +408,7 @@ namespace CirnoSnowParty.Gameplay
                 if (_ultimatePulseTimer <= 0f)
                 {
                     _ultimatePulseTimer = 0.22f;
-                    var spinRadius = level >= 3 ? 3.3f : 2.2f;
+                    var spinRadius = GetSwordMachineSpinRadius(level);
                     var damage = 8f;
                     foreach (var target in GetUltimateEnemyPlayers(GlobalPosition + Vector3.Up * 0.85f, spinRadius))
                     {
@@ -367,8 +421,6 @@ namespace CirnoSnowParty.Gameplay
                     {
                         DamageUltimateDummy(dummy, damage);
                     }
-
-                    SpawnSwordSlashVfx(level >= 3 ? 1.5f : 1f, _ultimateSpinAccum + RandUltimateRange(-0.7f, 0.7f));
                 }
 
                 _ultimateShotsTimer -= dt;
@@ -386,6 +438,7 @@ namespace CirnoSnowParty.Gameplay
                     _ultimatePhase = 1;
                     _ultimateTime = 0f;
                     _ultimatePulseTimer = 0f;
+                    StopSwordSpinVfx();
                     PlaySwordSnowMachineWindup();
                 }
 
@@ -426,6 +479,8 @@ namespace CirnoSnowParty.Gameplay
                 {
                     _swordMachineStrikeResolved = true;
                     ApplySwordThrust(level);
+                    // 最后突刺使用新做的扁气刃贴图表现，区别于旋转阶段的月牙刀身。
+                    SpawnSwordThrustAirBladeVfx();
                     SpawnUltimateVfx(
                         "res://scenes/vfx/snowEffect/snowImpactStar.tscn",
                         GetSwordTipPosition(),
@@ -494,14 +549,20 @@ namespace CirnoSnowParty.Gameplay
 
         private void ApplySwordThrust(int level)
         {
-            var range = 2.8f;
+            // 判定仅保留前方与两侧：胶囊形前段总长 2.8 + 2.4 = 5.2 米，身后半区会被过滤。
+            var range = Mathf.Max(SwordMachineThrustConeRange, SwordMachineThrustCapsuleLength + SwordMachineThrustSideRadius);
             var damage = 24f;
             var horizontal = 8f;
             var upward = 6.4f;
-            LogUltimateSmoke($"swordThrust range={range} power={level}");
+            LogUltimateSmoke($"swordThrust range={range} cone={SwordMachineThrustConeRange} side={SwordMachineThrustSideRadius} power={level}");
 
-            foreach (var target in GetUltimateEnemyPlayers(GlobalPosition + Vector3.Up * 0.85f, range + 0.8f))
+            foreach (var target in GetUltimateEnemyPlayers(GlobalPosition + Vector3.Up * 0.85f, range))
             {
+                if (!IsInsideSwordThrustHitArea(target.GlobalPosition))
+                {
+                    continue;
+                }
+
                 var toTarget = target.GlobalPosition - GlobalPosition;
                 toTarget.Y = 0f;
                 if (toTarget.LengthSquared() < 0.001f)
@@ -509,19 +570,12 @@ namespace CirnoSnowParty.Gameplay
                     toTarget = _ultimateDir;
                 }
 
-                if (toTarget.Normalized().Dot(_ultimateDir) < 0.22f)
-                {
-                    continue;
-                }
-
                 DamageUltimatePlayer(target, damage, toTarget.Normalized(), horizontal, upward, 1.7f);
             }
 
-            foreach (var dummy in GetUltimateDummies(GlobalPosition + Vector3.Up * 0.85f, range + 0.8f))
+            foreach (var dummy in GetUltimateDummies(GlobalPosition + Vector3.Up * 0.85f, range))
             {
-                var toDummy = dummy.GlobalPosition - GlobalPosition;
-                toDummy.Y = 0f;
-                if (toDummy.LengthSquared() > 0.001f && toDummy.Normalized().Dot(_ultimateDir) < 0.22f)
+                if (!IsInsideSwordThrustHitArea(dummy.GlobalPosition))
                 {
                     continue;
                 }
@@ -530,13 +584,45 @@ namespace CirnoSnowParty.Gameplay
             }
         }
 
-        private void SpawnSwordSlashVfx(float rangeScale, float yaw)
+        /// <summary>
+        /// 突刺范围 = 前方大扇形 ∪ 角色两侧的前半胶囊形。
+        /// 扇形保留原有朝向过滤并扩大距离；半胶囊让角色左右也能命中，但不覆盖身后。
+        /// </summary>
+        private bool IsInsideSwordThrustHitArea(Vector3 targetPosition)
+        {
+            var offset = targetPosition - GlobalPosition;
+            offset.Y = 0f;
+            if (offset.Z < 0f)
+            {
+                return false;
+            }
+
+            var flatDistanceSquared = offset.LengthSquared();
+            if (flatDistanceSquared < 0.001f)
+            {
+                return true;
+            }
+
+            var flatDistance = Mathf.Sqrt(flatDistanceSquared);
+            if (flatDistance <= SwordMachineThrustConeRange
+                && offset.Normalized().Dot(_ultimateDir) >= SwordMachineThrustConeDot)
+            {
+                return true;
+            }
+
+            var along = Mathf.Clamp(offset.Dot(_ultimateDir), 0f, SwordMachineThrustCapsuleLength);
+            var closest = _ultimateDir * along;
+            return (offset - closest).LengthSquared() <= SwordMachineThrustSideRadius * SwordMachineThrustSideRadius;
+        }
+
+        /// <summary>最后突刺使用的扁气刃：新贴图 + 新 shader，仅覆盖刺出方向。</summary>
+        private void SpawnSwordThrustAirBladeVfx()
         {
             SpawnUltimateVfx(
-                "res://scenes/vfx/weapon/snowSwordSlash.tscn",
+                "res://scenes/vfx/weapon/snowSwordThrustAirBlade.tscn",
                 GlobalPosition + Vector3.Up * 1.1f,
-                rangeScale,
-                yaw);
+                1f,
+                _ultimateFinalYaw);
         }
 
         private void SpawnSwordSnowCone()
@@ -1501,6 +1587,177 @@ namespace CirnoSnowParty.Gameplay
                     oldest.BeginVanish();
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- 冷冻光束
+
+        private void StartFreezingBeam()
+        {
+            _ultimateTime = 0f;
+            _ultimatePhase = 0;
+            ClearFreezingBeamLock();
+
+            Vector3 lockedPoint = default;
+            _freezingBeamLockHitbox = _botActive ? null : FindMouseHoverEnemyHitbox(out lockedPoint);
+            _freezingBeamAimLocked = _freezingBeamLockHitbox != null;
+            _freezingBeamAimPoint = _freezingBeamAimLocked ? lockedPoint : GetAimPoint();
+            _ultimateDir = GetFreezingBeamAimDirection(_freezingBeamAimPoint);
+            _ultimateYawRestore = Mathf.Atan2(_ultimateDir.X, _ultimateDir.Z);
+
+            // 狙击瞄准：鼠标命中可攻击目标时锁定该目标；否则仍然自由瞄准鼠标。
+            FaceUltimateDirection(_ultimateDir);
+            PlayAttackAnim("RangedAttack", _rangedAnimLength);
+            PlayUltimateSfx("res://gameAsset/audios/sfx/weapon/frostRay/frostRay_energyCharge.ogg", -4f, 6f, 30f);
+        }
+
+        private void UpdateFreezingBeam(float dt)
+        {
+            _ultimateTime += dt;
+            if (_ultimatePhase == 0)
+            {
+                RefreshFreezingBeamAim(dt);
+                if (_ultimateTime >= FreezingBeamWindupDuration)
+                {
+                    FireFreezingBeams();
+                    _ultimatePhase = 1;
+                    _ultimateTime = 0f;
+                }
+
+                return;
+            }
+
+            if (_ultimatePhase == 1 && _ultimateTime >= FreezingBeamRecoveryDuration)
+            {
+                FinishUltimateSkill();
+            }
+        }
+
+        /// <summary>前摇期间维护狙击锁定：优先锁定鼠标指向的敌人并跟踪其受击盒；失去目标后回退到鼠标地面点。</summary>
+        private void RefreshFreezingBeamAim(float dt)
+        {
+            if (!_botActive && !_freezingBeamAimLocked)
+            {
+                var candidate = FindMouseHoverEnemyHitbox(out var candidatePoint);
+                if (candidate != null)
+                {
+                    _freezingBeamLockHitbox = candidate;
+                    _freezingBeamAimLocked = true;
+                    _freezingBeamAimPoint = candidatePoint;
+                    LogUltimateSmoke($"freezingBeamAimLock {candidate.Owner3D?.Name}");
+                }
+            }
+
+            if (_freezingBeamAimLocked)
+            {
+                if (_freezingBeamLockHitbox != null && IsInstanceValid(_freezingBeamLockHitbox)
+                    && IsFreezingBeamTarget(_freezingBeamLockHitbox.Owner3D))
+                {
+                    _freezingBeamAimPoint = HitboxCenter(_freezingBeamLockHitbox);
+                }
+                else
+                {
+                    _freezingBeamAimLocked = false;
+                    _freezingBeamLockHitbox = null;
+                }
+            }
+
+            if (!_freezingBeamAimLocked)
+            {
+                _freezingBeamAimPoint = GetAimPoint();
+            }
+
+            _ultimateDir = GetFreezingBeamAimDirection(_freezingBeamAimPoint);
+            if (_ultimateDir.LengthSquared() > 0.0001f)
+            {
+                var yaw = Mathf.Atan2(_ultimateDir.X, _ultimateDir.Z);
+                _ultimateYawRestore = yaw;
+                var turn = 1f - Mathf.Exp(-dt * 24f);
+                Rotation = new Vector3(0f, Mathf.LerpAngle(Rotation.Y, yaw, turn), 0f);
+            }
+        }
+
+        private Vector3 GetFreezingBeamAimDirection(Vector3 aimPoint)
+        {
+            var origin = GlobalPosition + Vector3.Up * FreezingBeamHeight;
+            var direction = aimPoint - origin;
+            direction.Y = 0f;
+            if (direction.LengthSquared() < 0.0001f)
+            {
+                direction = new Vector3(Mathf.Sin(Rotation.Y), 0f, Mathf.Cos(Rotation.Y));
+            }
+
+            return direction.Normalized();
+        }
+
+        private void ClearFreezingBeamLock()
+        {
+            _freezingBeamLockHitbox = null;
+            _freezingBeamAimLocked = false;
+        }
+
+        private void FireFreezingBeams()
+        {
+            ClearFreezingBeamLock();
+            var scene = GD.Load<PackedScene>("res://scenes/bullets/freezingBeam.tscn");
+            if (scene == null)
+            {
+                return;
+            }
+
+            var level = _ultimatePowerLevel;
+            var widthScale = level >= 1 ? 1.5f : 1f;
+            var damage = FreezingBeamBaseDamage * (level >= 2 ? 1.5f : 1f);
+            var length = FreezingBeamBaseLength * (level >= 3 ? 1.5f : 1f);
+            var trailSnowballs = level >= 4;
+            var baseYaw = Mathf.Atan2(_ultimateDir.X, _ultimateDir.Z);
+            var parent = GetParent();
+            if (parent == null)
+            {
+                return;
+            }
+
+            for (var i = -1; i <= 1; i++)
+            {
+                var yaw = baseYaw + Mathf.DegToRad(FreezingBeamFanHalfAngleDegrees * i);
+                var dir = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+                if (scene.Instantiate() is not FreezingBeamProjectile beam)
+                {
+                    continue;
+                }
+
+                beam.Shooter = this;
+                beam.Direction = dir;
+                beam.Length = length;
+                beam.Speed = FreezingBeamSpeed;
+                beam.MaxTravel = FreezingBeamMaxTravel;
+                beam.WidthScale = widthScale;
+                beam.HitRadius = FreezingBeamBaseHitRadius * widthScale;
+                beam.Damage = damage;
+                beam.DamageInterval = FreezingBeamDamageInterval;
+                beam.LengthLossPerHit = FreezingBeamLengthLossPerHit;
+                beam.TrailSnowballs = trailSnowballs;
+
+                parent.AddChild(beam);
+                var tailOrigin = GlobalPosition + Vector3.Up * FreezingBeamHeight
+                    + dir * FreezingBeamMuzzleOffset;
+                beam.GlobalPosition = tailOrigin;
+                beam.Rotation = new Vector3(0f, yaw, 0f);
+            }
+
+            var muzzlePosition = GlobalPosition + Vector3.Up * FreezingBeamHeight
+                + _ultimateDir * FreezingBeamMuzzleOffset;
+            SpawnUltimateVfx(
+                "res://scenes/vfx/snowEffect/snowShockwave.tscn",
+                muzzlePosition,
+                0.62f,
+                baseYaw);
+            SpawnUltimateVfx(
+                "res://scenes/vfx/snowEffect/snowPuff.tscn",
+                muzzlePosition + _ultimateDir * 0.2f,
+                0.75f);
+            PlayUltimateSfx("res://gameAsset/audios/sfx/weapon/frostRay/frostRay_beam.ogg", -2f, 7f, 34f);
+            LogUltimateSmoke(
+                $"freezingBeam rays=3 length={length:0.0} width={widthScale:0.0} damage={damage:0.0} trail={trailSnowballs} power={level}");
         }
 
         // ---------------------------------------------------------------- 寒冰破片

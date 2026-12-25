@@ -150,6 +150,9 @@ namespace CirnoSnowParty.Gameplay
                 case "iceFragment":
                     StartIceFragment();
                     break;
+                case "freezingBeam":
+                    StartFreezingBeam();
+                    break;
                 default:
                     FinishUltimateSkill();
                     return false;
@@ -225,6 +228,7 @@ namespace CirnoSnowParty.Gameplay
                 "knightKick" => 2.4f,
                 "iceCurl" => 0.6f,
                 "iceFragment" => 0.95f,
+                "freezingBeam" => 0.9f,
                 _ => 0.8f,
             };
         }
@@ -282,6 +286,9 @@ namespace CirnoSnowParty.Gameplay
                     break;
                 case "iceFragment":
                     UpdateIceFragment(dt);
+                    break;
+                case "freezingBeam":
+                    UpdateFreezingBeam(dt);
                     break;
                 case "snowColumnMachine":
                     UpdateSnowColumnMachine(dt);
@@ -345,6 +352,7 @@ namespace CirnoSnowParty.Gameplay
             if (id == "swordSnowMachine")
             {
                 StopSwordMachinePose();
+                StopSwordSpinVfx();
             }
 
             if (id == "snowColumnMachine" || _ultimateChargeLight != null)
@@ -355,6 +363,11 @@ namespace CirnoSnowParty.Gameplay
             if (id == "freezingMist")
             {
                 StopFreezingMistAura();
+            }
+
+            if (id == "freezingBeam")
+            {
+                ClearFreezingBeamLock();
             }
 
             if (id == "knightKick")
@@ -385,6 +398,7 @@ namespace CirnoSnowParty.Gameplay
             if (id == "swordSnowMachine")
             {
                 StopSwordMachinePose();
+                StopSwordSpinVfx();
             }
 
             if (id == "snowColumnMachine" || _ultimateChargeLight != null)
@@ -395,6 +409,11 @@ namespace CirnoSnowParty.Gameplay
             if (id == "freezingMist")
             {
                 StopFreezingMistAura();
+            }
+
+            if (id == "freezingBeam")
+            {
+                ClearFreezingBeamLock();
             }
 
             if (id == "knightKick")
@@ -621,6 +640,89 @@ namespace CirnoSnowParty.Gameplay
             {
                 AddPowerFromDamage(damage);
             }
+        }
+
+        /// <summary>
+        /// 冷冻光束每段判定：对射线柱胶囊内所有敌方玩家/木桩造成一次持续伤害，并返回命中数量。
+        /// 只命中敌方与木桩，不伤害友军；光束本身不停止，由弹体按命中数量缩短长度。
+        /// </summary>
+        public int ApplyFreezingBeamTick(Vector3 tail, Vector3 head, float radius, float damage)
+        {
+            const float targetRadius = 0.34f;
+            var route = head - tail;
+            var routeLengthSquared = route.LengthSquared();
+            var seen = new HashSet<ulong>();
+            var hitCount = 0;
+
+            foreach (var group in new[] { "player", "trainingDummy" })
+            {
+                foreach (var node in GetTree().GetNodesInGroup(group))
+                {
+                    if (node is PlayerController target)
+                    {
+                        if (target == null || target == this || target.IsDead || target.IsInvulnerable
+                            || target.IsKnockdownInvulnerable || !IsHostileTo(target)
+                            || !seen.Add(target.GetInstanceId()))
+                        {
+                            continue;
+                        }
+
+                        if (!IsPointInBeamSegment(target.GlobalPosition + Vector3.Up * 0.85f, tail, head, route, routeLengthSquared, radius + targetRadius))
+                        {
+                            continue;
+                        }
+
+                        target.TakeDamage(damage, GlobalPosition, 0f);
+                        if (damage > 0f)
+                        {
+                            AddPowerFromDamage(damage);
+                        }
+
+                        hitCount++;
+                    }
+                    else if (node is TrainingDummy dummy)
+                    {
+                        if (dummy == null || dummy.IsDead || !seen.Add(dummy.GetInstanceId()))
+                        {
+                            continue;
+                        }
+
+                        if (!IsPointInBeamSegment(dummy.GlobalPosition + Vector3.Up * 0.85f, tail, head, route, routeLengthSquared, radius + targetRadius))
+                        {
+                            continue;
+                        }
+
+                        dummy.TakeDamage(damage);
+                        if (damage > 0f)
+                        {
+                            AddPowerFromDamage(damage);
+                        }
+
+                        hitCount++;
+                    }
+                }
+            }
+
+            return hitCount;
+        }
+
+        private static bool IsPointInBeamSegment(
+            Vector3 point,
+            Vector3 tail,
+            Vector3 head,
+            Vector3 route,
+            float routeLengthSquared,
+            float radius)
+        {
+            var closest = tail;
+            if (routeLengthSquared > 0.0001f)
+            {
+                var t = Mathf.Clamp((point - tail).Dot(route) / routeLengthSquared, 0f, 1f);
+                closest = tail + route * t;
+            }
+
+            var combinedRadius = radius;
+            return point.DistanceSquaredTo(closest) <= combinedRadius * combinedRadius;
         }
 
         /// <summary>没有目标时也会播放的落地冲击（骑士踢收尾）。</summary>

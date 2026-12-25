@@ -191,6 +191,18 @@ namespace CirnoSnowParty.UI
         private const float TargetVolumeDb = -9f;
         private const float SilentVolumeDb = -60f;
 
+        // 唱片背后的居中标题：静止时透明，拿起唱片时以字体属性过渡显示。
+        private const float RecordSlotTitleIdleFontSize = 30f;
+        private const float RecordSlotTitleShownFontSize = 36f;
+        private const int RecordSlotTitleIdleOutline = 4;
+        private const int RecordSlotTitleShownOutline = 8;
+        private const float RecordSlotTitleShowTime = 0.28f;
+        private const float RecordSlotTitleHideTime = 0.18f;
+        private static readonly Color RecordSlotTitleIdleColor = new(0.76f, 0.87f, 0.97f, 1f);
+        private static readonly Color RecordSlotTitleShownColor = new(0.97f, 0.985f, 1f, 1f);
+        private static readonly Color RecordSlotTitleIdleOutlineColor = new(0.02f, 0.05f, 0.12f, 0.55f);
+        private static readonly Color RecordSlotTitleShownOutlineColor = new(0.02f, 0.05f, 0.12f, 0.95f);
+
         /// <summary>留声机的大致屏幕坐标（由 MusicRoom 注入，用于拖放判定与飞回起点）。</summary>
         public System.Func<Vector2?> GramophoneScreenProvider;
 
@@ -233,6 +245,7 @@ namespace CirnoSnowParty.UI
         private Node3D _vinylPivot;
         private TextureButton _playButton;
         private Label _title;
+        private Label _recordSlotTitle;
         private Label _desc;
         private Label _timeNow;
         private Label _timeTotal;
@@ -255,6 +268,9 @@ namespace CirnoSnowParty.UI
         private Vector2 _dragHomeGlobal;
         private Tween _slideTween;
         private Tween _fadeTween;
+        private Tween _recordSlotTitleTween;
+        private float _recordSlotTitleBlend;
+        private bool _recordSlotTitleShown;
         private bool _paused;
         private double _pausedPosition;
 
@@ -267,6 +283,7 @@ namespace CirnoSnowParty.UI
             _vinylPivot = GetNode<Node3D>("DrawerSlide/RecordSlot/VinylView/VinylViewport/VinylPivot");
             _playButton = GetNode<TextureButton>("DrawerSlide/Controller/Buttons/PlayButton");
             _title = GetNode<Label>("DrawerSlide/TrackTitle");
+            _recordSlotTitle = GetNodeOrNull<Label>("DrawerSlide/RecordSlot/SlotTrackTitle");
             _desc = GetNode<Label>("DrawerSlide/DescScroll/TrackDesc");
             _timeNow = GetNode<Label>("DrawerSlide/Controller/Timer/TimeNow");
             _timeTotal = GetNode<Label>("DrawerSlide/Controller/Timer/TimeTotal");
@@ -284,6 +301,7 @@ namespace CirnoSnowParty.UI
 
             StyleDescriptionScrollbar();
             CollectDrawerVinylSurfaces();
+            ApplyRecordSlotTitleStyle(0f);
 
             _handle.Pressed += ToggleOpen;
             _playButton.Pressed += TogglePlay;
@@ -311,6 +329,11 @@ namespace CirnoSnowParty.UI
             if (_fadeTween != null && _fadeTween.IsValid())
             {
                 _fadeTween.Kill();
+            }
+
+            if (_recordSlotTitleTween != null && _recordSlotTitleTween.IsValid())
+            {
+                _recordSlotTitleTween.Kill();
             }
         }
 
@@ -491,6 +514,8 @@ namespace CirnoSnowParty.UI
                 material.AlbedoTexture = palette;
                 mesh.SetSurfaceOverrideMaterial(surface, material);
             }
+
+            UpdateRecordSlotTitle(trackIndex);
         }
 
         /// <summary>唱片机上那张唱片的配色（可能与抽屉当前浏览的唱片不同）。</summary>
@@ -1001,6 +1026,7 @@ namespace CirnoSnowParty.UI
 
         public override void _Process(double delta)
         {
+            UpdateRecordSlotTitleActivation();
             UpdateGramophoneHoverAndHold();
 
             // 双击/拖拽后等待放入唱片机期间：保持倾斜并慢速自转，提示“已等待放入”，且不可拖动
@@ -1388,6 +1414,82 @@ namespace CirnoSnowParty.UI
             _audio.VolumeDb = SilentVolumeDb;
             _paused = false;
             _pausedPosition = 0.0;
+        }
+
+        // ---------------------------------------------------------------- 唱片背后标题
+
+        /// <summary>当前展示的唱片（抽屉槽位里的那张）的曲名。</summary>
+        private void UpdateRecordSlotTitle(int trackIndex)
+        {
+            if (_recordSlotTitle == null || trackIndex < 0 || trackIndex >= Tracks.Length)
+            {
+                return;
+            }
+
+            var title = GetTrackTitle(Tracks[trackIndex]);
+            if (_recordSlotTitle.Text != title)
+            {
+                _recordSlotTitle.Text = title;
+            }
+        }
+
+        /// <summary>只有把唱片从抽屉原位拿起/拖动时才显示背后的曲名。</summary>
+        private void UpdateRecordSlotTitleActivation()
+        {
+            if (_recordSlotTitle == null)
+            {
+                return;
+            }
+
+            var shouldShow = _dragging || _holdingRecord;
+            if (shouldShow == _recordSlotTitleShown)
+            {
+                return;
+            }
+
+            _recordSlotTitleShown = shouldShow;
+            var target = shouldShow ? 1f : 0f;
+            if (_recordSlotTitleTween != null && _recordSlotTitleTween.IsValid())
+            {
+                _recordSlotTitleTween.Kill();
+            }
+
+            _recordSlotTitleTween = CreateTween();
+            _recordSlotTitleTween
+                .TweenMethod(
+                    Callable.From<float>(ApplyRecordSlotTitleStyle),
+                    _recordSlotTitleBlend,
+                    target,
+                    shouldShow ? RecordSlotTitleShowTime : RecordSlotTitleHideTime)
+                .SetTrans(Tween.TransitionType.Cubic)
+                .SetEase(shouldShow ? Tween.EaseType.Out : Tween.EaseType.In);
+        }
+
+        /// <summary>
+        /// 曲名标题从原位隐藏到拖动显示时，字体大小、描边大小、字体色和描边色一起平滑过渡。
+        /// </summary>
+        private void ApplyRecordSlotTitleStyle(float blend)
+        {
+            if (_recordSlotTitle == null)
+            {
+                return;
+            }
+
+            _recordSlotTitleBlend = Mathf.Clamp(blend, 0f, 1f);
+            var t = _recordSlotTitleBlend;
+            _recordSlotTitle.Modulate = new Color(1f, 1f, 1f, t);
+            _recordSlotTitle.AddThemeFontSizeOverride(
+                "font_size",
+                Mathf.RoundToInt(Mathf.Lerp(RecordSlotTitleIdleFontSize, RecordSlotTitleShownFontSize, t)));
+            _recordSlotTitle.AddThemeConstantOverride(
+                "outline_size",
+                Mathf.RoundToInt(Mathf.Lerp(RecordSlotTitleIdleOutline, RecordSlotTitleShownOutline, t)));
+            _recordSlotTitle.AddThemeColorOverride(
+                "font_color",
+                RecordSlotTitleIdleColor.Lerp(RecordSlotTitleShownColor, t));
+            _recordSlotTitle.AddThemeColorOverride(
+                "font_outline_color",
+                RecordSlotTitleIdleOutlineColor.Lerp(RecordSlotTitleShownOutlineColor, t));
         }
 
         /// <summary>下方文字区显示正在播放的唱片；唱片机为空时显示抽屉当前浏览的唱片。</summary>

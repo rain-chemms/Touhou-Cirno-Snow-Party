@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c4rciiwv8pwcm"]
+
+[ext_resource type="Script" uid="uid://b6m71q7lngdhh" path="res://scripts/gameplay/SwordBladeSlashVfx.cs" id="1_dddnq"]
+
+[node name="snowSwordBladeSlash" type="Node3D" unique_id=600381795]
+script = ExtResource("1_dddnq")

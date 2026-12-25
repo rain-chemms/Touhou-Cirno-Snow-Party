@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cmpt3hsb28ig0"]
 
-[ext_resource type="Script" path="res://scripts/gameplay/SwordSlashArc.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://038brfe0pbgg" path="res://scripts/gameplay/SwordSlashArc.cs" id="1_script"]
 
-[node name="snowSwordSlash" type="Node3D"]
+[node name="snowSwordSlash" type="Node3D" unique_id=1515652989]
 script = ExtResource("1_script")

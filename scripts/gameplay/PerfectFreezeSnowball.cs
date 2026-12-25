@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using System.Collections.Generic;
 
 namespace CirnoSnowParty.Gameplay
@@ -14,6 +14,8 @@ namespace CirnoSnowParty.Gameplay
         [Export] public float ReleaseLifetime { get; set; } = 6f;
 
         public PlayerController Shooter { get; set; }
+        /// <summary>为 true 时只命中敌方玩家；完美冻结默认不启用，冷冻光束的拖尾雪球启用。</summary>
+        public bool IgnoreAllies { get; set; }
         public Vector3 Velocity { get; set; }
         public Vector3 CurrentVelocity => Velocity;
         public bool IsFrozen => _phase == Phase.Frozen;
@@ -293,7 +295,7 @@ namespace CirnoSnowParty.Gameplay
             _query.Exclude = GetSharedExclude();
             var hit = GetWorld3D().DirectSpaceState.IntersectRay(_query);
 
-            if (hit.Count > 0)
+            if (hit.Count > 0 && !IsIgnoredAllyHit(hit["collider"].As<GodotObject>() as Node))
             {
                 var hitPosition = (Vector3)hit["position"];
                 var collider = hit["collider"].As<GodotObject>() as Node;
@@ -563,6 +565,13 @@ namespace CirnoSnowParty.Gameplay
             {
                 if (node is PlayerController pc && pc != Shooter && !pc.IsDead && !pc.IsInvulnerable)
                 {
+                    if (IgnoreAllies && Shooter != null && IsInstanceValid(Shooter)
+                        && !Shooter.IsHostileTo(pc))
+                    {
+                        node = node.GetParent();
+                        continue;
+                    }
+
                     return pc;
                 }
 
@@ -570,6 +579,27 @@ namespace CirnoSnowParty.Gameplay
             }
 
             return null;
+        }
+
+        /// <summary>IgnoreAllies 开启时，友军碰撞既不造成伤害，也不能把雪球当作障碍消掉。</summary>
+        private bool IsIgnoredAllyHit(Node node)
+        {
+            if (!IgnoreAllies || Shooter == null || !IsInstanceValid(Shooter))
+            {
+                return false;
+            }
+
+            while (node != null)
+            {
+                if (node is PlayerController pc)
+                {
+                    return pc != Shooter && !Shooter.IsHostileTo(pc);
+                }
+
+                node = node.GetParent();
+            }
+
+            return false;
         }
 
         /// <summary>

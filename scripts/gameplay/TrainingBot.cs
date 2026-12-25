@@ -463,6 +463,7 @@ namespace CirnoSnowParty.Gameplay
                 "knightKick" => 18f,
                 "iceCurl" => 12f,
                 "iceFragment" => 18f,
+                "freezingBeam" => 26f,
                 "snowColumnMachine" => 16f,
                 _ => 6.5f,
             };
