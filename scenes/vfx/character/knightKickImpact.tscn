@@ -1,14 +1,10 @@
 [gd_scene format=3 uid="uid://7qulhqmnc8v7"]
 
 [ext_resource type="Script" uid="uid://dn53u2qqs4cix" path="res://scripts/gameplay/KnightKickImpactFx.cs" id="1_5qy48"]
-[ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickImpactRing.tres" id="2_5xixe"]
-[ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickImpactShardProcess.tres" id="3_8lcjr"]
+[ext_resource type="Material" uid="uid://6jflp2besryv" path="res://gameAsset/materials/vfx/knightKickImpactShardProcess.tres" id="3_8lcjr"]
 [ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickImpactShard.tres" id="4_jsxkc"]
-[ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickImpactSparkProcess.tres" id="5_rrcf3"]
+[ext_resource type="Material" uid="uid://ejtmxgjjh76m" path="res://gameAsset/materials/vfx/knightKickImpactSparkProcess.tres" id="5_rrcf3"]
 [ext_resource type="Material" path="res://gameAsset/materials/vfx/knightKickImpactSpark.tres" id="6_w8vl8"]
-
-[sub_resource type="QuadMesh" id="QuadMesh_g6ha3"]
-size = Vector2(4.4, 4.4)
 
 [sub_resource type="QuadMesh" id="QuadMesh_rji5k"]
 material = ExtResource("4_jsxkc")
@@ -20,12 +16,6 @@ size = Vector2(0.35, 0.35)
 
 [node name="KnightKickImpact" type="Node3D" unique_id=540321166]
 script = ExtResource("1_5qy48")
-
-[node name="Ring" type="MeshInstance3D" parent="." unique_id=200620817]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.06, 0)
-material_override = ExtResource("2_5xixe")
-cast_shadow = 0
-mesh = SubResource("QuadMesh_g6ha3")
 
 [node name="Shards" type="GPUParticles3D" parent="." unique_id=1195533656]
 cast_shadow = 0

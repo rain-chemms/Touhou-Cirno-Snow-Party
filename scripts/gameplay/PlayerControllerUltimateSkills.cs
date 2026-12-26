@@ -549,7 +549,7 @@ namespace CirnoSnowParty.Gameplay
 
         private void ApplySwordThrust(int level)
         {
-            // 判定仅保留前方与两侧：胶囊形前段总长 2.8 + 2.4 = 5.2 米，身后半区会被过滤。
+            // 判定仅保留实际突刺方向的前方与两侧：胶囊形前段总长 2.8 + 2.4 = 5.2 米，身后半区会被过滤。
             var range = Mathf.Max(SwordMachineThrustConeRange, SwordMachineThrustCapsuleLength + SwordMachineThrustSideRadius);
             var damage = 24f;
             var horizontal = 8f;
@@ -592,7 +592,8 @@ namespace CirnoSnowParty.Gameplay
         {
             var offset = targetPosition - GlobalPosition;
             offset.Y = 0f;
-            if (offset.Z < 0f)
+            // 必须沿本次实际突刺方向判断前后，不能用世界 Z 轴（否则向上/斜后方刺出会漏判）。
+            if (offset.Dot(_ultimateDir) < 0f)
             {
                 return false;
             }

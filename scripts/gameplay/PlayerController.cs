@@ -2024,7 +2024,7 @@ namespace CirnoSnowParty.Gameplay
         // ---------------------------------------------------------------- 攻击
 
         /// <summary>
-        /// 受到伤害：普通命中播放 Hit 硬直；爆炸等重击播放 Knockback 击飞 → Dazed → GetUp。
+        /// 受到伤害：普通命中播放 Hit 硬直；重击播放 Knockback 击飞，落地后 GetUp；生命归零进入 Dazed 晕倒。
         /// hitOrigin 用于决定击退/击飞方向；knockbackForce 为水平冲量（重击时还会叠加抬升速度）。
         /// </summary>
         public void TakeDamage(float amount, Vector3 hitOrigin, float knockbackForce = 0f, bool heavy = false, float stunTime = 2.6f)
@@ -2041,6 +2041,7 @@ namespace CirnoSnowParty.Gameplay
             }
 
             var knockedOut = Health <= 0f;
+            var wasLaunching = _stunPhase == 1;
             if (knockedOut)
             {
                 // 生命值归零：不再播放 Knockback 击倒，直接进入 Dazed 晕倒，本次眩晕结束时原地满血复活
@@ -2092,7 +2093,6 @@ namespace CirnoSnowParty.Gameplay
             else if (heavy)
             {
                 _hitLockTimer = 0f;
-                var wasLaunching = _stunPhase == 1;
                 var force = Mathf.Max(knockbackForce, 1.5f);
                 var impulse = push * force + Vector3.Up * Mathf.Max(1.5f, force * 0.45f);
 
@@ -2111,8 +2111,15 @@ namespace CirnoSnowParty.Gameplay
                     Velocity = impulse;
                 }
 
+                // 连续重击只叠加击飞速度，不重新播放 Knockback 起手，避免击飞中闪回站立姿态。
                 _attackLock = Mathf.Max(_attackLock, KnockbackAnimTime + GetUpAnimTime + 0.1f);
-                PlayClipForce("Knockback");
+                if (!wasLaunching)
+                {
+                    PlayClipForce("Knockback");
+                }
+
+                // 击飞瞬间尚未消费的起跳请求不能当成下一帧的空中受身输入。
+                _botJumpQueued = false;
             }
             else
             {
@@ -2122,7 +2129,11 @@ namespace CirnoSnowParty.Gameplay
                     Velocity += push * knockbackForce;
                 }
 
-                PlayClipForce("Hit");
+                // 空中击飞期间被追加轻击只结算伤害，不让 Hit 站立硬直覆盖 Knockback 倒地姿态。
+                if (!wasLaunching)
+                {
+                    PlayClipForce("Hit");
+                }
             }
         }
 
@@ -2232,6 +2243,11 @@ namespace CirnoSnowParty.Gameplay
                 }
 
                 _frostRay?.CancelFire();
+                StopLowerBodyAnimation();
+                if (_chargeSway != null)
+                {
+                    _chargeSway.Active = false;
+                }
             }
 
             _rollTimer = 0f;
@@ -2253,12 +2269,18 @@ namespace CirnoSnowParty.Gameplay
                 return;
             }
 
+            // 击飞姿态期间除了 Knockback/Dazed/GetUp，禁止任何后续动作动画覆盖倒地表现。
+            if (_stunPhase == 1 && clip != "Knockback" && clip != "Dazed" && clip != "GetUp")
+            {
+                return;
+            }
+
             _currentClip = clip;
             _anims.SpeedScale = 1f;
             _anims.Play(clip, blend);
         }
 
-        /// <summary>击飞/眩晕阶段的物理与动画：击飞受重力与轻微水平阻尼，落地后 Dazed，眩晕结束 GetUp。</summary>
+        /// <summary>击飞/眩晕阶段的物理与动画：击飞受重力与轻微水平阻尼，落地并在击飞计时结束后 GetUp；致命 Dazed 结束后恢复。</summary>
         private void UpdateStunState(float dt)
         {
             _stunTimer = Mathf.Max(0f, _stunTimer - dt);
